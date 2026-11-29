@@ -9,33 +9,44 @@ Tuner is a personal remote for a Lovense toy, written for the owner's Edge 2. It
 It is one app on two platforms, each with its own native screen:
 
 - **iPhone** (`ios/`): SwiftUI and Core Bluetooth. Built the way Ammy is: XcodeGen, GitHub Actions on a macOS runner, unsigned IPA, SideStore.
-- **Windows** (`windows/`): C#, WinUI 3 and Windows' own Bluetooth API. Set up the way Issun is: the same .NET 9 SDK, Windows App SDK 2.6.5 and toolkit, a Core library with xUnit tests, one self-contained single-file `.exe`.
+- **Windows** (`windows/`): C#, WinUI 3 and Windows' own Bluetooth API. Set up the way Issun is: .NET 9, Windows App SDK 2.6.5 and the same toolkit, a Core library with xUnit tests, one self-contained single-file `.exe`.
 
 There is no shared compiled code. The shared part is a few hundred lines (protocol, patterns, what to send when), written once in Swift and once in C#, and held together by the checks in `checks/`. See "Keeping the two apps in step".
 
-## State on 29 Nov 2026, as handed to Claude Code
+## State on 29 Nov 2026
 
-**Everything was written in a Linux sandbox with no Swift compiler, no Windows, no NuGet and no toy.** What that left checked and unchecked:
+**Everything was written in a Linux sandbox with no Swift compiler, no Windows, no NuGet and no toy.** The Windows side was built on the owner's PC for the first time on 29 Nov 2026 (HISTORY.md). What is checked and what isn't:
 
 | | Compiled | Run |
 |---|---|---|
-| `checks/model` (Python) | n/a | Yes: 54 tests, three of them Buttplug's own Lovense cases |
-| `windows/src/Tuner.Core` | Yes, in the sandbox (below) | Yes: its 51 tests pass there |
-| `windows/src/Tuner` (WinUI) | **Never.** Its C# type-checks against stand-ins; its XAML has never met a compiler | **Never** |
+| `checks/model` (Python) | n/a | Yes, in the sandbox and on the PC: 54 tests, three of them Buttplug's own Lovense cases |
+| `windows/src/Tuner.Core` | Yes, by the real SDK | Yes: its 51 tests pass under `dotnet test` with the real xUnit, as they were written |
+| `windows/src/Tuner` (WinUI) | Yes. It built as written, XAML included, without an error or a warning. So does the workflow's single-file `.exe` | **Never.** Nothing has opened its window. The owner's `--demo` run is the first |
 | `ios/` | **Never.** Syntax-only parse | **Never** |
 | Either app against a toy | | **Never** |
 
-"In the sandbox" means `checks/sandbox/run.sh`: the .NET 10 SDK from Ubuntu's archive, held to C# 13, building Tuner.Core's own sources and running its own test sources against a stand-in for xUnit. It is not `dotnet test` with the real .NET 9 SDK and the real xUnit, which has never been run.
+A build doesn't show what a WinUI app only finds out when its window opens, such as a resource it can't find or a binding that fails as it loads. The log file and the failed-start message (next section) are there so that the first run leaves something to read either way.
 
-### Start here, on the owner's PC
+The repository's first commit, d7d4bb9, is the scaffold exactly as it left the cloud session, so everything since is a diff against it. It is on GitHub nowhere.
 
-This folder is the scaffold exactly as it left the cloud session that wrote it, on 29 Nov 2026, as a zip meant for `C:\Users\links\Repos\Tuner`. It has no git history and is on GitHub nowhere.
+## Build, test, run
 
-1. `git init`, and commit everything exactly as it arrived before changing any of it, so that the first session's work is a diff against the scaffold.
-2. `dotnet test windows/Tuner.sln`. Tuner.Core and its tests are expected to build and pass as they are; if they don't, say so before fixing anything, because it means the sandbox's stand-ins hid something. The `Tuner` project is the one that has never been compiled: expect errors there, in the XAML first. **Fix what is reported and don't restructure.** Where a real Windows or WinUI API turns out to differ from what the code assumed, correct `checks/sandbox/App/WindowsStubs.cs` too, so the sandbox goes on checking against the truth.
-3. `dotnet run --project windows/src/Tuner -- --demo` runs the window against a pretend Edge, with no Bluetooth touched (`--demo-toy hush` for a one-motor toy). Issun's rule that a session never puts a window on the owner's desktop applies here too, and Tuner has no `--screenshot` yet: Issun's `Startup/Screenshot.cs` is the model, and building it comes before any work on how the window looks. Until then the owner runs it and says what they see.
-4. The first run against the real toy is the owner's. The Log section's Copy button gives what to read afterwards; "Not yet checked on a real toy" lists what it settles.
-5. When the state changes, change the table above, and put what happened at the end of `HISTORY.md`.
+```
+dotnet build windows/Tuner.sln
+dotnet test windows/Tuner.sln
+dotnet run --project windows/src/Tuner -- --demo
+```
+
+The projects target .NET 9. The PC builds them with the .NET 10 SDK (10.0.404), as it builds Issun, because neither repository has a `global.json`. So `LangVersion` latest means C# 14 on the PC, where the sandbox compiles the same code as C# 13. x64 only.
+
+- **`dotnet test` on the solution builds the tests and Tuner.Core and nothing else.** `dotnet build` is what builds the window. It puts the app in `windows/src/Tuner/bin/Debug/net9.0-windows10.0.22621.0/win-x64/`. `dotnet run --project` builds the project by itself, into `bin/x64/Debug/...`, as in Issun.
+- `--demo` runs the window against a pretend Edge, with no Bluetooth touched (`--demo-toy hush` for a one-motor toy). Without it the app starts looking for a real toy at once.
+- **A session never puts a window on the owner's desktop.** That is Issun's rule, and it means a session never runs the app. Tuner has no `--screenshot` yet. Issun's `Startup/Screenshot.cs` is the model, and building it comes before any work on how the window looks. Until then the owner runs the app and says what they see, and the session reads the log.
+- **The log is `%LOCALAPPDATA%\Tuner\tuner.log`.** After any run, read it before asking the owner what happened. "Rules" says what goes in it.
+- A start that fails ends the process with a message box that says where the log is (`App.FailToStart`). Left to the app's own error handler, it would leave a process with no window.
+- The first run against the real toy is the owner's. "Not yet checked on a real toy" lists what it settles.
+- Everything in `checks/` runs on the PC: the three `python` commands under "Keeping the two apps in step", `bash checks/sandbox/run.sh` (Git Bash has what it needs), and `dotnet run --project checks/stubcheck`, which needs the sandbox's build and `dotnet build`'s and compares the sandbox's stand-ins with the real Windows types. Run stubcheck after adding to `WindowsStubs.cs`.
+- When the state changes, change the table above, and put what happened at the end of `HISTORY.md`.
 
 ## Layout
 
@@ -58,6 +69,7 @@ checks/
   from_buttplug.py                refreshes buttplug_cases.py from a Buttplug checkout
   parse_swift.py                  syntax-only parse of the Swift
   sandbox/                        builds and tests the C# without Windows or NuGet (run.sh says how)
+  stubcheck/                      on Windows: the sandbox's stand-ins compared with the real Windows and WinUI types
 .github/workflows/
   build-ipa.yml                   on a push that touches ios/: unsigned IPA as an artifact
   build-windows.yml               on a push that touches windows/: test, then the single-file .exe as an artifact
@@ -85,7 +97,7 @@ On Windows the logic and the radio are separate classes so the logic can be test
 **A change to the protocol, the patterns or what is sent when goes into the Swift, the C# and the model in the same commit.** The order that works:
 
 1. Change `checks/model`, and its tests in `checks/tests/test_model.py`. Add or change a session in `checks/sessions.py` if behaviour over time changed. `python -m unittest discover -s checks -t .`
-2. `python checks/generate_parity.py` rewrites `ParityData.cs`.
+2. `python checks/generate_parity.py` rewrites `ParityData.cs`. On Windows it writes LF line endings where git checks the file out with CRLF, so `git status` lists the file as modified even when `git diff` is empty. `git add` or `git restore` clears that.
 3. Change `windows/src/Tuner.Core` until `dotnet test windows/Tuner.sln` passes again. A failing parity test names the session and the line where the C# and the model part ways.
 4. Make the same change in `ios/App`. Nothing can run the Swift's logic, so this is by reading the two side by side; the files are laid out alike for it.
 5. `python checks/parity.py` compares every table and timing across the three.
@@ -117,7 +129,8 @@ From the Buttplug repository (github.com/buttplugio/buttplug, commit 179b0d9 of 
 - That the toy holds its last level when the connection drops. SETUP.md says "expected".
 - The Edge 2's exact service UUID and its advertised name. The log prints both on the first connection; write them here.
 - Whether the Edge 2 answers `Battery;` promptly.
-- On Windows: whether the PC the owner uses has Bluetooth LE at all, how long Windows takes to notice a toy that was switched off, and whether writes come back fast enough for two motors at ten a second (the `Outbox` is there in case they don't).
+- On Windows: how long Windows takes to notice a toy that was switched off, and whether writes come back fast enough for two motors at ten a second (the `Outbox` is there in case they don't). The PC has Bluetooth LE. On 29 Nov 2026 `Get-PnpDevice` listed a TP-Link USB adapter and Windows' Bluetooth LE enumerator. It didn't list a device named `LVS-` or `LOVE-`, so the toy wasn't paired then, and a paired toy may not advertise.
+- On Windows: that the window opens and its controls work at all. Nothing has run it ("State", above).
 - On Windows: that the pattern picker settles. A `RadioButtons` reports -1 until its items exist, and `MainViewModel.PatternIndex` answers that by telling it to read the value again; in a real window that has never been seen to work.
 
 ## Rules
@@ -128,8 +141,19 @@ From the Buttplug repository (github.com/buttplugio/buttplug, commit 179b0d9 of 
 - iPhone: the pump timer stays in `.common` run loop mode (a default-mode timer stops while a finger drags a slider), and the Swift language mode stays 5.0 (`Toy` assumes main-thread delegate callbacks).
 - Windows: **everything runs on the window's thread.** `WindowsRadio` passes what Windows raises on other threads over with the dispatcher before touching anything, and `Toy` and `MainViewModel` have no locks because of it. Time is injected (`IClock`), as in Issun; tests use `ManualClock`.
 - Windows: anything put on the wire or parsed uses the invariant culture.
+- Windows: **everything the app does goes in the log file**, in every build and in the demo. Each run starts with a header (version, build, commit, time zone, options). After it come every line of the toy's log, what the window showed, what was asked of it and which buttons were pressed (`[window]`), what the app did (`[app]`), and every error with where it was thrown (`[error]`). **A new thing the app does gets a line.** Anything in the app can call `App.Log`. How it is put together:
+  - `Platform/LogFile.cs` writes on a thread of its own, so the window's thread never waits for the disk. It opens the file for appending only, so two copies of Tuner can share it, and it moves the file to `tuner.log.old` past 5 MB.
+  - `Tuner.Core` has no code for the file. `App` copies the toy's new lines across whenever the view model reports that the log changed, and before each line of its own (`App.Note`, `App.Fault`), which keeps the file in the order things happened. An event on `ToyLog` would be simpler, and is the thing to do when Core is next changed.
+  - `WindowsRadio` hands every exception it catches to `App.Fault`, because its events have only the exception's message.
+  - Stop, Turn toy off and Copy go through `MainView`'s own code, which **acts on the press first and writes the line after**. Keep that order, so that nothing stands between Stop and the stop.
 - Interface text is plain and names nothing explicit; the app's name is deliberately bland. **None of the Windows wording has been through the owner**, and the window has had no look audit: it borrows Issun's styles without Issun's measurements.
-- `README.md` stays the name only. Public text is the owner's to write.
+- `README.md` stays the name only. Public text is the owner's to write. `SETUP.md` is a guide the cloud session wrote, and the owner's rule makes guides the owner's too. It is as it arrived, and three things in it are out of date since 29 Nov 2026: its status paragraph, what it says `dotnet test` builds, and where it says the log is. It waits on the owner's word on what becomes of it.
+
+## Interface text
+
+Microsoft's rules apply to the Windows app and Apple's to the iPhone app (the design library's rulebook, `cross-platform/interface-text/NOTES.md`). New or changed strings wait for the owner's OK before anything public. Choices made here:
+
+- A start that fails says "Tuner couldn't start.", then the error's own message, then "The details are in" and the log's path, in Windows' message box under the app's name. It is Issun's wording for the same thing.
 
 ## Working with the owner
 
@@ -139,13 +163,14 @@ Limited coding experience: comfortable running commands and reading output, not 
 
 The owner wants Claude to do the work: run the commands, commit, verify with a real check. **Confirm first** anything outside this folder or hard to undo.
 
-**There is no GitHub repository yet.** Committing here is Claude's to do. Creating a repository, choosing its name and whether it is public, and the first push are the owner's to decide: "Tuner" is a placeholder, and this is not an app to publish under their name by accident.
+**There is no GitHub repository yet.** Committing here is Claude's to do. Creating a repository, choosing its name and whether it is public, and the first push are the owner's to decide: "Tuner" is a placeholder, and this is not an app to publish under their name by accident. The commits here have the PC's usual git name and email, the ones on the owner's public repositories. Publishing under any other name means rewriting the history first.
 
 **Verify, don't assert.** Read the build output, the test run, the log. **The owner's run against the real toy is the instrument** for anything Bluetooth: nothing else can tell whether it works.
 
 ## Not built
 
 - `--screenshot`, as above.
+- A log on disk in the iPhone app. The Windows app has one. `Toy.swift` keeps its 200 lines in memory only.
 - A tray icon, single-instance lock, self-install, an icon of any kind, a release step in either workflow. Issun has all of these to copy from.
 - Remembering the last toy and reconnecting without a scan (`retrievePeripherals` on the iPhone; on Windows, a toy that Windows itself is still connected to doesn't advertise and so is never found).
 - Patterns that survive the phone locking. The toy has built-in ones (`Preset:N;`, 0 stops) that run without the app.

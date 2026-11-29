@@ -75,8 +75,10 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "Building ${NAME}"
 
-      # Before publishing, so a failing test stops the build. This builds the
-      # whole solution, the window included.
+      # Before publishing, so a failing test stops the build. It builds the
+      # tests and Tuner.Core only: `dotnet test` on a solution leaves a project
+      # that isn't a test project unbuilt (seen on the owner's PC, 29 Nov
+      # 2026). The publish step below is what builds the window.
       - name: Test
         run: dotnet test Tuner.sln
 

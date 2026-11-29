@@ -6,7 +6,8 @@
        A clean build here means the app's C# is consistent with itself and
        with Tuner.Core. It does not mean it builds on Windows: the stand-ins
        were written from memory of the real APIs, which is the same memory
-       the app was written from. -->
+       the app was written from. On Windows, checks/stubcheck compares them
+       with the real types. -->
   <PropertyGroup>
     <AssemblyName>Tuner</AssemblyName>
     <RootNamespace>Tuner</RootNamespace>
