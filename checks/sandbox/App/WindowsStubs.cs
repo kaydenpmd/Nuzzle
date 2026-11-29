@@ -19,6 +19,11 @@
 
 using Windows.Foundation;
 
+// The app runs on Windows only, which its real project says by what it
+// targets. This says it for the sandbox's build, so the app can call .NET's
+// own Windows-only methods (LogFile does) without a warning here.
+[assembly: System.Runtime.Versioning.SupportedOSPlatform("windows")]
+
 namespace Windows.Foundation
 {
     public delegate void TypedEventHandler<TSender, TResult>(TSender sender, TResult args);

@@ -14,10 +14,11 @@ namespace Tuner.Bluetooth;
 /// finding a toy, connecting to it, carrying bytes both ways. On the iPhone
 /// this is Core Bluetooth's half of Toy.swift, the two delegate extensions.
 ///
-/// WRITTEN BLIND. This file has never been compiled and never been near a
-/// toy; CLAUDE.md says what that means. The calls are the ones Buttplug and
-/// the Python library bleak make for the same job, in the same order (bleak's
-/// backends/winrt/scanner.py and client.py were read for it on 28 Nov 2026).
+/// WRITTEN BLIND. This file compiled as it was written on 29 Nov 2026 and
+/// has never been near a toy; CLAUDE.md says what that means. The calls are
+/// the ones Buttplug and the Python library bleak make for the same job, in
+/// the same order (bleak's backends/winrt/scanner.py and client.py were read
+/// for it on 28 Nov 2026).
 ///
 /// Everything here runs on the window's thread. It is created there, its
 /// async methods come back there after every await, and what Windows raises
@@ -51,6 +52,7 @@ public sealed class WindowsRadio : IRadio
     private const int WriteFailures = 5;
 
     private readonly DispatcherQueue _dispatcher;
+    private readonly Action<string, Exception>? _report;
     private readonly Outbox _outbox = new();
     private readonly TaskCompletionSource _closing = NewSignal();
     private TaskCompletionSource _wake = NewSignal();
@@ -61,9 +63,16 @@ public sealed class WindowsRadio : IRadio
     /// <summary>The connection that can be written to right now, if any.</summary>
     private int? _active;
 
-    public WindowsRadio(DispatcherQueue dispatcher)
+    /// <param name="report">
+    /// Is given every exception caught here, with a word on what was being
+    /// done, on the window's thread. <see cref="Event"/> carries only the
+    /// exception's message, which is all the window shows. This is how the
+    /// rest of it (its type, where it was thrown) reaches the log file.
+    /// </param>
+    public WindowsRadio(DispatcherQueue dispatcher, Action<string, Exception>? report = null)
     {
         _dispatcher = dispatcher;
+        _report = report;
     }
 
     public event Action<RadioEvent>? Event;
@@ -115,6 +124,7 @@ public sealed class WindowsRadio : IRadio
             {
                 // Nothing above is meant to get here. If something does, say
                 // so where the log can show it, and carry on.
+                _report?.Invoke("searching and connecting", ex);
                 Post(new RadioEvent.Unavailable(RadioTrouble.Error, Describe(ex)));
                 await PauseAsync(RetryDelay);
             }
@@ -167,6 +177,7 @@ public sealed class WindowsRadio : IRadio
             }
             catch (Exception ex)
             {
+                _report?.Invoke("starting the search", ex);
                 if (toldTrouble != RadioTrouble.Error)
                 {
                     Post(new RadioEvent.Unavailable(RadioTrouble.Error, Describe(ex)));
@@ -224,7 +235,7 @@ public sealed class WindowsRadio : IRadio
         return null;
     }
 
-    private static async Task<(RadioTrouble Reason, string Detail)?> CheckBluetoothAsync()
+    private async Task<(RadioTrouble Reason, string Detail)?> CheckBluetoothAsync()
     {
         try
         {
@@ -240,6 +251,7 @@ public sealed class WindowsRadio : IRadio
         }
         catch (Exception ex)
         {
+            _report?.Invoke("checking Bluetooth", ex);
             return (RadioTrouble.Error, Describe(ex));
         }
     }
@@ -278,6 +290,7 @@ public sealed class WindowsRadio : IRadio
         }
         catch (Exception ex)
         {
+            _report?.Invoke(link.Tx is null ? "connecting" : "the connection", ex);
             lastWords = (link.Tx is null ? "Couldn't connect: " : "Disconnected: ") + Describe(ex);
         }
         finally
@@ -401,6 +414,7 @@ public sealed class WindowsRadio : IRadio
         }
         catch (Exception ex)
         {
+            _report?.Invoke("asking the toy for its replies", ex);
             trouble = Describe(ex);
         }
         link.ThrowIfAbandoned();
@@ -438,6 +452,7 @@ public sealed class WindowsRadio : IRadio
                 }
                 catch (Exception ex)
                 {
+                    _report?.Invoke("a write to the toy", ex);
                     if (link.Lost.Task.IsCompleted)
                         return "Disconnected";
                     failures++;

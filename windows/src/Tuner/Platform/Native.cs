@@ -2,15 +2,21 @@ using System.Runtime.InteropServices;
 
 namespace Tuner.Platform;
 
-/// <summary>The two Win32 calls WinUI has no word for.</summary>
+/// <summary>The three Win32 calls WinUI has no word for.</summary>
 internal static class Native
 {
     public const uint ES_CONTINUOUS = 0x80000000;
     public const uint ES_SYSTEM_REQUIRED = 0x00000001;
     public const uint ES_DISPLAY_REQUIRED = 0x00000002;
 
+    public const uint MB_ICONERROR = 0x00000010;
+
     [DllImport("user32.dll")]
     public static extern uint GetDpiForWindow(nint hwnd);
+
+    /// <summary>Windows' own message box, with OK. The one way to say something before there is a window to say it in.</summary>
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern int MessageBoxW(nint hwnd, string text, string caption, uint type);
 
     [DllImport("kernel32.dll")]
     public static extern uint SetThreadExecutionState(uint esFlags);

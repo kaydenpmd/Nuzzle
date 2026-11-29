@@ -10,8 +10,9 @@
          ContentView.swift's screen, laid out as Issun's window is: a Windows
          Settings page.
 
-         WRITTEN BLIND: never compiled, never seen (CLAUDE.md). The margins and
-         styles are Issun's; nothing here has been measured or looked at.
+         WRITTEN BLIND: it compiled as written on 29 Nov 2026 and has never
+         been seen (CLAUDE.md). The margins and styles are Issun's; nothing
+         here has been measured or looked at.
 
          Stop is outside the ScrollViewer so that it never scrolls out of
          reach. -->
@@ -128,7 +129,7 @@
                     </Border>
 
                     <Button Content="Turn toy off"
-                            Click="{x:Bind ViewModel.PowerOff}"
+                            Click="OnPowerOff"
                             Margin="0,12,0,0" />
                 </StackPanel>
 
@@ -170,7 +171,7 @@
              applies and the button is the system's accent button. -->
         <Button Grid.Row="1"
                 Content="Stop"
-                Click="{x:Bind ViewModel.Stop}"
+                Click="OnStop"
                 Visibility="{x:Bind ViewModel.IsReady}"
                 Style="{StaticResource AccentButtonStyle}"
                 HorizontalAlignment="Stretch"

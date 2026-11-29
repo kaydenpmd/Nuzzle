@@ -1,0 +1,175 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Security.AccessControl;
+using System.Text;
+
+namespace Tuner.Platform;
+
+/// <summary>
+/// Tuner's log on disk, %LOCALAPPDATA%\Tuner\tuner.log: every line the
+/// window's Log section shows, and around them what the app and the window
+/// did. After a run that went wrong it is what to read, and it is still there
+/// when the window never opened or has gone.
+///
+/// A line can be queued from any thread. One background thread writes them,
+/// so a slow disk never delays the timer that sends the toy its levels, and
+/// each line is with Windows as soon as it is written. A crash or a freeze
+/// loses nothing that was queued a moment before it.
+///
+/// Past 5 MB the file moves to tuner.log.old and a new one starts, as Issun's
+/// log does. One old file is kept.
+/// </summary>
+internal sealed class LogFile
+{
+    private const long MaxBytes = 5 * 1024 * 1024;
+
+    /// <summary>How long <see cref="Close"/> waits for the queue to be written.</summary>
+    private static readonly TimeSpan ClosePatience = TimeSpan.FromSeconds(2);
+
+    private readonly BlockingCollection<string> _queue = new();
+    private readonly Thread _writer;
+    private readonly Lock _errorGate = new();
+    private string? _lastError;
+    private int _repeats;
+
+    /// <param name="filePath"><see cref="DefaultPath"/> in the app. A test gives its own.</param>
+    public LogFile(string filePath)
+    {
+        FilePath = filePath;
+        _writer = new Thread(Run) { IsBackground = true, Name = "Tuner log" };
+        _writer.Start();
+    }
+
+    public static string DefaultPath { get; } =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tuner", "tuner.log");
+
+    public string FilePath { get; }
+
+    /// <summary>One line, stamped with the date and the time now.</summary>
+    public void Write(string text) =>
+        Queue(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture) + "  " + text);
+
+    /// <summary>A line that already starts with its time of day, as the toy's log lines do. Only the date is added.</summary>
+    public void WriteTimed(string line) =>
+        Queue(DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + " " + line);
+
+    /// <summary>
+    /// An error, with everything the exception says: its type, its message,
+    /// what caused it and where it was thrown.
+    ///
+    /// The same error straight after itself is counted and not written out
+    /// again. The count is written at 1, 10, 100 and so on, so an error on
+    /// every tick can't push the lines before it out of the file. False when
+    /// it was such a repeat.
+    /// </summary>
+    public bool Error(string what, Exception? exception)
+    {
+        var details = exception?.ToString() ?? "";
+        int repeats;
+        lock (_errorGate)
+        {
+            _repeats = what + details == _lastError ? _repeats + 1 : 0;
+            _lastError = what + details;
+            repeats = _repeats;
+        }
+        if (repeats > 0)
+        {
+            if (IsPowerOfTen(repeats))
+                Write("[error] repeat " + repeats.ToString(CultureInfo.InvariantCulture) + ": " + what);
+            return false;
+        }
+        Write("[error] " + what);
+        foreach (var line in details.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            Write("[error]   " + line.TrimEnd());
+        return true;
+    }
+
+    /// <summary>Writes what is queued and closes the file, waiting two seconds at most. Lines after this are dropped.</summary>
+    public void Close()
+    {
+        _queue.CompleteAdding();
+        _writer.Join(ClosePatience);
+    }
+
+    private static bool IsPowerOfTen(int number)
+    {
+        while (number % 10 == 0)
+            number /= 10;
+        return number == 1;
+    }
+
+    private void Queue(string line)
+    {
+        try
+        {
+            _queue.Add(line);
+        }
+        catch (InvalidOperationException)
+        {
+            // Closed. The process is on its way out.
+        }
+    }
+
+    private void Run()
+    {
+        StreamWriter? file = null;
+        foreach (var line in _queue.GetConsumingEnumerable())
+        {
+            try
+            {
+                file ??= Open();
+                file.WriteLine(line);
+                // Full, whoever filled it. The next line opens the file
+                // again, and Open moves a full one aside first.
+                if (file.BaseStream.Length > MaxBytes)
+                    Shut(ref file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // There is nowhere to report a log that can't be written. This
+                // line is lost, and the next one tries the file again.
+                Shut(ref file);
+            }
+        }
+        Shut(ref file);
+    }
+
+    /// <summary>Opens the file to add to, moving a full one aside first.</summary>
+    private StreamWriter Open()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        var info = new FileInfo(FilePath);
+        try
+        {
+            if (info is { Exists: true, Length: > MaxBytes })
+                File.Move(FilePath, FilePath + ".old", overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Something else has the file open and won't let it be moved. It
+            // is added to where it is, and each line tries the move again.
+        }
+        // Opened for appending and nothing else, so Windows puts every write
+        // at the end of the file whoever else has added to it, and two copies
+        // of Tuner share the log line by line. With an ordinary write handle
+        // each writes where it last left off, over the other's lines: tried on
+        // 29 Nov 2026, two writers lost half of 10,000 lines that way.
+        var stream = info.Create(FileMode.Append, FileSystemRights.AppendData, FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.None, null);
+        // AutoFlush: a line is with Windows as soon as it is written, and in
+        // one piece.
+        return new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)) { AutoFlush = true };
+    }
+
+    private static void Shut(ref StreamWriter? file)
+    {
+        try
+        {
+            file?.Dispose();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Closing writes what the writer still held, which can fail as any write can.
+        }
+        file = null;
+    }
+}
