@@ -1,0 +1,24 @@
+# Python bytecode, from running anything in checks/
+__pycache__/
+*.py[cod]
+
+# iOS: XcodeGen generates these; only project.yml is committed.
+*.xcodeproj/
+ios/App/Info.plist
+.DS_Store
+build/
+Payload/
+*.ipa
+
+# Windows: the same list as Issun's.
+bin/
+obj/
+publish/
+artifacts/
+*.user
+*.suo
+.vs/
+TestResults/
+
+# Written by checks/sandbox/xaml_bindings.py every time checks/sandbox/run.sh runs.
+checks/sandbox/App/XamlBindings.g.cs

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The WinUI app's own C#, type-checked against stand-ins for the Windows
+       and WinUI types it uses (WindowsStubs.cs). The XAML is not compiled:
+       XamlStubs.cs stands in for what the XAML compiler would generate.
+
+       A clean build here means the app's C# is consistent with itself and
+       with Tuner.Core. It does not mean it builds on Windows: the stand-ins
+       were written from memory of the real APIs, which is the same memory
+       the app was written from. -->
+  <PropertyGroup>
+    <AssemblyName>Tuner</AssemblyName>
+    <RootNamespace>Tuner</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Windows)src/Tuner/**/*.cs" Exclude="$(Windows)src/Tuner/obj/**;$(Windows)src/Tuner/bin/**" />
+    <Compile Include="WindowsStubs.cs;XamlStubs.cs;XamlBindings.g.cs" />
+    <ProjectReference Include="../Core/Core.csproj" />
+  </ItemGroup>
+</Project>

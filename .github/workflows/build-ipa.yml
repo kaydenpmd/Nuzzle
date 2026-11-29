@@ -1,0 +1,94 @@
+name: Build unsigned IPA
+
+# The same build Ammy uses (XcodeGen, then xcodebuild with signing off, then
+# Payload/ zipped into an .ipa for SideStore), without the release and
+# AltStore-source steps Ammy has on top.
+#
+# The iOS app lives in ios/. Every run step below starts there.
+
+on:
+  push:
+    branches: [main]
+    # Only what can change the .ipa. A change to the Windows app or to the
+    # notes doesn't start a macOS build, which is the expensive kind.
+    paths:
+      - "ios/**"
+      - ".github/workflows/build-ipa.yml"
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: ios
+
+jobs:
+  build:
+    runs-on: macos-26
+
+    steps:
+      # fetch-depth: 0 because the build number below is a commit count, and a
+      # shallow clone would count 1 every time.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # The app's name is read out of project.yml so renaming it there is the
+      # whole job; nothing in this file needs to change.
+      #
+      # The build number counts every commit in the repository, not only the
+      # ones under ios/, so one number names the same commit on both platforms.
+      - name: Work out the name and version
+        id: ver
+        run: |
+          set -euo pipefail
+          APP=$(sed -nE 's/^name: *([A-Za-z0-9_-]+).*/\1/p' project.yml | head -1)
+          MARKETING=$(sed -nE 's/.*MARKETING_VERSION: *"?([^"]+)"?.*/\1/p' project.yml | head -1)
+          SHA=$(git rev-parse --short HEAD)
+          BUILD=$(git rev-list --count HEAD)
+          if [ -z "$APP" ] || [ -z "$MARKETING" ]; then
+            echo "::error::Couldn't read the name or MARKETING_VERSION out of ios/project.yml."
+            exit 1
+          fi
+          echo "app=${APP}" >> "$GITHUB_OUTPUT"
+          echo "marketing=${MARKETING}" >> "$GITHUB_OUTPUT"
+          echo "build=${BUILD}" >> "$GITHUB_OUTPUT"
+          echo "name=${APP}-${MARKETING}-b${BUILD}-${SHA}" >> "$GITHUB_OUTPUT"
+          echo "Building ${APP}-${MARKETING}-b${BUILD}-${SHA}"
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build for device
+        run: |
+          xcodebuild \
+            -project "${{ steps.ver.outputs.app }}.xcodeproj" \
+            -scheme "${{ steps.ver.outputs.app }}" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            MARKETING_VERSION=${{ steps.ver.outputs.marketing }} \
+            CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.build }} \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            ONLY_ACTIVE_ARCH=NO
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R "build/Build/Products/Release-iphoneos/${{ steps.ver.outputs.app }}.app" Payload/
+          zip -qry "${{ steps.ver.outputs.name }}.ipa" Payload
+
+      # archive: false so the browser download is the .ipa itself and not a
+      # zip containing it. Needs upload-artifact v7 or later.
+      #
+      # `path` is from the repository root: working-directory applies to run
+      # steps only, not to actions.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.ver.outputs.name }}
+          path: ios/${{ steps.ver.outputs.name }}.ipa
+          archive: false
+          if-no-files-found: error

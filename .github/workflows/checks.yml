@@ -1,0 +1,52 @@
+name: Checks
+
+# What keeps the two apps in step, run on every push. Linux, so it costs
+# almost nothing: the model's tests, the Swift/C#/model comparison, and
+# Tuner.Core's own tests (Tuner.Core has nothing Windows in it).
+#
+# It does not build either app. build-ipa.yml and build-windows.yml do that.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: The model against Buttplug's test cases
+        run: python3 -m unittest discover -s checks -t .
+
+      - name: The Swift, the C# and the model agree on the facts
+        run: python3 checks/parity.py
+
+      # ParityData.cs is written by a script from the model. If the model
+      # changed and the file wasn't written again, the C# is being tested
+      # against old answers.
+      - name: The C# tests carry the model's current answers
+        run: |
+          python3 checks/generate_parity.py
+          git diff --exit-code -- windows/tests/Tuner.Core.Tests/ParityData.cs
+
+      # Syntax only: there is no Swift compiler here. In a virtual
+      # environment because the runner's own Python won't take packages.
+      - name: The Swift parses
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet tree-sitter tree-sitter-swift
+          "$RUNNER_TEMP/venv/bin/python" checks/parse_swift.py ios/App
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Tuner.Core's tests
+        run: dotnet test windows/tests/Tuner.Core.Tests/Tuner.Core.Tests.csproj

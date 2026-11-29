@@ -1,0 +1,47 @@
+// A stand-in for the parts of xUnit 2.9 that Tuner.Core.Tests uses, so the tests
+// can run where NuGet can't be reached. Signatures follow xUnit's.
+namespace Xunit
+{
+    [AttributeUsage(AttributeTargets.Method)]
+    public sealed class FactAttribute : Attribute { }
+
+    public sealed class XunitException(string message) : Exception(message);
+
+    public static class Assert
+    {
+        public static void True(bool condition) => True(condition, null);
+        public static void True(bool condition, string? userMessage)
+        {
+            if (!condition) throw new XunitException(userMessage ?? "Assert.True() Failure");
+        }
+        public static void False(bool condition) => False(condition, null);
+        public static void False(bool condition, string? userMessage)
+        {
+            if (condition) throw new XunitException(userMessage ?? "Assert.False() Failure");
+        }
+        public static void Equal<T>(T expected, T actual)
+        {
+            if (!EqualityComparer<T>.Default.Equals(expected, actual))
+                throw new XunitException($"Assert.Equal() Failure\n  Expected: {expected}\n  Actual:   {actual}");
+        }
+        public static void Null(object? @object)
+        {
+            if (@object is not null) throw new XunitException($"Assert.Null() Failure: {@object}");
+        }
+        public static void Contains<T>(T expected, IEnumerable<T> collection)
+        {
+            if (!collection.Contains(expected))
+                throw new XunitException($"Assert.Contains() Failure: {expected} not in [{string.Join(" | ", collection)}]");
+        }
+        public static void Contains(string expectedSubstring, string actualString)
+        {
+            if (!actualString.Contains(expectedSubstring, StringComparison.Ordinal))
+                throw new XunitException($"Assert.Contains() Failure\n  Not found: {expectedSubstring}\n  In:        {actualString}");
+        }
+        public static void EndsWith(string expectedEndString, string actualString)
+        {
+            if (!actualString.EndsWith(expectedEndString, StringComparison.Ordinal))
+                throw new XunitException($"Assert.EndsWith() Failure\n  Expected: {expectedEndString}\n  Actual:   {actualString}");
+        }
+    }
+}

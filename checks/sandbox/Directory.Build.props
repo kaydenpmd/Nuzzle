@@ -1,0 +1,15 @@
+<Project>
+  <!-- Shared by the three stand-in projects here. net10.0 because the SDK
+       that Ubuntu ships is .NET 10 and it carries only its own reference
+       assemblies; C# 13 because that is what the .NET 9 SDK compiles the real
+       projects with, so nothing newer slips in unnoticed. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>13</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <VersionPrefix>1.0.0</VersionPrefix>
+    <Windows>$(MSBuildThisFileDirectory)../../windows/</Windows>
+  </PropertyGroup>
+</Project>

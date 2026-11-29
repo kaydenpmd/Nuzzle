@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- WinUI 3 (Windows App SDK), set up the way Issun's Issun.csproj is: the
+       properties and package versions below are copied from it, where each
+       line's reason is recorded. Tuner has built with none of them yet. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows10.0.22621.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <RootNamespace>Tuner</RootNamespace>
+    <AssemblyName>Tuner</AssemblyName>
+    <UseWinUI>true</UseWinUI>
+    <!-- Unpackaged, with its own copy of the Windows App SDK, so the one
+         .exe runs on a PC with nothing installed first. -->
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Platforms>x64</Platforms>
+    <Platform>x64</Platform>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Issun.csproj explains these three: a single-file WinUI .exe has to
+         unpack itself, needs the MSIX tooling to embed resources.pri, and
+         must not name that file after the .exe. -->
+    <IncludeAllContentForSelfExtract Condition="'$(PublishSingleFile)' == 'true'">true</IncludeAllContentForSelfExtract>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <ProjectPriFileName>resources.pri</ProjectPriFileName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The whole Windows App SDK and the toolkit's SettingsCard, the pair
+         Issun builds with, so the two apps' cards are the same cards. -->
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.6.5" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.2.251219" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Tuner.Core\Tuner.Core.csproj" />
+  </ItemGroup>
+
+</Project>

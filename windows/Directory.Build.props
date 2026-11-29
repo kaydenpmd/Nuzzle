@@ -1,0 +1,27 @@
+<Project>
+  <PropertyGroup>
+    <!-- The only version number a human sets, and the same one as
+         MARKETING_VERSION in ios/project.yml (checks/parity.py compares them).
+         CI supplies TunerBuild (a commit count, so it increases on its own)
+         and TunerCommit (short SHA); local builds report build 0, shown as
+         "dev". Read back by TunerInfo. The same scheme as Issun's. -->
+    <VersionPrefix>1.0.0</VersionPrefix>
+    <TunerBuild Condition="'$(TunerBuild)' == ''">0</TunerBuild>
+    <TunerCommit Condition="'$(TunerCommit)' == ''">local</TunerCommit>
+    <FileVersion>$(VersionPrefix).$(TunerBuild)</FileVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+
+    <!-- No Authors or Company: the .NET SDK copies Authors into the .exe's
+         Company field, which Windows shows as the publisher. Whether this app
+         carries a name is the owner's to decide. -->
+    <Product>Tuner</Product>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="TunerBuild" Value="$(TunerBuild)" />
+    <AssemblyMetadata Include="TunerCommit" Value="$(TunerCommit)" />
+  </ItemGroup>
+</Project>

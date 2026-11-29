@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tuner.Core.Tests' own sources, compiled against a stand-in for the few
+       xUnit calls they make (XunitShim.cs) and run by Runner.cs. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Tuner.Core.Tests</AssemblyName>
+    <RootNamespace>Tuner.Core.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Windows)tests/Tuner.Core.Tests/**/*.cs" Exclude="$(Windows)tests/Tuner.Core.Tests/obj/**;$(Windows)tests/Tuner.Core.Tests/bin/**" />
+    <Compile Include="XunitShim.cs;Runner.cs" />
+    <ProjectReference Include="../Core/Core.csproj" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,44 @@
+using System.Runtime.InteropServices;
+
+namespace Tuner.Platform;
+
+/// <summary>The two Win32 calls WinUI has no word for.</summary>
+internal static class Native
+{
+    public const uint ES_CONTINUOUS = 0x80000000;
+    public const uint ES_SYSTEM_REQUIRED = 0x00000001;
+    public const uint ES_DISPLAY_REQUIRED = 0x00000002;
+
+    [DllImport("user32.dll")]
+    public static extern uint GetDpiForWindow(nint hwnd);
+
+    [DllImport("kernel32.dll")]
+    public static extern uint SetThreadExecutionState(uint esFlags);
+}
+
+/// <summary>
+/// Keeps the PC and its screen awake while the toy is running. A sleeping PC
+/// drops the Bluetooth connection, and the toy is expected to carry on at its
+/// last level with nothing left to stop it but its own button; a locked
+/// screen puts Stop out of reach.
+///
+/// The iPhone app keeps the screen on only while a pattern runs, because there
+/// a steady level survives the phone locking. Here nothing does.
+///
+/// Windows ties the request to the thread that made it, so this is only ever
+/// called from the window's thread.
+/// </summary>
+internal static class Power
+{
+    private static bool _awake;
+
+    public static void KeepAwake(bool awake)
+    {
+        if (awake == _awake)
+            return;
+        _awake = awake;
+        Native.SetThreadExecutionState(awake
+            ? Native.ES_CONTINUOUS | Native.ES_SYSTEM_REQUIRED | Native.ES_DISPLAY_REQUIRED
+            : Native.ES_CONTINUOUS);
+    }
+}

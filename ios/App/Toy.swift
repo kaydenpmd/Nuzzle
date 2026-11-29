@@ -1,0 +1,392 @@
+import Combine
+import CoreBluetooth
+import Foundation
+
+/// A rolling record of what was sent and received.
+///
+/// Kept apart from `Toy` on purpose: a pattern writes up to twenty lines a
+/// second, and as its own object that redraws the log screen and nothing else.
+final class ToyLog: ObservableObject {
+    @Published private(set) var lines: [String] = []
+
+    private let limit = 200
+    private let clock: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm:ss.SSS"
+        return formatter
+    }()
+
+    var text: String { lines.joined(separator: "\n") }
+
+    func add(_ text: String) {
+        lines.append("\(clock.string(from: Date()))  \(text)")
+        if lines.count > limit {
+            lines.removeFirst(lines.count - limit)
+        }
+    }
+}
+
+/// One Lovense toy: finding it, connecting, and keeping it at the levels the
+/// screen asks for.
+///
+/// Everything here runs on the main thread. The central manager is created
+/// with a nil queue, which means its callbacks arrive there too.
+final class Toy: NSObject, ObservableObject {
+
+    enum Link: Equatable {
+        case bluetoothOff
+        case notAllowed
+        case unsupported
+        case searching
+        case connecting(String)
+        case ready
+    }
+
+    @Published private(set) var link: Link = .searching
+    @Published private(set) var bluetoothName = ""
+    /// The toy's own model code, e.g. "P" for an Edge. Empty until it answers.
+    @Published private(set) var model = ""
+    @Published private(set) var firmware = ""
+    @Published private(set) var battery: Int?
+
+    /// What the sliders ask for, 0...20 per motor, before any pattern.
+    /// Always two entries; a one-motor toy uses the first.
+    @Published private(set) var base = [0, 0]
+    @Published var linked = true
+    @Published var pattern: VibePattern = .steady {
+        didSet { patternStart = Date() }
+    }
+    /// Seconds per pattern cycle.
+    @Published var period: Double = 2
+
+    let log = ToyLog()
+
+    var motorCount: Int { Lovense.motorCount(model: model) }
+    var isRunning: Bool { base.contains { $0 > 0 } }
+
+    var displayName: String {
+        if let known = Lovense.friendlyName(model: model) { return "Lovense \(known)" }
+        return bluetoothName.isEmpty ? "Toy" : bluetoothName
+    }
+
+    private var central: CBCentralManager!
+    private var peripheral: CBPeripheral?
+    private var tx: CBCharacteristic?
+    private var rx: CBCharacteristic?
+
+    /// Replies can arrive split across notifications, so they collect here
+    /// until a semicolon closes one.
+    private var incoming = ""
+    /// The level last written to each motor. Nil means "unknown, send it".
+    private var sent: [Int?] = [nil, nil]
+    private var patternStart = Date()
+    private var pumpTimer: Timer?
+    private var batteryTimer: Timer?
+    private var identifyTries = 0
+    /// Goes up every time a connection is dropped or given up on, so a delayed
+    /// block can tell it belongs to a connection that no longer exists.
+    private var session = 0
+
+    override init() {
+        super.init()
+        central = CBCentralManager(delegate: self, queue: nil)
+    }
+
+    // MARK: What the screen can ask for
+
+    func setLevel(_ level: Int, motor: Int) {
+        // Only a toy that is ready can be given a level. Without this, a
+        // slider still being dragged at the moment the connection drops would
+        // leave its level behind, and the toy would start by itself when it
+        // came back.
+        guard link == .ready else { return }
+        let level = Lovense.clamp(level)
+        if linked || motorCount == 1 {
+            base = [level, level]
+        } else if base.indices.contains(motor) {
+            base[motor] = level
+        }
+    }
+
+    /// Everything to zero, written now rather than on the next tick.
+    func stop() {
+        base = [0, 0]
+        pump()
+    }
+
+    func powerOff() {
+        stop()
+        send(Lovense.powerOff)
+    }
+
+    // MARK: Keeping the toy at the asked-for levels
+
+    /// Runs ten times a second while connected. Works out what each motor
+    /// should be doing right now and writes only what changed, which is also
+    /// what keeps a dragged slider from flooding the toy with commands.
+    private func pump() {
+        guard link == .ready else { return }
+        let strength = pattern.strength(at: Date().timeIntervalSince(patternStart), period: period)
+        if motorCount == 1 {
+            let want = VibePattern.level(base: base[0], strength: strength)
+            if sent[0] != want, send(Lovense.vibrateAll(want)) {
+                sent[0] = want
+            }
+        } else {
+            for motor in 0..<2 {
+                let want = VibePattern.level(base: base[motor], strength: strength)
+                if sent[motor] != want, send(Lovense.vibrate(motor: motor + 1, want)) {
+                    sent[motor] = want
+                }
+            }
+        }
+    }
+
+    @discardableResult
+    private func send(_ command: String) -> Bool {
+        guard let peripheral, let tx, peripheral.state == .connected,
+              let data = command.data(using: .utf8) else { return false }
+        // Lovense's characteristic takes both kinds of write. Buttplug writes
+        // without a response, so this does too where the toy offers it.
+        let writeType: CBCharacteristicWriteType =
+            tx.properties.contains(.writeWithoutResponse) ? .withoutResponse : .withResponse
+        peripheral.writeValue(data, for: tx, type: writeType)
+        log.add("→ \(command)")
+        return true
+    }
+
+    private func startTimers() {
+        stopTimers()
+        // .common, not the default mode: a default-mode timer stops firing
+        // while a finger is dragging a slider, which is exactly when the
+        // levels are changing.
+        let pumping = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
+            self?.pump()
+        }
+        RunLoop.main.add(pumping, forMode: .common)
+        pumpTimer = pumping
+
+        let checking = Timer(timeInterval: 60, repeats: true) { [weak self] _ in
+            _ = self?.send(Lovense.battery)
+        }
+        RunLoop.main.add(checking, forMode: .common)
+        batteryTimer = checking
+    }
+
+    private func stopTimers() {
+        pumpTimer?.invalidate()
+        pumpTimer = nil
+        batteryTimer?.invalidate()
+        batteryTimer = nil
+    }
+
+    // MARK: Finding and losing the toy
+
+    private func search() {
+        guard central.state == .poweredOn else { return }
+        link = .searching
+        log.add("Searching")
+        // No service filter: third-generation toys advertise one of about
+        // forty service UUIDs. The name is the simpler thing to match.
+        central.scanForPeripherals(withServices: nil, options: nil)
+    }
+
+    /// Forgets the current toy. The sliders go to zero so that a reconnect
+    /// never starts the toy on its own.
+    private func reset() {
+        session += 1
+        stopTimers()
+        peripheral?.delegate = nil
+        peripheral = nil
+        tx = nil
+        rx = nil
+        incoming = ""
+        sent = [nil, nil]
+        identifyTries = 0
+        base = [0, 0]
+        battery = nil
+        model = ""
+        firmware = ""
+        bluetoothName = ""
+    }
+
+    private func abandon(_ reason: String) {
+        log.add(reason)
+        if let peripheral {
+            central.cancelPeripheralConnection(peripheral)
+        }
+        reset()
+        search()
+    }
+
+    /// Asks the toy what it is, up to five times half a second apart, the
+    /// same schedule Buttplug uses. A toy that never answers is still usable.
+    private func identify() {
+        guard link != .ready, peripheral != nil else { return }
+        guard identifyTries < 5 else {
+            model = Lovense.model(fromBluetoothName: bluetoothName) ?? ""
+            let guess = model.isEmpty ? "a one-motor toy" : "model " + model
+            log.add("No DeviceType answer. Treating it as " + guess)
+            becomeReady()
+            return
+        }
+        identifyTries += 1
+        send(Lovense.deviceType)
+        let session = self.session
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self, self.session == session else { return }
+            self.identify()
+        }
+    }
+
+    private func becomeReady() {
+        guard link != .ready else { return }
+        link = .ready
+        sent = [nil, nil]
+        startTimers()
+        send(Lovense.battery)
+    }
+
+    private func handle(_ message: String) {
+        log.add("← \(message)")
+        switch Lovense.parse(message) {
+        case .deviceType(let model, let firmware):
+            if self.model != model {
+                self.model = model
+                sent = [nil, nil]
+            }
+            self.firmware = firmware
+            becomeReady()
+        case .battery(let level):
+            battery = level
+        case .ok, .error, .other:
+            break
+        }
+    }
+}
+
+// MARK: - The phone's Bluetooth
+
+extension Toy: CBCentralManagerDelegate {
+
+    func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        reset()
+        switch central.state {
+        case .poweredOn:
+            search()
+        case .poweredOff:
+            link = .bluetoothOff
+        case .unauthorized:
+            link = .notAllowed
+        case .unsupported:
+            link = .unsupported
+        case .resetting, .unknown:
+            link = .searching
+        @unknown default:
+            link = .searching
+        }
+    }
+
+    func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
+                        advertisementData: [String: Any], rssi RSSI: NSNumber) {
+        guard self.peripheral == nil else { return }
+        let advertised = advertisementData[CBAdvertisementDataLocalNameKey] as? String
+        guard let name = advertised ?? peripheral.name, Lovense.isLovenseName(name) else { return }
+
+        central.stopScan()
+        // Held in a property because Core Bluetooth doesn't keep the
+        // peripheral alive itself; let it go and the connection never lands.
+        self.peripheral = peripheral
+        bluetoothName = name
+        link = .connecting(name)
+        log.add("Found \(name)")
+        central.connect(peripheral, options: nil)
+
+        // connect() never times out on its own.
+        let session = self.session
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+            guard let self, self.session == session, self.link != .ready else { return }
+            self.abandon("No answer from \(name) after 15 seconds")
+        }
+    }
+
+    func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        guard peripheral === self.peripheral else { return }
+        log.add("Connected")
+        peripheral.delegate = self
+        peripheral.discoverServices(nil)
+    }
+
+    func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        guard peripheral === self.peripheral else { return }
+        abandon("Couldn't connect: \(error?.localizedDescription ?? "no reason given")")
+    }
+
+    func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        guard peripheral === self.peripheral else { return }
+        log.add("Disconnected" + (error.map { ": \($0.localizedDescription)" } ?? ""))
+        reset()
+        search()
+    }
+}
+
+// MARK: - The toy
+
+extension Toy: CBPeripheralDelegate {
+
+    func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
+        guard peripheral === self.peripheral else { return }
+        let services = peripheral.services ?? []
+        log.add("Services: " + services.map { $0.uuid.uuidString }.joined(separator: ", "))
+        guard !services.isEmpty else {
+            abandon("The toy offered no services")
+            return
+        }
+        // If none of them is a known Lovense service, look inside all of
+        // them: the write-and-notify pair is recognisable on its own.
+        let known = services.filter { Lovense.isLovenseService($0.uuid.uuidString) }
+        for service in (known.isEmpty ? services : known) {
+            peripheral.discoverCharacteristics(nil, for: service)
+        }
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
+        guard peripheral === self.peripheral, tx == nil else { return }
+        let characteristics = service.characteristics ?? []
+        let writable = characteristics.first {
+            $0.properties.contains(.writeWithoutResponse) || $0.properties.contains(.write)
+        }
+        let notifying = characteristics.first { $0.properties.contains(.notify) }
+        guard let writable, let notifying else { return }
+
+        tx = writable
+        rx = notifying
+        log.add("Using service \(service.uuid.uuidString)")
+        peripheral.setNotifyValue(true, for: notifying)
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
+        guard peripheral === self.peripheral, characteristic.uuid == rx?.uuid else { return }
+        if let error {
+            log.add("Couldn't listen for replies: \(error.localizedDescription)")
+        }
+        identifyTries = 0
+        identify()
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
+        guard peripheral === self.peripheral, characteristic.uuid == rx?.uuid,
+              let data = characteristic.value else { return }
+        incoming += String(decoding: data, as: UTF8.self)
+        while let end = incoming.firstIndex(of: ";") {
+            let message = String(incoming[..<end])
+            incoming.removeSubrange(...end)
+            handle(message)
+        }
+        // A reply is a few dozen characters at most. Anything this long
+        // without a semicolon is noise.
+        if incoming.count > 200 {
+            incoming = ""
+        }
+    }
+}

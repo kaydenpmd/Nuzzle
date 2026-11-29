@@ -1,0 +1,560 @@
+using Microsoft.UI.Dispatching;
+using Tuner.Core;
+using Windows.Devices.Bluetooth;
+using Windows.Devices.Bluetooth.Advertisement;
+using Windows.Devices.Bluetooth.GenericAttributeProfile;
+using Windows.Devices.Radios;
+using Windows.Foundation;
+using Windows.Security.Cryptography;
+
+namespace Tuner.Bluetooth;
+
+/// <summary>
+/// Bluetooth itself, on Windows' own Bluetooth LE API (Windows.Devices.Bluetooth):
+/// finding a toy, connecting to it, carrying bytes both ways. On the iPhone
+/// this is Core Bluetooth's half of Toy.swift, the two delegate extensions.
+///
+/// WRITTEN BLIND. This file has never been compiled and never been near a
+/// toy; CLAUDE.md says what that means. The calls are the ones Buttplug and
+/// the Python library bleak make for the same job, in the same order (bleak's
+/// backends/winrt/scanner.py and client.py were read for it on 28 Nov 2026).
+///
+/// Everything here runs on the window's thread. It is created there, its
+/// async methods come back there after every await, and what Windows raises
+/// on its own threads (an advertisement, a notification, a lost connection)
+/// is passed over with the dispatcher before it touches anything. So there
+/// are no locks, and <see cref="Event"/> is always raised on the window's
+/// thread, which is what <see cref="Toy"/> expects.
+///
+/// From <see cref="Start"/> to <see cref="CloseAsync"/> it loops by itself:
+/// look for a toy, connect to the first one seen, carry bytes until that
+/// connection ends, look again.
+/// </summary>
+public sealed class WindowsRadio : IRadio
+{
+    /// <summary>
+    /// How long a toy gets to connect and show its services. Core Bluetooth's
+    /// connect never times out on its own, so Toy.swift has the same limit.
+    /// </summary>
+    private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(15);
+    /// <summary>Between tries while Bluetooth is off or missing.</summary>
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(3);
+    /// <summary>
+    /// A write without a response is queued by Windows and returns at once.
+    /// One that takes this long means the toy has gone and nobody has noticed yet.
+    /// </summary>
+    private static readonly TimeSpan WriteTimeout = TimeSpan.FromSeconds(5);
+    /// <summary>
+    /// This many failed writes in a row end the connection, so a toy that has
+    /// stopped taking commands gets a clean new start.
+    /// </summary>
+    private const int WriteFailures = 5;
+
+    private readonly DispatcherQueue _dispatcher;
+    private readonly Outbox _outbox = new();
+    private readonly TaskCompletionSource _closing = NewSignal();
+    private TaskCompletionSource _wake = NewSignal();
+    private Task _running = Task.CompletedTask;
+    private bool _started;
+    /// <summary>Counts connections, so every event can say which one it is about.</summary>
+    private int _conn;
+    /// <summary>The connection that can be written to right now, if any.</summary>
+    private int? _active;
+
+    public WindowsRadio(DispatcherQueue dispatcher)
+    {
+        _dispatcher = dispatcher;
+    }
+
+    public event Action<RadioEvent>? Event;
+
+    public void Start()
+    {
+        if (_started)
+            return;
+        _started = true;
+        _running = RunAsync();
+    }
+
+    public void Write(int conn, byte[] data)
+    {
+        if (conn != _active)
+            return;
+        _outbox.Add(data);
+        _wake.TrySetResult();
+    }
+
+    public async Task CloseAsync(TimeSpan patience)
+    {
+        _closing.TrySetResult();
+        _wake.TrySetResult();
+        await Task.WhenAny(_running, Task.Delay(patience));
+    }
+
+    private bool Closing => _closing.Task.IsCompleted;
+
+    private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private void Post(RadioEvent radioEvent) => Event?.Invoke(radioEvent);
+
+    /// <summary>Waits, but not through a close.</summary>
+    private Task PauseAsync(TimeSpan time) => Task.WhenAny(_closing.Task, Task.Delay(time));
+
+    private async Task RunAsync()
+    {
+        while (!Closing)
+        {
+            try
+            {
+                var found = await ScanAsync();
+                if (found is not { } toy || Closing)
+                    break;
+                await ServeAsync(toy.Address, toy.Name);
+            }
+            catch (Exception ex)
+            {
+                // Nothing above is meant to get here. If something does, say
+                // so where the log can show it, and carry on.
+                Post(new RadioEvent.Unavailable(RadioTrouble.Error, Describe(ex)));
+                await PauseAsync(RetryDelay);
+            }
+        }
+    }
+
+    // -- Looking for a toy
+
+    /// <summary>Looks until a Lovense toy shows up. Null when the app is closing.</summary>
+    private async Task<(ulong Address, string Name)?> ScanAsync()
+    {
+        // What the window was last told, so that it is told once and not
+        // every three seconds.
+        RadioTrouble? toldTrouble = null;
+        var toldScanning = false;
+
+        while (!Closing)
+        {
+            var trouble = await CheckBluetoothAsync();
+            if (trouble is { } problem)
+            {
+                if (toldTrouble != problem.Reason)
+                {
+                    Post(new RadioEvent.Unavailable(problem.Reason, problem.Detail));
+                    toldTrouble = problem.Reason;
+                    toldScanning = false;
+                }
+                await PauseAsync(RetryDelay);
+                continue;
+            }
+
+            var found = new TaskCompletionSource<(ulong Address, string Name)>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var stopped = new TaskCompletionSource<BluetoothError>(TaskCreationOptions.RunContinuationsAsynchronously);
+            // No filter on services: third-generation toys advertise one of
+            // about forty service UUIDs. The name is the simpler thing to
+            // match. Active, because the name is often in the scan response
+            // and a passive scan never asks for one.
+            var watcher = new BluetoothLEAdvertisementWatcher { ScanningMode = BluetoothLEScanningMode.Active };
+            watcher.Received += (_, args) =>
+            {
+                var name = args.Advertisement.LocalName;
+                if (Lovense.IsLovenseName(name))
+                    found.TrySetResult((args.BluetoothAddress, name));
+            };
+            watcher.Stopped += (_, args) => stopped.TrySetResult(args.Error);
+
+            try
+            {
+                watcher.Start();
+            }
+            catch (Exception ex)
+            {
+                if (toldTrouble != RadioTrouble.Error)
+                {
+                    Post(new RadioEvent.Unavailable(RadioTrouble.Error, Describe(ex)));
+                    toldTrouble = RadioTrouble.Error;
+                    toldScanning = false;
+                }
+                await PauseAsync(RetryDelay);
+                continue;
+            }
+
+            if (!toldScanning)
+            {
+                Post(new RadioEvent.Scanning());
+                toldScanning = true;
+                toldTrouble = null;
+            }
+
+            await Task.WhenAny(found.Task, stopped.Task, _closing.Task);
+            var sawOne = found.Task.IsCompletedSuccessfully;
+            var stoppedByItself = !sawOne && !Closing && stopped.Task.IsCompletedSuccessfully;
+            try
+            {
+                watcher.Stop();
+            }
+            catch (Exception)
+            {
+                // Already stopped, or Bluetooth has gone. Either way it isn't scanning.
+            }
+
+            if (Closing)
+                return null;
+            if (sawOne)
+                return found.Task.Result;
+
+            if (stoppedByItself)
+            {
+                // The scan ended without being asked to: Bluetooth switched
+                // off under it, usually, which the check at the top of the
+                // loop reports. Anything else is said here.
+                var error = stopped.Task.Result;
+                if (error is not (BluetoothError.Success or BluetoothError.RadioNotAvailable) && toldTrouble is null)
+                {
+                    var reason = error is BluetoothError.DisabledByPolicy or BluetoothError.DisabledByUser or BluetoothError.ConsentRequired
+                        ? RadioTrouble.Denied
+                        : error is BluetoothError.NotSupported or BluetoothError.TransportNotSupported
+                            ? RadioTrouble.Missing
+                            : RadioTrouble.Error;
+                    Post(new RadioEvent.Unavailable(reason, "Windows stopped the search: " + error));
+                    toldTrouble = reason;
+                    toldScanning = false;
+                }
+                await PauseAsync(RetryDelay);
+            }
+        }
+        return null;
+    }
+
+    private static async Task<(RadioTrouble Reason, string Detail)?> CheckBluetoothAsync()
+    {
+        try
+        {
+            var adapter = await BluetoothAdapter.GetDefaultAsync();
+            if (adapter is null)
+                return (RadioTrouble.Missing, "No Bluetooth adapter found");
+            if (!adapter.IsCentralRoleSupported)
+                return (RadioTrouble.Missing, "This PC's Bluetooth can't connect to Bluetooth LE devices");
+            var radio = await adapter.GetRadioAsync();
+            if (radio is null || radio.State != RadioState.On)
+                return (RadioTrouble.Off, "Bluetooth is turned off");
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return (RadioTrouble.Error, Describe(ex));
+        }
+    }
+
+    // -- One connection
+
+    /// <summary>One connection, from "found" to "ended".</summary>
+    private async Task ServeAsync(ulong address, string name)
+    {
+        var link = new Connection(++_conn);
+        Post(new RadioEvent.Found(link.Conn, name));
+        var lastWords = "Disconnected";
+        try
+        {
+            var setUp = SetUpAsync(link, address);
+            var first = await Task.WhenAny(setUp, Task.Delay(ConnectTimeout), _closing.Task);
+            if (first != setUp)
+            {
+                // Still going, and no longer wanted. It notices the next time
+                // Windows answers it, and gives back what it was holding.
+                link.Abandoned = true;
+                Forget(setUp);
+                lastWords = Closing
+                    ? "Closed"
+                    : "No answer from " + name + " after " + ((int)ConnectTimeout.TotalSeconds) + " seconds";
+            }
+            else
+            {
+                await setUp;
+                lastWords = await CarryAsync(link);
+            }
+        }
+        catch (GiveUp reason)
+        {
+            lastWords = reason.Message;
+        }
+        catch (Exception ex)
+        {
+            lastWords = (link.Tx is null ? "Couldn't connect: " : "Disconnected: ") + Describe(ex);
+        }
+        finally
+        {
+            link.Abandoned = true;
+            if (_active == link.Conn)
+                _active = null;
+            _outbox.Clear();
+            link.HangUp();
+            Post(new RadioEvent.Ended(link.Conn, lastWords));
+        }
+    }
+
+    /// <summary>Connects and gets the two characteristics ready.</summary>
+    private async Task SetUpAsync(Connection link, ulong address)
+    {
+        var device = await BluetoothLEDevice.FromBluetoothAddressAsync(address);
+        if (device is null)
+        {
+            link.ThrowIfAbandoned();
+            throw new GiveUp("Couldn't connect: Windows lost sight of the toy");
+        }
+        link.Keep(device);
+
+        TypedEventHandler<BluetoothLEDevice, object> onStatus = (sender, _) =>
+        {
+            if (sender.ConnectionStatus == BluetoothConnectionStatus.Disconnected)
+                link.Lost.TrySetResult();
+        };
+        device.ConnectionStatusChanged += onStatus;
+        link.Undo.Add(() => device.ConnectionStatusChanged -= onStatus);
+
+        // Windows has no "connect" call for Bluetooth LE. Asking for the
+        // services is what makes the connection, and a session told to
+        // maintain it is what keeps it between writes.
+        var session = await GattSession.FromDeviceIdAsync(device.BluetoothDeviceId);
+        if (session is not null)
+        {
+            link.Keep(session);
+            if (session.CanMaintainConnection)
+                session.MaintainConnection = true;
+        }
+        link.ThrowIfAbandoned();
+
+        var discovery = await device.GetGattServicesAsync(BluetoothCacheMode.Uncached);
+        var services = discovery.Services?.ToList() ?? new List<GattDeviceService>();
+        if (link.Abandoned)
+        {
+            foreach (var service in services)
+                service.Dispose();
+            throw new OperationCanceledException();
+        }
+        foreach (var service in services)
+            link.Keep(service);
+        if (discovery.Status != GattCommunicationStatus.Success)
+            throw new GiveUp("Couldn't connect: " + Describe(discovery.Status, discovery.ProtocolError));
+
+        Post(new RadioEvent.Connected(link.Conn, services.Select(service => service.Uuid.ToString()).ToArray()));
+        if (services.Count == 0)
+            throw new GiveUp("The toy offered no services");
+
+        // In every Lovense service TX is the writable characteristic and RX
+        // the notifying one, so they are picked by what they can do and never
+        // by UUID. If none of the services is a known Lovense one, all of
+        // them are looked inside: the write-and-notify pair is recognisable
+        // on its own.
+        var known = services.Where(service => Lovense.IsLovenseService(service.Uuid.ToString())).ToList();
+        GattDeviceService? chosen = null;
+        GattCharacteristic? tx = null;
+        GattCharacteristic? rx = null;
+        foreach (var service in known.Count > 0 ? known : services)
+        {
+            var inside = await service.GetCharacteristicsAsync(BluetoothCacheMode.Uncached);
+            link.ThrowIfAbandoned();
+            if (inside.Status != GattCommunicationStatus.Success || inside.Characteristics is null)
+                continue;
+            var writable = inside.Characteristics.FirstOrDefault(
+                c => Can(c, GattCharacteristicProperties.WriteWithoutResponse) || Can(c, GattCharacteristicProperties.Write));
+            var notifying = inside.Characteristics.FirstOrDefault(c => Can(c, GattCharacteristicProperties.Notify));
+            if (writable is not null && notifying is not null)
+            {
+                chosen = service;
+                tx = writable;
+                rx = notifying;
+                break;
+            }
+        }
+        if (chosen is null || tx is null || rx is null)
+            throw new GiveUp("The toy has nothing this app can write to and listen on");
+
+        // Lovense's characteristic takes both kinds of write. Buttplug writes
+        // without a response, so this does too where the toy offers it.
+        link.Tx = tx;
+        link.WithResponse = !Can(tx, GattCharacteristicProperties.WriteWithoutResponse);
+        _outbox.Clear();
+        _active = link.Conn;
+        Post(new RadioEvent.Using(link.Conn, chosen.Uuid.ToString()));
+
+        TypedEventHandler<GattCharacteristic, GattValueChangedEventArgs> onValue = (_, args) =>
+        {
+            CryptographicBuffer.CopyToByteArray(args.CharacteristicValue, out var bytes);
+            var data = bytes ?? Array.Empty<byte>();
+            _dispatcher.TryEnqueue(() =>
+            {
+                if (!link.Abandoned)
+                    Post(new RadioEvent.Notified(link.Conn, data));
+            });
+        };
+        rx.ValueChanged += onValue;
+        link.Undo.Add(() => rx.ValueChanged -= onValue);
+
+        // A toy that can't be listened to is still usable: Toy falls back to
+        // the Bluetooth name for the model. So this failing isn't the end.
+        string? trouble = null;
+        try
+        {
+            var status = await rx.WriteClientCharacteristicConfigurationDescriptorAsync(
+                GattClientCharacteristicConfigurationDescriptorValue.Notify);
+            if (status != GattCommunicationStatus.Success)
+                trouble = Describe(status, null);
+        }
+        catch (Exception ex)
+        {
+            trouble = Describe(ex);
+        }
+        link.ThrowIfAbandoned();
+        Post(new RadioEvent.Listening(link.Conn, trouble));
+    }
+
+    /// <summary>
+    /// Writes what is queued, in order, one write at a time, until the
+    /// connection goes or the app closes. Returns the log line for the end.
+    /// </summary>
+    private async Task<string> CarryAsync(Connection link)
+    {
+        var failures = 0;
+        while (true)
+        {
+            if (link.Lost.Task.IsCompleted)
+                return "Disconnected";
+
+            if (_outbox.TryTake(out var data))
+            {
+                try
+                {
+                    var option = link.WithResponse ? GattWriteOption.WriteWithResponse : GattWriteOption.WriteWithoutResponse;
+                    var write = link.Tx!.WriteValueWithResultAsync(CryptographicBuffer.CreateFromByteArray(data), option).AsTask();
+                    var first = await Task.WhenAny(write, Task.Delay(WriteTimeout));
+                    if (first != write)
+                    {
+                        Forget(write);
+                        return "Disconnected: the toy stopped answering";
+                    }
+                    var result = await write;
+                    if (result.Status != GattCommunicationStatus.Success)
+                        throw new IOException(Describe(result.Status, result.ProtocolError));
+                    failures = 0;
+                }
+                catch (Exception ex)
+                {
+                    if (link.Lost.Task.IsCompleted)
+                        return "Disconnected";
+                    failures++;
+                    if (failures >= WriteFailures)
+                        return "Disconnected: the toy isn't taking commands (" + Describe(ex) + ")";
+                    Post(new RadioEvent.WriteFailed(link.Conn, data, Describe(ex)));
+                }
+                continue;
+            }
+
+            // On a close, what is queued (a Stop, usually) has gone out by now.
+            if (Closing)
+                return "Closed";
+
+            // Nothing can slip in between the checks above and this line:
+            // everything that sets the signal runs on this same thread.
+            _wake = NewSignal();
+            await Task.WhenAny(_wake.Task, link.Lost.Task, _closing.Task);
+        }
+    }
+
+    private static bool Can(GattCharacteristic characteristic, GattCharacteristicProperties property) =>
+        (characteristic.CharacteristicProperties & property) == property;
+
+    /// <summary>Collects an abandoned task's outcome so nothing complains about it later.</summary>
+    private static void Forget(Task task) =>
+        task.ContinueWith(static done => _ = done.Exception, TaskScheduler.Default);
+
+    private static string Describe(Exception ex) =>
+        string.IsNullOrWhiteSpace(ex.Message) ? ex.GetType().Name : ex.Message.Trim().ReplaceLineEndings(" ");
+
+    private static string Describe(GattCommunicationStatus status, byte? protocolError) => status switch
+    {
+        GattCommunicationStatus.Unreachable => "the toy can't be reached",
+        GattCommunicationStatus.AccessDenied => "Windows denied access to the toy",
+        GattCommunicationStatus.ProtocolError => protocolError is { } code
+            ? "the toy refused (error " + code + ")"
+            : "the toy refused",
+        _ => status.ToString(),
+    };
+
+    /// <summary>A connection that isn't worth keeping. The message is the log line.</summary>
+    private sealed class GiveUp(string message) : Exception(message);
+
+    /// <summary>What one connection holds, so that it can all be given back together.</summary>
+    private sealed class Connection(int conn)
+    {
+        private readonly List<IDisposable> _held = [];
+
+        public int Conn { get; } = conn;
+
+        /// <summary>
+        /// Set once nobody is waiting for this connection any more. Whatever
+        /// is still setting it up stops at its next step.
+        /// </summary>
+        public bool Abandoned { get; set; }
+
+        public GattCharacteristic? Tx { get; set; }
+
+        public bool WithResponse { get; set; }
+
+        /// <summary>Completes when Windows says the toy has gone.</summary>
+        public TaskCompletionSource Lost { get; } = NewSignal();
+
+        /// <summary>Event handlers to take off again.</summary>
+        public List<Action> Undo { get; } = [];
+
+        /// <summary>
+        /// Takes charge of something that must be disposed. If the connection
+        /// has already been abandoned it is disposed at once.
+        /// </summary>
+        public void Keep(IDisposable resource)
+        {
+            if (Abandoned)
+            {
+                resource.Dispose();
+                throw new OperationCanceledException();
+            }
+            _held.Add(resource);
+        }
+
+        public void ThrowIfAbandoned()
+        {
+            if (Abandoned)
+                throw new OperationCanceledException();
+        }
+
+        /// <summary>
+        /// Lets go of everything, newest first. Disposing the device and its
+        /// services is how a Bluetooth LE connection is closed on Windows.
+        /// </summary>
+        public void HangUp()
+        {
+            foreach (var undo in Undo)
+            {
+                try
+                {
+                    undo();
+                }
+                catch (Exception)
+                {
+                    // The object behind the event has gone already.
+                }
+            }
+            Undo.Clear();
+            for (var index = _held.Count - 1; index >= 0; index--)
+            {
+                try
+                {
+                    _held[index].Dispose();
+                }
+                catch (Exception)
+                {
+                    // Likewise.
+                }
+            }
+            _held.Clear();
+        }
+    }
+}

@@ -1,0 +1,51 @@
+name: Tuner
+
+options:
+  bundleIdPrefix: com.local
+  # 17.0 rather than Ammy's 26.0: nothing here needs a newer system, and the
+  # two-argument onChange in ContentView.swift is the newest thing used.
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+
+targets:
+  Tuner:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Tuner
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        # Required: without it iOS kills the app the moment it touches
+        # Bluetooth. This sentence is also the permission prompt's text.
+        NSBluetoothAlwaysUsageDescription: >-
+          Finds your toy and sends it the levels you set.
+        # Keeps the connection, and a steady level, alive once the phone
+        # locks. Patterns still stop there: see VibePattern.swift.
+        UIBackgroundModes:
+          - bluetooth-central
+
+    settings:
+      base:
+        # Decide the name before the first install. iOS treats a changed
+        # bundle ID as a different app. SETUP.md lists every place it lives.
+        PRODUCT_BUNDLE_IDENTIFIER: com.local.tuner
+        # The only version number a human sets. The build number is a commit
+        # count passed in by build-ipa.yml; the "1" is for local builds.
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        # 1 is iPhone.
+        TARGETED_DEVICE_FAMILY: "1"
+        # The Swift language mode, not a compiler version. Valid values are
+        # 4.0 / 4.2 / 5.0 / 6.0. Left at 5.0 on purpose: Toy.swift is written
+        # for main-thread callbacks without Swift 6's concurrency checking.
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: NO
