@@ -3,9 +3,14 @@
 // type-checked on a machine that has neither Windows nor NuGet.
 //
 // Written from memory of the real APIs (Windows.Devices.Bluetooth and the
-// Windows App SDK), with Microsoft's documentation not to hand. Where one of
-// these is wrong, the real build on Windows is what says so, and this file
-// should then be corrected to match.
+// Windows App SDK), with Microsoft's documentation not to hand. The real build
+// on Windows checks the app's code and not this file, so checks/stubcheck
+// compares this file with the real assemblies. Run it on Windows after adding
+// anything here. Its first run, on 29 Nov 2026 against Windows App SDK 2.6.5,
+// found TitleBarTheme's values one out.
+//
+// A type that can't be made with `new` on Windows has a constructor here that
+// isn't public, so the sandbox refuses what Windows would.
 //
 // Nothing here does anything: every body throws.
 
@@ -102,6 +107,8 @@ namespace Windows.Devices.Radios
 
     public sealed class Radio
     {
+        private Radio() { }
+
         public RadioState State => throw new NotImplementedException();
     }
 }
@@ -137,10 +144,15 @@ namespace Windows.Devices.Bluetooth
         Uncached,
     }
 
-    public sealed class BluetoothDeviceId { }
+    public sealed class BluetoothDeviceId
+    {
+        private BluetoothDeviceId() { }
+    }
 
     public sealed class BluetoothAdapter
     {
+        private BluetoothAdapter() { }
+
         public static IAsyncOperation<BluetoothAdapter> GetDefaultAsync() => throw new NotImplementedException();
 
         public bool IsCentralRoleSupported => throw new NotImplementedException();
@@ -150,6 +162,8 @@ namespace Windows.Devices.Bluetooth
 
     public sealed class BluetoothLEDevice : IDisposable
     {
+        private BluetoothLEDevice() { }
+
         public static IAsyncOperation<BluetoothLEDevice> FromBluetoothAddressAsync(ulong bluetoothAddress) => throw new NotImplementedException();
 
         public BluetoothConnectionStatus ConnectionStatus => throw new NotImplementedException();
@@ -180,6 +194,8 @@ namespace Windows.Devices.Bluetooth.Advertisement
 
     public sealed class BluetoothLEAdvertisementReceivedEventArgs
     {
+        private BluetoothLEAdvertisementReceivedEventArgs() { }
+
         public ulong BluetoothAddress => throw new NotImplementedException();
 
         public BluetoothLEAdvertisement Advertisement => throw new NotImplementedException();
@@ -187,6 +203,8 @@ namespace Windows.Devices.Bluetooth.Advertisement
 
     public sealed class BluetoothLEAdvertisementWatcherStoppedEventArgs
     {
+        private BluetoothLEAdvertisementWatcherStoppedEventArgs() { }
+
         public BluetoothError Error => throw new NotImplementedException();
     }
 
@@ -247,6 +265,8 @@ namespace Windows.Devices.Bluetooth.GenericAttributeProfile
 
     public sealed class GattSession : IDisposable
     {
+        private GattSession() { }
+
         public static IAsyncOperation<GattSession> FromDeviceIdAsync(BluetoothDeviceId deviceId) => throw new NotImplementedException();
 
         public bool CanMaintainConnection => throw new NotImplementedException();
@@ -258,6 +278,8 @@ namespace Windows.Devices.Bluetooth.GenericAttributeProfile
 
     public sealed class GattDeviceServicesResult
     {
+        private GattDeviceServicesResult() { }
+
         public GattCommunicationStatus Status => throw new NotImplementedException();
 
         public byte? ProtocolError => throw new NotImplementedException();
@@ -267,6 +289,8 @@ namespace Windows.Devices.Bluetooth.GenericAttributeProfile
 
     public sealed class GattDeviceService : IDisposable
     {
+        private GattDeviceService() { }
+
         public Guid Uuid => throw new NotImplementedException();
 
         public IAsyncOperation<GattCharacteristicsResult> GetCharacteristicsAsync(BluetoothCacheMode cacheMode) => throw new NotImplementedException();
@@ -276,6 +300,8 @@ namespace Windows.Devices.Bluetooth.GenericAttributeProfile
 
     public sealed class GattCharacteristicsResult
     {
+        private GattCharacteristicsResult() { }
+
         public GattCommunicationStatus Status => throw new NotImplementedException();
 
         public byte? ProtocolError => throw new NotImplementedException();
@@ -285,11 +311,15 @@ namespace Windows.Devices.Bluetooth.GenericAttributeProfile
 
     public sealed class GattValueChangedEventArgs
     {
+        private GattValueChangedEventArgs() { }
+
         public IBuffer CharacteristicValue => throw new NotImplementedException();
     }
 
     public sealed class GattWriteResult
     {
+        private GattWriteResult() { }
+
         public GattCommunicationStatus Status => throw new NotImplementedException();
 
         public byte? ProtocolError => throw new NotImplementedException();
@@ -297,6 +327,8 @@ namespace Windows.Devices.Bluetooth.GenericAttributeProfile
 
     public sealed class GattCharacteristic
     {
+        private GattCharacteristic() { }
+
         public Guid Uuid => throw new NotImplementedException();
 
         public GattCharacteristicProperties CharacteristicProperties => throw new NotImplementedException();
@@ -329,6 +361,8 @@ namespace Microsoft.UI.Dispatching
 
     public sealed class DispatcherQueueTimer
     {
+        private DispatcherQueueTimer() { }
+
         public TimeSpan Interval { get; set; }
 
         public event TypedEventHandler<DispatcherQueueTimer, object> Tick;
@@ -340,6 +374,8 @@ namespace Microsoft.UI.Dispatching
 
     public sealed class DispatcherQueue
     {
+        private DispatcherQueue() { }
+
         public static DispatcherQueue GetForCurrentThread() => throw new NotImplementedException();
 
         public bool TryEnqueue(DispatcherQueueHandler callback) => throw new NotImplementedException();
@@ -354,6 +390,7 @@ namespace Microsoft.UI.Windowing
 
     public enum TitleBarTheme
     {
+        Legacy,
         UseDefaultAppMode,
         Light,
         Dark,
@@ -368,25 +405,36 @@ namespace Microsoft.UI.Windowing
 
     public sealed class AppWindowTitleBar
     {
+        private AppWindowTitleBar() { }
+
         public TitleBarTheme PreferredTheme { get; set; }
     }
 
     public sealed class AppWindowClosingEventArgs
     {
+        private AppWindowClosingEventArgs() { }
+
         public bool Cancel { get; set; }
     }
 
     public sealed class DisplayArea
     {
+        private DisplayArea() { }
+
         public static DisplayArea GetFromWindowId(Microsoft.UI.WindowId windowId, DisplayAreaFallback displayAreaFallback) => throw new NotImplementedException();
 
         public RectInt32 WorkArea => throw new NotImplementedException();
     }
 
-    public class AppWindowPresenter { }
+    public class AppWindowPresenter
+    {
+        private protected AppWindowPresenter() { }
+    }
 
     public sealed class OverlappedPresenter : AppWindowPresenter
     {
+        private OverlappedPresenter() { }
+
         public int? PreferredMinimumWidth { get; set; }
 
         public int? PreferredMinimumHeight { get; set; }
@@ -394,6 +442,8 @@ namespace Microsoft.UI.Windowing
 
     public sealed class AppWindow
     {
+        private AppWindow() { }
+
         public Microsoft.UI.WindowId Id => throw new NotImplementedException();
 
         public SizeInt32 Size => throw new NotImplementedException();
@@ -412,21 +462,32 @@ namespace Microsoft.UI.Windowing
 
 namespace Microsoft.UI.Xaml.Media
 {
-    public class SystemBackdrop { }
+    public class SystemBackdrop
+    {
+        protected SystemBackdrop() { }
+    }
 
     public sealed class MicaBackdrop : SystemBackdrop { }
 }
 
 namespace Microsoft.UI.Xaml
 {
-    public class UIElement { }
+    public class UIElement
+    {
+        private protected UIElement() { }
+    }
 
     public class RoutedEventArgs { }
 
-    public sealed class LaunchActivatedEventArgs { }
+    public sealed class LaunchActivatedEventArgs
+    {
+        private LaunchActivatedEventArgs() { }
+    }
 
     public sealed class UnhandledExceptionEventArgs
     {
+        private UnhandledExceptionEventArgs() { }
+
         public Exception Exception => throw new NotImplementedException();
 
         public string Message => throw new NotImplementedException();
