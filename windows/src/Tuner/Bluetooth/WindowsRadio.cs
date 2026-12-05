@@ -25,7 +25,9 @@ namespace Tuner.Bluetooth;
 /// on its own threads (an advertisement, a notification, a lost connection)
 /// is passed over with the dispatcher before it touches anything. So there
 /// are no locks, and <see cref="Event"/> is always raised on the window's
-/// thread, which is what <see cref="Toy"/> expects.
+/// thread, which is what <see cref="Toy"/> expects. The one exception is
+/// giving Windows' Bluetooth objects back, which happens on another thread
+/// (<see cref="ReleaseAsync"/> says why).
 ///
 /// From <see cref="Start"/> to <see cref="CloseAsync"/> it loops by itself:
 /// look for a toy, connect to the first one seen, carry bytes until that
@@ -50,9 +52,16 @@ public sealed class WindowsRadio : IRadio
     /// stopped taking commands gets a clean new start.
     /// </summary>
     private const int WriteFailures = 5;
+    /// <summary>
+    /// How long the radio waits for Windows to take a connection back before
+    /// it looks for a toy again. On 29 Nov 2026 it took less than 0.2 seconds
+    /// each time it finished.
+    /// </summary>
+    private static readonly TimeSpan ReleaseTimeout = TimeSpan.FromSeconds(5);
 
     private readonly DispatcherQueue _dispatcher;
     private readonly Action<string, Exception>? _report;
+    private readonly Action<string>? _note;
     private readonly Outbox _outbox = new();
     private readonly TaskCompletionSource _closing = NewSignal();
     private TaskCompletionSource _wake = NewSignal();
@@ -69,10 +78,15 @@ public sealed class WindowsRadio : IRadio
     /// exception's message, which is all the window shows. This is how the
     /// rest of it (its type, where it was thrown) reaches the log file.
     /// </param>
-    public WindowsRadio(DispatcherQueue dispatcher, Action<string, Exception>? report = null)
+    /// <param name="note">
+    /// Is given a line for the log file, on the window's thread, for what the
+    /// radio and Windows do that no event says.
+    /// </param>
+    public WindowsRadio(DispatcherQueue dispatcher, Action<string, Exception>? report = null, Action<string>? note = null)
     {
         _dispatcher = dispatcher;
         _report = report;
+        _note = note;
     }
 
     public event Action<RadioEvent>? Event;
@@ -299,8 +313,44 @@ public sealed class WindowsRadio : IRadio
             if (_active == link.Conn)
                 _active = null;
             _outbox.Clear();
-            link.HangUp();
-            Post(new RadioEvent.Ended(link.Conn, lastWords));
+            try
+            {
+                // The window is told first, so that what it shows never waits
+                // on Windows.
+                Post(new RadioEvent.Ended(link.Conn, lastWords));
+            }
+            finally
+            {
+                await ReleaseAsync(link);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gives Windows back what a connection held, on the thread pool, and
+    /// waits no longer than <see cref="ReleaseTimeout"/>. Closing Windows'
+    /// Bluetooth objects can wait on Windows' Bluetooth service for good, and
+    /// on the window's thread that froze the window twice on 29 Nov 2026
+    /// (HISTORY.md, 4 Dec 2026).
+    /// </summary>
+    private async Task ReleaseAsync(Connection link)
+    {
+        _note?.Invoke("releasing connection " + link.Conn);
+        var release = Task.Run(link.HangUp);
+        if (await Task.WhenAny(release, Task.Delay(ReleaseTimeout)) == release)
+        {
+            _note?.Invoke("released connection " + link.Conn);
+            return;
+        }
+        _report?.Invoke("releasing connection " + link.Conn,
+            new TimeoutException("Windows hadn't taken the connection back after " + (int)ReleaseTimeout.TotalSeconds + " seconds. It was " + link.Step + ". The radio has gone back to looking for a toy."));
+        _ = NoteLateAsync();
+
+        // If it ever finishes, the log says so.
+        async Task NoteLateAsync()
+        {
+            await release;
+            _note?.Invoke("released connection " + link.Conn + ", late");
         }
     }
 
@@ -317,8 +367,12 @@ public sealed class WindowsRadio : IRadio
 
         TypedEventHandler<BluetoothLEDevice, object> onStatus = (sender, _) =>
         {
-            if (sender.ConnectionStatus == BluetoothConnectionStatus.Disconnected)
+            var status = sender.ConnectionStatus;
+            if (status == BluetoothConnectionStatus.Disconnected)
                 link.Lost.TrySetResult();
+            // How long Windows takes to notice a toy that has gone is one of
+            // the things only a real toy can show.
+            _dispatcher.TryEnqueue(() => _note?.Invoke("Windows says connection " + link.Conn + " is " + status));
         };
         device.ConnectionStatusChanged += onStatus;
         link.Undo.Add(() => device.ConnectionStatusChanged -= onStatus);
@@ -330,6 +384,7 @@ public sealed class WindowsRadio : IRadio
         if (session is not null)
         {
             link.Keep(session);
+            link.Session = session;
             if (session.CanMaintainConnection)
                 session.MaintainConnection = true;
         }
@@ -339,8 +394,7 @@ public sealed class WindowsRadio : IRadio
         var services = discovery.Services?.ToList() ?? new List<GattDeviceService>();
         if (link.Abandoned)
         {
-            foreach (var service in services)
-                service.Dispose();
+            Connection.DisposeLater([.. services]);
             throw new OperationCanceledException();
         }
         foreach (var service in services)
@@ -501,8 +555,14 @@ public sealed class WindowsRadio : IRadio
     private sealed class Connection(int conn)
     {
         private readonly List<IDisposable> _held = [];
+        private volatile string _step = "still waiting to start";
 
         public int Conn { get; } = conn;
+
+        /// <summary>What <see cref="HangUp"/> is doing, for the log when it takes too long.</summary>
+        public string Step => _step;
+
+        public GattSession? Session { get; set; }
 
         /// <summary>
         /// Set once nobody is waiting for this connection any more. Whatever
@@ -522,16 +582,41 @@ public sealed class WindowsRadio : IRadio
 
         /// <summary>
         /// Takes charge of something that must be disposed. If the connection
-        /// has already been abandoned it is disposed at once.
+        /// has already been abandoned it is disposed straight away, on
+        /// another thread.
         /// </summary>
         public void Keep(IDisposable resource)
         {
             if (Abandoned)
             {
-                resource.Dispose();
+                DisposeLater([resource]);
                 throw new OperationCanceledException();
             }
             _held.Add(resource);
+        }
+
+        /// <summary>
+        /// Disposes on the thread pool, never on the window's thread, for the
+        /// reason <see cref="ReleaseAsync"/> gives. For what arrives after the
+        /// connection was given up, when nothing waits for it.
+        /// </summary>
+        public static void DisposeLater(IReadOnlyList<IDisposable> resources) =>
+            Task.Run(() =>
+            {
+                foreach (var resource in resources)
+                    TryDispose(resource);
+            });
+
+        private static void TryDispose(IDisposable resource)
+        {
+            try
+            {
+                resource.Dispose();
+            }
+            catch (Exception)
+            {
+                // Gone already.
+            }
         }
 
         public void ThrowIfAbandoned()
@@ -541,11 +626,15 @@ public sealed class WindowsRadio : IRadio
         }
 
         /// <summary>
-        /// Lets go of everything, newest first. Disposing the device and its
-        /// services is how a Bluetooth LE connection is closed on Windows.
+        /// Lets go of everything: the event handlers, the session's hold on
+        /// the connection, then the services, the session and the device,
+        /// newest first. Disposing the device and its services is how a
+        /// Bluetooth LE connection is closed on Windows. Blocks, so
+        /// <see cref="ReleaseAsync"/> runs it on the thread pool.
         /// </summary>
         public void HangUp()
         {
+            _step = "taking the event handlers off";
             foreach (var undo in Undo)
             {
                 try
@@ -558,18 +647,44 @@ public sealed class WindowsRadio : IRadio
                 }
             }
             Undo.Clear();
-            for (var index = _held.Count - 1; index >= 0; index--)
+
+            // Microsoft's page for MaintainConnection: "If
+            // GattSession.MaintainConnection is set to true, then the system
+            // waits indefinitely for a connection, and it will connect when
+            // the device is available" (read on 4 Dec 2026). A toy Windows has
+            // reconnected doesn't advertise, so the radio would never find it
+            // again while a session it hasn't closed still asks for that.
+            if (Session is { } session)
             {
+                _step = "turning off MaintainConnection";
                 try
                 {
-                    _held[index].Dispose();
+                    session.MaintainConnection = false;
                 }
                 catch (Exception)
                 {
-                    // Likewise.
+                    // Gone already.
                 }
             }
+
+            // bleak's disconnect(), which an app calls itself, waits a tenth
+            // of a second and then closes the services, the session and the
+            // device in this order. Its comment: "HACK: sometimes
+            // GattDeviceService.Close() hangs forever, so we add a delay to
+            // give the Windows Bluetooth stack some time to "settle" before
+            // closing the services" (bleak 3.1.0, backends/winrt/client.py,
+            // read on 4 Dec 2026). When the device goes away instead, bleak
+            // closes the device and the session at once and leaves the
+            // services for that later disconnect(). Tuner has one way for both.
+            _step = "waiting a tenth of a second before closing the services";
+            Thread.Sleep(100);
+            foreach (var resource in Enumerable.Reverse(_held))
+            {
+                _step = "disposing the " + resource.GetType().Name;
+                TryDispose(resource);
+            }
             _held.Clear();
+            _step = "done";
         }
     }
 }

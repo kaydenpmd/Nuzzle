@@ -13,19 +13,17 @@ It is one app on two platforms, each with its own native screen:
 
 There is no shared compiled code. The shared part is a few hundred lines (protocol, patterns, what to send when), written once in Swift and once in C#, and held together by the checks in `checks/`. See "Keeping the two apps in step".
 
-## State on 29 Nov 2026
+## State on 4 Dec 2026
 
-**Everything was written in a Linux sandbox with no Swift compiler, no Windows, no NuGet and no toy.** The Windows side was built on the owner's PC for the first time on 29 Nov 2026 (HISTORY.md). What is checked and what isn't:
+**Everything was written in a Linux sandbox with no Swift compiler, no Windows, no NuGet and no toy.** The Windows side was built on the owner's PC on 29 Nov 2026 and run there the same morning, once as the demo and twice against the owner's Edge 2 (HISTORY.md). What is checked and what isn't:
 
 | | Compiled | Run |
 |---|---|---|
 | `checks/model` (Python) | n/a | Yes, in the sandbox and on the PC: 54 tests, three of them Buttplug's own Lovense cases |
 | `windows/src/Tuner.Core` | Yes, by the real SDK | Yes: its 51 tests pass under `dotnet test` with the real xUnit, as they were written |
-| `windows/src/Tuner` (WinUI) | Yes. It built as written, XAML included, without an error or a warning. So does the workflow's single-file `.exe` | **Never.** Nothing has opened its window. The owner's `--demo` run is the first |
+| `windows/src/Tuner` (WinUI) | Yes, as written, XAML included, with 0 errors and 0 warnings. So does the workflow's single-file `.exe` | Yes. The window opened, and every control that was used did what it should. **Both runs against the toy froze** just after the toy turned off. The fix of 4 Dec 2026 hasn't been run |
 | `ios/` | **Never.** Syntax-only parse | **Never** |
-| Either app against a toy | | **Never** |
-
-A build doesn't show what a WinUI app only finds out when its window opens, such as a resource it can't find or a binding that fails as it loads. The log file and the failed-start message (next section) are there so that the first run leaves something to read either way.
+| Either app against a toy | | Windows: yes, the Edge 2 on 29 Nov 2026 ("Seen on the owner's PC", below). iPhone: never |
 
 The repository's first commit, d7d4bb9, is the scaffold exactly as it left the cloud session, so everything since is a diff against it. It is on GitHub nowhere.
 
@@ -42,7 +40,7 @@ The projects target .NET 9. The PC builds them with the .NET 10 SDK (10.0.404), 
 - **`dotnet test` on the solution builds the tests and Tuner.Core and nothing else.** `dotnet build` is what builds the window. It puts the app in `windows/src/Tuner/bin/Debug/net9.0-windows10.0.22621.0/win-x64/`. `dotnet run --project` builds the project by itself, into `bin/x64/Debug/...`, as in Issun.
 - `--demo` runs the window against a pretend Edge, with no Bluetooth touched (`--demo-toy hush` for a one-motor toy). Without it the app starts looking for a real toy at once.
 - **A session never puts a window on the owner's desktop.** That is Issun's rule, and it means a session never runs the app. Tuner has no `--screenshot` yet. Issun's `Startup/Screenshot.cs` is the model, and building it comes before any work on how the window looks. Until then the owner runs the app and says what they see, and the session reads the log.
-- **The log is `%LOCALAPPDATA%\Tuner\tuner.log`.** After any run, read it before asking the owner what happened. "Rules" says what goes in it.
+- **The log is `%LOCALAPPDATA%\Tuner\tuner.log`.** After any run, read it before asking the owner what happened. "Rules" says what goes in it. A window that freezes writes nothing more, and a run that ends without "[window] closing" didn't close normally. Windows' Application log then has an "Application Hang" event (1002) for Tuner.exe, and `C:\ProgramData\Microsoft\Windows\WER\ReportArchive` has an `AppHang_Tuner.exe_...` folder whose `Report.wer` names what the window's thread waited on.
 - A start that fails ends the process with a message box that says where the log is (`App.FailToStart`). Left to the app's own error handler, it would leave a process with no window.
 - The first run against the real toy is the owner's. "Not yet checked on a real toy" lists what it settles.
 - Everything in `checks/` runs on the PC: the three `python` commands under "Keeping the two apps in step", `bash checks/sandbox/run.sh` (Git Bash has what it needs), and `dotnet run --project checks/stubcheck`, which needs the sandbox's build and `dotnet build`'s and compares the sandbox's stand-ins with the real Windows types. Run stubcheck after adding to `WindowsStubs.cs`.
@@ -123,15 +121,40 @@ From the Buttplug repository (github.com/buttplugio/buttplug, commit 179b0d9 of 
 - `Battery;` answers `85;`, or `s85;` while the toy is busy. Some toys answer late or not at all.
 - `PowerOff;` turns the toy off.
 
+## Seen on the owner's PC, 29 Nov 2026
+
+From the log of the three runs (HISTORY.md has the timeline). The Edge 2:
+
+- It advertises as `LVS-Edge` and answers `DeviceType;` with `P:243:<address>`, firmware 243. Connecting took 1.1 to 2.6 seconds.
+- Its services are 1800, 1801, 180A, `1D14D6EE-FD63-4FA1-BFA4-8F47B42119F0`, and the Lovense one, `50300001-0023-4BD4-BBD5-A6920E4C5653`, which the app used.
+- It answers `Vibrate1:N;` and `Vibrate2:N;` with the command itself and a second semicolon (`Vibrate1:N;;`), never `OK;`. So the log has an empty reply line after each echo. `Lovense.Parse` reads both as Other.
+- Every command sent while it was on came back, 7 to 170 ms later (median 65), with two motors changing ten times a second. No backlog built up.
+- `Battery;` came back in 30 to 85 ms: `82`, or `s75` while a pattern ran. After the toy had been turned off with its button and on again, its first answer was `s0` or `0`, three times out of three, so the window showed "Battery 0%" until the next reading a minute later (78% and 58%).
+- It says `POWEROFF;` when it turns off, from its button or from `PowerOff;`. After its button, Windows reported the disconnect 120 to 190 ms later, three times. After the app's own `PowerOff;`, Windows hadn't reported it 8.75 seconds later, and until then the app went on showing the toy and sending it levels.
+
+The Windows app:
+
+- The window is 480 by 780 epx inside: 720 by 1170 px at 150%.
+- The pattern picker settles. Each click reports -1 before the new index, and `MainViewModel.PatternIndex` answers the -1 by pushing the old index back first. It ended on the clicked pattern every time.
+- The window froze twice, each time just after the toy turned off, and the owner had to close it. Disposing Windows' Bluetooth objects on the window's thread was the cause ("Rules").
+- The PC has Bluetooth LE through a TP-Link USB adapter. The toy isn't paired in Windows, and doesn't need to be.
+
 ## Not yet checked on a real toy
 
-- Which of `Vibrate1` / `Vibrate2` is the inside motor and which the outside one. The sliders say "Motor 1" and "Motor 2" until someone finds out (`motorNames` in `ContentView.swift`, `FirstMotorTitle` and `SecondMotorTitle` in `MainViewModel.cs`).
-- That the toy holds its last level when the connection drops. SETUP.md says "expected".
-- The Edge 2's exact service UUID and its advertised name. The log prints both on the first connection; write them here.
-- Whether the Edge 2 answers `Battery;` promptly.
-- On Windows: how long Windows takes to notice a toy that was switched off, and whether writes come back fast enough for two motors at ten a second (the `Outbox` is there in case they don't). The PC has Bluetooth LE. On 29 Nov 2026 `Get-PnpDevice` listed a TP-Link USB adapter and Windows' Bluetooth LE enumerator. It didn't list a device named `LVS-` or `LOVE-`, so the toy wasn't paired then, and a paired toy may not advertise.
-- On Windows: that the window opens and its controls work at all. Nothing has run it ("State", above).
-- On Windows: that the pattern picker settles. A `RadioButtons` reports -1 until its items exist, and `MainViewModel.PatternIndex` answers that by telling it to read the value again; in a real window that has never been seen to work.
+- Which of `Vibrate1` / `Vibrate2` is the inside motor and which the outside one. The owner ran each alone at 20 on 29 Nov 2026. The sliders say "Motor 1" and "Motor 2" until the owner says (`motorNames` in `ContentView.swift`, `FirstMotorTitle` and `SecondMotorTitle` in `MainViewModel.cs`).
+- That the toy keeps its last level when the connection drops. It has only left a connection by turning off. SETUP.md says "expected".
+- That the window no longer freezes when the toy turns off (the fix of 4 Dec 2026).
+- How long Windows takes to report the toy gone after the app's own `PowerOff;`. The log's `[radio]` lines now say when Windows reports each change.
+- Copy and Esc in the Windows app.
+- Anything on the iPhone.
+
+## Waiting on the owner
+
+The toy's answers on 29 Nov 2026 suggest these changes to the toy logic. Each goes into the model, the C# and the Swift ("Keeping the two apps in step"). The owner asked that the toy logic change only when something shows it wrong. Each waits for their word:
+
+- End the connection as soon as the toy says `POWEROFF`. The app now waits for Windows to report it, which after the app's own `PowerOff;` took more than 8.75 seconds.
+- Treat a first battery reading of 0 as not known yet, and ask again sooner.
+- Skip empty replies, so each echo is one line in the log.
 
 ## Rules
 
@@ -140,11 +163,12 @@ From the Buttplug repository (github.com/buttplugio/buttplug, commit 179b0d9 of 
 - **Stop is never disabled**, sits outside the scroll area, and on Windows is also Esc.
 - iPhone: the pump timer stays in `.common` run loop mode (a default-mode timer stops while a finger drags a slider), and the Swift language mode stays 5.0 (`Toy` assumes main-thread delegate callbacks).
 - Windows: **everything runs on the window's thread.** `WindowsRadio` passes what Windows raises on other threads over with the dispatcher before touching anything, and `Toy` and `MainViewModel` have no locks because of it. Time is injected (`IClock`), as in Issun; tests use `ManualClock`.
+- Windows: **the one exception is giving Windows' Bluetooth objects back.** `WindowsRadio.ReleaseAsync` tells the window first and then disposes them on the thread pool, after turning off `MaintainConnection`. It waits at most 5 seconds. Disposed on the window's thread, they froze the window twice on 29 Nov 2026. Windows' hang reports say AppHangXProcB1, waiting on svchost.exe. Bleak's Windows backend says closing a GATT service sometimes never returns.
 - Windows: anything put on the wire or parsed uses the invariant culture.
 - Windows: **everything the app does goes in the log file**, in every build and in the demo. Each run starts with a header (version, build, commit, time zone, options). After it come every line of the toy's log, what the window showed, what was asked of it and which buttons were pressed (`[window]`), what the app did (`[app]`), and every error with where it was thrown (`[error]`). **A new thing the app does gets a line.** Anything in the app can call `App.Log`. How it is put together:
   - `Platform/LogFile.cs` writes on a thread of its own, so the window's thread never waits for the disk. It opens the file for appending only, so two copies of Tuner can share it, and it moves the file to `tuner.log.old` past 5 MB.
   - `Tuner.Core` has no code for the file. `App` copies the toy's new lines across whenever the view model reports that the log changed, and before each line of its own (`App.Note`, `App.Fault`), which keeps the file in the order things happened. An event on `ToyLog` would be simpler, and is the thing to do when Core is next changed.
-  - `WindowsRadio` hands every exception it catches to `App.Fault`, because its events have only the exception's message.
+  - `WindowsRadio` hands every exception it catches to `App.Fault`, because its events have only the exception's message. Its `note` lines (`[radio]`) say when Windows reports each change to a connection, and when each release started and finished. A release that runs out of time is an `[error]` that says which step it was on.
   - Stop, Turn toy off and Copy go through `MainView`'s own code, which **acts on the press first and writes the line after**. Keep that order, so that nothing stands between Stop and the stop.
 - Interface text is plain and names nothing explicit; the app's name is deliberately bland. **None of the Windows wording has been through the owner**, and the window has had no look audit: it borrows Issun's styles without Issun's measurements.
 - `README.md` stays the name only. Public text is the owner's to write. `SETUP.md` is a guide the cloud session wrote, and the owner's rule makes guides the owner's too. It is as it arrived, and three things in it are out of date since 29 Nov 2026: its status paragraph, what it says `dotnet test` builds, and where it says the log is. It waits on the owner's word on what becomes of it.

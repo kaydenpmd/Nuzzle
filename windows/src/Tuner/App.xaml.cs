@@ -129,7 +129,7 @@ public partial class App : Application
         }
         else
         {
-            _radio = new WindowsRadio(dispatcher, (where, exception) => Fault("Bluetooth, " + where, exception));
+            _radio = new WindowsRadio(dispatcher, (where, exception) => Fault("Bluetooth, " + where, exception), text => Note("[radio] " + text));
         }
 
         _toy = new Toy(_radio.Write, clock);
