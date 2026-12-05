@@ -127,7 +127,7 @@ def vibrate(motor: int, level: int) -> str:
 class Reply:
     """One reply from the toy. `kind` says which of the other fields mean
     anything: "ok", "error", "deviceType" (model, firmware), "battery" (level,
-    0...100) or "other" (text)."""
+    0...100), "powerOff" or "other" (text)."""
 
     kind: str
     model: str = ""
@@ -147,10 +147,17 @@ def parse(text: str) -> Reply:
         return Reply("ok")
     if text == "ERR":
         return Reply("error")
+    # The owner's Edge 2 said this as it turned off, from its button and from
+    # PowerOff; alike (29 Nov 2026).
+    if text == "POWEROFF":
+        return Reply("powerOff")
 
-    # e.g. "P:36:0082059AD3BD" is an Edge on firmware 36.
+    # e.g. "P:36:0082059AD3BD" is an Edge on firmware 36. A model code is one
+    # or two letters, as all 36 are that Buttplug's Lovense service UUIDs carry
+    # in their first two bytes ("P0" is P). So "Vibrate:3", a one-motor toy's
+    # echo of its command, isn't one: the Edge 2 echoes its own (29 Nov 2026).
     parts = text.split(":")
-    if len(parts) >= 2 and parts[0] != "" and all(c.isalpha() for c in parts[0]):
+    if len(parts) >= 2 and 1 <= len(parts[0]) <= 2 and all(c.isalpha() for c in parts[0]):
         return Reply("deviceType", model=parts[0], firmware=parts[1])
 
     # A toy that is busy vibrating prefixes its battery reading with "s".

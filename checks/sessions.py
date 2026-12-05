@@ -2,8 +2,9 @@
 
 A script is a list of lines: something the radio reports, something the
 person does, or time passing. Playing one gives a transcript: every write with
-its time and connection, the toy's state wherever the script asks for it, and
-the log at the end.
+its time and connection, every connection the toy tells the radio to let go
+("<time> <conn> disconnect"), the toy's state wherever the script asks for
+it, and the log at the end.
 
 checks/generate_parity.py writes each script and its transcript into the C#
 tests (ParityData.cs). The C# tests play the same scripts to the real Toy
@@ -76,7 +77,11 @@ def play(script: list[str]) -> list[str]:
         elapsed = clock.milliseconds - round(START * 1000)
         transcript.append(f"{elapsed} {conn} {data.decode('utf-8')}")
 
-    toy = Toy(write, clock)
+    def disconnect(conn: int) -> None:
+        elapsed = clock.milliseconds - round(START * 1000)
+        transcript.append(f"{elapsed} {conn} disconnect")
+
+    toy = Toy(write, clock, disconnect=disconnect)
 
     def step(seconds: float) -> None:
         clock.advance(seconds)
@@ -253,6 +258,24 @@ SCRIPTS: dict[str, list[str]] = {
     "a slider still moving when the toy is lost": ready() + [
         "level 0 10", "step 0.1", "ended 1 Disconnected", "level 0 12", "level 1 7", "state", "scanning",
     ] + connect(2)[1:] + ["level 0 9", "state", f"notified 2 {EDGE}", "run 1", "state"],
+
+    # What the owner's Edge 2 did on 29 Nov 2026.
+    "the toy turns itself off": ready() + [
+        "level 0 8", "step 0.1", "notified 1 POWEROFF;", "state", "run 1", "ended 1 Disconnected", "state", "scanning",
+    ] + connect(2)[1:] + [f"notified 2 {EDGE}", "run 1", "state"],
+
+    "a first battery reading of zero is asked again soon": connect() + [
+        f"notified 1 {EDGE}", "notified 1 s0;", "state", "run 4.9", "run 0.2", "notified 1 0;", "state",
+        "run 5.1", "notified 1 78;", "state", "run 59.8", "run 0.2",
+    ],
+
+    "echoes with a second semicolon": ready() + [
+        "level 0 3", "step 0.1", "notified 1 Vibrate1:3;;Vibrate2:3;;", "notified 1 ;", "state",
+    ],
+
+    "a one-motor toy's echo isn't a model": ready(name="LVS-Hush11", identity=HUSH) + [
+        "level 0 4", "step 0.1", "notified 1 Vibrate:4;;", "state", "step 0.1",
+    ],
 
     "buttplug: edge": from_buttplug(buttplug_cases.CASES[0]),
     "buttplug: single vibrator": from_buttplug(buttplug_cases.CASES[1]),

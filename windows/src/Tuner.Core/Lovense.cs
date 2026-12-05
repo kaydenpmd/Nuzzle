@@ -10,6 +10,8 @@ public enum ReplyKind
     DeviceType,
     /// <summary><see cref="Reply.Level"/> is 0...100.</summary>
     Battery,
+    /// <summary>The toy is turning off, from its button or from <c>PowerOff;</c>.</summary>
+    PowerOff,
     /// <summary><see cref="Reply.Text"/> is what the toy said.</summary>
     Other,
 }
@@ -171,9 +173,17 @@ public static class Lovense
             return new Reply(ReplyKind.Ok);
         if (text == "ERR")
             return new Reply(ReplyKind.Error);
+        // The owner's Edge 2 said this as it turned off, from its button and
+        // from PowerOff; alike (29 Nov 2026).
+        if (text == "POWEROFF")
+            return new Reply(ReplyKind.PowerOff);
 
+        // A model code is one or two letters, as all 36 are that Buttplug's
+        // Lovense service UUIDs carry in their first two bytes ("P0" is P). So
+        // "Vibrate:3", a one-motor toy's echo of its command, isn't one: the
+        // Edge 2 echoes its own (29 Nov 2026).
         var parts = text.Split(':');
-        if (parts.Length >= 2 && parts[0].Length > 0 && AllOf(parts[0], char.IsLetter))
+        if (parts.Length >= 2 && parts[0].Length is 1 or 2 && AllOf(parts[0], char.IsLetter))
             return new Reply(ReplyKind.DeviceType, Model: parts[0], Firmware: parts[1]);
 
         // A toy that is busy vibrating prefixes its battery reading with "s".

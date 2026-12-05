@@ -132,7 +132,7 @@ public partial class App : Application
             _radio = new WindowsRadio(dispatcher, (where, exception) => Fault("Bluetooth, " + where, exception), text => Note("[radio] " + text));
         }
 
-        _toy = new Toy(_radio.Write, clock);
+        _toy = new Toy(_radio, clock);
         _toy.Log.Add("Tuner " + TunerInfo.Display + (demo ? ", with a pretend toy" : ""));
         // The view model starts listening to the radio here, so it has to
         // exist before the radio starts.

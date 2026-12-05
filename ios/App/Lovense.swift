@@ -110,6 +110,8 @@ enum Lovense {
         case deviceType(model: String, firmware: String)
         /// 0...100
         case battery(Int)
+        /// The toy is turning off, from its button or from `PowerOff;`.
+        case powerOff
         case other(String)
     }
 
@@ -120,9 +122,16 @@ enum Lovense {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if text == "OK" { return .ok }
         if text == "ERR" { return .error }
+        // The owner's Edge 2 said this as it turned off, from its button and
+        // from PowerOff; alike (29 Nov 2026).
+        if text == "POWEROFF" { return .powerOff }
 
+        // A model code is one or two letters, as all 36 are that Buttplug's
+        // Lovense service UUIDs carry in their first two bytes ("P0" is P). So
+        // "Vibrate:3", a one-motor toy's echo of its command, isn't one: the
+        // Edge 2 echoes its own (29 Nov 2026).
         let parts = text.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
-        if parts.count >= 2, !parts[0].isEmpty, parts[0].allSatisfy({ $0.isLetter }) {
+        if parts.count >= 2, (1...2).contains(parts[0].count), parts[0].allSatisfy({ $0.isLetter }) {
             return .deviceType(model: parts[0], firmware: parts[1])
         }
 

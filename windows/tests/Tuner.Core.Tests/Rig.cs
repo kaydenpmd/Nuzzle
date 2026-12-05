@@ -3,8 +3,9 @@ using System.Text;
 namespace Tuner.Core.Tests;
 
 /// <summary>
-/// A <see cref="Toy"/> with a clock that moves when told to and a record of
-/// its writes. The Python model's tests have the same one (checks/tests/test_model.py).
+/// A <see cref="Toy"/> with a clock that moves when told to, and a record of
+/// its writes and of the connections it let go. The Python model's tests have
+/// the same one (checks/tests/test_model.py).
 /// </summary>
 internal sealed class Rig
 {
@@ -13,12 +14,14 @@ internal sealed class Rig
 
     public Rig()
     {
-        Toy = new Toy((conn, data) => Written.Add((conn, Encoding.UTF8.GetString(data))), Clock);
+        Toy = new Toy((conn, data) => Written.Add((conn, Encoding.UTF8.GetString(data))), Clock, disconnect: Disconnected.Add);
     }
 
     public ManualClock Clock { get; } = new();
 
     public List<(int Conn, string Command)> Written { get; } = [];
+
+    public List<int> Disconnected { get; } = [];
 
     public Toy Toy { get; }
 

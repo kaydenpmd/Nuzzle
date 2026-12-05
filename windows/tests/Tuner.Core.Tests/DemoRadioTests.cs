@@ -12,7 +12,7 @@ public class DemoRadioTests
         public Session(string toy = "edge")
         {
             Radio = new DemoRadio(Clock, toy);
-            Toy = new Toy(Radio.Write, Clock);
+            Toy = new Toy(Radio, Clock);
             Radio.Event += Toy.HandleEvent;
             Radio.Start();
         }
@@ -39,6 +39,9 @@ public class DemoRadioTests
             Radio.Written.Clear();
             return commands;
         }
+
+        /// <summary>The toy's log without its times.</summary>
+        public List<string> Said() => Toy.Log.Lines.Select(SessionRunner.Said).ToList();
     }
 
     [Fact]
@@ -60,6 +63,8 @@ public class DemoRadioTests
         session.Toy.SetLevel(7, 1);
         session.Run(0.1);
         Assert.Equal("Vibrate2:7;", session.Take());
+        session.Run(0.1);
+        Assert.Equal("← Vibrate2:7", session.Said()[^1]);  // echoed as the Edge 2 does, the empty reply after it skipped
         session.Toy.Stop();
         Assert.Equal("Vibrate2:0;", session.Take());
     }
@@ -78,6 +83,8 @@ public class DemoRadioTests
         session.Run(0.5);
         Assert.Equal(Link.Searching, session.Toy.Link);
         Assert.Equal(0, session.Toy.Base[0]);
+        Assert.Contains("← POWEROFF", session.Said());
+        Assert.Contains("Turned off", session.Said());
 
         session.Run(5);
         Assert.Equal(Link.Ready, session.Toy.Link);

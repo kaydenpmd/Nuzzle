@@ -258,7 +258,20 @@ final class Toy: NSObject, ObservableObject {
             self.firmware = firmware
             becomeReady()
         case .battery(let level):
-            battery = level
+            if level == 0, battery == nil {
+                // The owner's Edge 2 answered 0 first each time it had been
+                // switched off and on, and a real reading a minute later
+                // (29 Nov 2026). Not shown, and asked again soon. The timer
+                // then goes on once a minute from there.
+                batteryTimer?.fireDate = Date(timeIntervalSinceNow: 5)
+            } else {
+                battery = level
+            }
+        case .powerOff:
+            // The toy is turning off. Windows hadn't noticed one 8.75 seconds
+            // after the app's own PowerOff; (29 Nov 2026), so the connection
+            // ends here, as it does on Windows.
+            abandon("Turned off")
         case .ok, .error, .other:
             break
         }
@@ -381,7 +394,11 @@ extension Toy: CBPeripheralDelegate {
         while let end = incoming.firstIndex(of: ";") {
             let message = String(incoming[..<end])
             incoming.removeSubrange(...end)
-            handle(message)
+            // The Edge 2 answers each Vibrate command with the command and a
+            // second semicolon ("Vibrate1:3;;"). Nothing between the two is a reply.
+            if !message.isEmpty {
+                handle(message)
+            }
         }
         // A reply is a few dozen characters at most. Anything this long
         // without a semicolon is noise.

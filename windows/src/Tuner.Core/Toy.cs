@@ -23,8 +23,9 @@ public enum Link
 ///
 /// Everything in this class runs on one thread, the window's. Nothing here
 /// touches Bluetooth or the clock directly: bytes go out through the write
-/// function given to the constructor, and the time comes from an
-/// <see cref="IClock"/>, so the tests run all of it with neither.
+/// function given to the constructor, a connection to let go goes to its
+/// disconnect function, and the time comes from an <see cref="IClock"/>, so
+/// the tests run all of it with neither.
 ///
 /// checks/model/toy.py is the same class in Python, method for method. It is
 /// what the expected values in the tests were worked out with.
@@ -34,6 +35,12 @@ public sealed class Toy
     /// <summary>Seconds between pump runs: ten a second.</summary>
     public const double PumpInterval = 0.1;
     public const double BatteryInterval = 60.0;
+    /// <summary>
+    /// How soon the battery is asked again when the toy's first answer is 0.
+    /// The owner's Edge 2 answered 0 first each time it had been switched off
+    /// and on, and a real reading a minute later (29 Nov 2026).
+    /// </summary>
+    public const double BatteryRetryInterval = 5.0;
     /// <summary><c>DeviceType;</c> is asked up to five times half a second apart, the same schedule Buttplug uses.</summary>
     public const double IdentifyInterval = 0.5;
     public const int IdentifyTries = 5;
@@ -47,6 +54,7 @@ public sealed class Toy
     public const double Slack = 1e-9;
 
     private readonly Action<int, byte[]> _write;
+    private readonly Action<int>? _disconnect;
     private readonly IClock _clock;
 
     private readonly int[] _base = [0, 0];
@@ -68,12 +76,20 @@ public sealed class Toy
     private double? _batteryAt;
 
     /// <param name="write">Takes a connection's number and the bytes for it. <see cref="IRadio.Write"/> is one.</param>
-    public Toy(Action<int, byte[]> write, IClock clock, ToyLog? log = null)
+    /// <param name="disconnect">Takes the number of a connection to let go at once. <see cref="IRadio.Disconnect"/> is one.</param>
+    public Toy(Action<int, byte[]> write, IClock clock, ToyLog? log = null, Action<int>? disconnect = null)
     {
         _write = write;
+        _disconnect = disconnect;
         _clock = clock;
         Log = log ?? new ToyLog();
         _patternStart = clock.Now;
+    }
+
+    /// <summary>A toy driven through <paramref name="radio"/>, its writes and its disconnects both: what the app and the demo use.</summary>
+    public Toy(IRadio radio, IClock clock, ToyLog? log = null)
+        : this(radio.Write, clock, log, radio.Disconnect)
+    {
     }
 
     public ToyLog Log { get; }
@@ -308,9 +324,38 @@ public sealed class Toy
                 BecomeReady();
                 break;
             case ReplyKind.Battery:
-                Battery = reply.Level;
+                if (reply.Level == 0 && Battery is null)
+                {
+                    // Not measured yet, so not shown. Asked again soon.
+                    _batteryAt = _clock.Now + BatteryRetryInterval;
+                }
+                else
+                {
+                    Battery = reply.Level;
+                }
+                break;
+            case ReplyKind.PowerOff:
+                // The toy is turning off. Windows hadn't noticed one 8.75
+                // seconds after the app's own PowerOff; (29 Nov 2026), so
+                // the connection ends here.
+                Abandon("Turned off");
                 break;
         }
+    }
+
+    /// <summary>
+    /// Ends the connection from this side, as if it had dropped: says why in
+    /// the log, forgets the toy, and tells the radio to let it go.
+    /// Toy.swift's abandon does the same.
+    /// </summary>
+    private void Abandon(string reason)
+    {
+        var conn = _conn;
+        Log.Add(reason);
+        Reset();
+        Link = Link.Searching;
+        if (conn is { } gone)
+            _disconnect?.Invoke(gone);
     }
 
     // -- What the radio reports
@@ -403,7 +448,10 @@ public sealed class Toy
         {
             var message = _incoming[..end];
             _incoming = _incoming[(end + 1)..];
-            Handle(message);
+            // The Edge 2 answers each Vibrate command with the command and a
+            // second semicolon ("Vibrate1:3;;"). Nothing between the two is a reply.
+            if (message.Length > 0)
+                Handle(message);
         }
         if (_incoming.Length > IncomingLimit)
             _incoming = "";

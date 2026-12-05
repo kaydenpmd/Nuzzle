@@ -249,6 +249,54 @@ public class ToyTests
     }
 
     [Fact]
+    public void TheToySayingItTurnsOffEndsTheConnection()
+    {
+        var rig = new Rig();
+        rig.Ready();
+        rig.Toy.SetLevel(8, 0);
+        rig.Step(0.1);
+        rig.Take();
+        rig.Notify("POWEROFF;");
+        Assert.Equal(Link.Searching, rig.Toy.Link);
+        Assert.Equal("0,0", Base(rig));
+        Assert.Equal("1", string.Join(" ", rig.Disconnected));  // the radio is told to let the connection go
+        Assert.Equal("← POWEROFF | Turned off", string.Join(" | ", rig.Said()[^2..]));
+        rig.Run(1);
+        Assert.Equal("", rig.Take());  // nothing is written to a toy that has gone
+        var lines = rig.Toy.Log.Lines.Count;
+        rig.Toy.HandleEvent(new RadioEvent.Ended(1, "Disconnected"));
+        Assert.Equal(lines, rig.Toy.Log.Lines.Count);  // the radio's word comes later and changes nothing
+    }
+
+    [Fact]
+    public void AFirstBatteryReadingOfZeroIsAskedAgainSoon()
+    {
+        var rig = new Rig();
+        rig.Connect();
+        rig.Notify(Rig.Edge);
+        rig.Notify("s0;");
+        Assert.Null(rig.Toy.Battery);  // not shown
+        rig.Step(0.1);  // the first pump
+        rig.Take();
+        rig.Run(4.8);
+        Assert.Equal("", rig.Take());
+        rig.Run(0.2);
+        Assert.Equal("Battery;", rig.Take());  // five seconds later
+        rig.Notify("78;");
+        Assert.Equal(78, rig.Toy.Battery);
+    }
+
+    [Fact]
+    public void EmptyRepliesAreSkipped()
+    {
+        var rig = new Rig();
+        rig.Ready();
+        rig.Notify("Vibrate1:3;;Vibrate2:3;;");
+        rig.Notify(";");
+        Assert.Equal("← Vibrate1:3 | ← Vibrate2:3", string.Join(" | ", rig.Said()[^2..]));
+    }
+
+    [Fact]
     public void TheLogKeepsTheLast200Lines()
     {
         var log = new ToyLog();

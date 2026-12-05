@@ -13,16 +13,16 @@ It is one app on two platforms, each with its own native screen:
 
 There is no shared compiled code. The shared part is a few hundred lines (protocol, patterns, what to send when), written once in Swift and once in C#, and held together by the checks in `checks/`. See "Keeping the two apps in step".
 
-## State on 4 Dec 2026
+## State on 5 Dec 2026
 
 **Everything was written in a Linux sandbox with no Swift compiler, no Windows, no NuGet and no toy.** The Windows side was built on the owner's PC on 29 Nov 2026 and run there the same morning, once as the demo and twice against the owner's Edge 2 (HISTORY.md). What is checked and what isn't:
 
 | | Compiled | Run |
 |---|---|---|
-| `checks/model` (Python) | n/a | Yes, in the sandbox and on the PC: 54 tests, three of them Buttplug's own Lovense cases |
-| `windows/src/Tuner.Core` | Yes, by the real SDK | Yes: its 51 tests pass under `dotnet test` with the real xUnit, as they were written |
-| `windows/src/Tuner` (WinUI) | Yes, as written, XAML included, with 0 errors and 0 warnings. So does the workflow's single-file `.exe` | Yes. The window opened, and every control that was used did what it should. **Both runs against the toy froze** just after the toy turned off. The fix of 4 Dec 2026 hasn't been run |
-| `ios/` | **Never.** Syntax-only parse | **Never** |
+| `checks/model` (Python) | n/a | Yes, in the sandbox and on the PC: 58 tests, three of them Buttplug's own Lovense cases |
+| `windows/src/Tuner.Core` | Yes, by the real SDK | Yes: its 54 tests pass under `dotnet test` with the real xUnit, the 33 sessions against the model among them |
+| `windows/src/Tuner` (WinUI) | Yes, with 0 errors and 0 warnings. So does the workflow's single-file `.exe` | Yes. The window opened, and every control that was used did what it should. **Both runs against the toy froze** just after the toy turned off. Neither the fix of 4 Dec 2026 nor the toy-logic changes of 5 Dec 2026 have been run |
+| `ios/` | **Never.** Syntax-only parse, which runs on the PC too | **Never** |
 | Either app against a toy | | Windows: yes, the Edge 2 on 29 Nov 2026 ("Seen on the owner's PC", below). iPhone: never |
 
 The repository's first commit, d7d4bb9, is the scaffold exactly as it left the cloud session, so everything since is a diff against it. It is on GitHub nowhere.
@@ -44,6 +44,7 @@ The projects target .NET 9. The PC builds them with the .NET 10 SDK (10.0.404), 
 - A start that fails ends the process with a message box that says where the log is (`App.FailToStart`). Left to the app's own error handler, it would leave a process with no window.
 - The first run against the real toy is the owner's. "Not yet checked on a real toy" lists what it settles.
 - Everything in `checks/` runs on the PC: the three `python` commands under "Keeping the two apps in step", `bash checks/sandbox/run.sh` (Git Bash has what it needs), and `dotnet run --project checks/stubcheck`, which needs the sandbox's build and `dotnet build`'s and compares the sandbox's stand-ins with the real Windows types. Run stubcheck after adding to `WindowsStubs.cs`.
+- `python checks/parse_swift.py ios/App` is the only check the Swift gets on the PC, a syntax parse only. It needs tree-sitter and tree-sitter-swift, installed for the user with pip, so run it without `python -I`, which leaves the user's packages out.
 - When the state changes, change the table above, and put what happened at the end of `HISTORY.md`.
 
 ## Layout
@@ -97,7 +98,7 @@ On Windows the logic and the radio are separate classes so the logic can be test
 1. Change `checks/model`, and its tests in `checks/tests/test_model.py`. Add or change a session in `checks/sessions.py` if behaviour over time changed. `python -m unittest discover -s checks -t .`
 2. `python checks/generate_parity.py` rewrites `ParityData.cs`. On Windows it writes LF line endings where git checks the file out with CRLF, so `git status` lists the file as modified even when `git diff` is empty. `git add` or `git restore` clears that.
 3. Change `windows/src/Tuner.Core` until `dotnet test windows/Tuner.sln` passes again. A failing parity test names the session and the line where the C# and the model part ways.
-4. Make the same change in `ios/App`. Nothing can run the Swift's logic, so this is by reading the two side by side; the files are laid out alike for it.
+4. Make the same change in `ios/App`. Nothing can run the Swift's logic, so this is by reading the two side by side; the files are laid out alike for it. `python checks/parse_swift.py ios/App` then checks its syntax.
 5. `python checks/parity.py` compares every table and timing across the three.
 
 If `checks/sessions.py`'s `play` changes, `SessionRunner.cs` is the same function in C# and changes with it.
@@ -121,16 +122,21 @@ From the Buttplug repository (github.com/buttplugio/buttplug, commit 179b0d9 of 
 - `Battery;` answers `85;`, or `s85;` while the toy is busy. Some toys answer late or not at all.
 - `PowerOff;` turns the toy off.
 
+From the owner's Edge 2 on 29 Nov 2026, and what both apps do about it since 5 Dec 2026:
+
+- It advertises as `LVS-Edge`. It answers `DeviceType;` with `P:243:<address>`, firmware 243. Its services are 1800, 1801, 180A, `1D14D6EE-FD63-4FA1-BFA4-8F47B42119F0`, and the Lovense one, `50300001-0023-4BD4-BBD5-A6920E4C5653`.
+- It answers `Vibrate1:N;` and `Vibrate2:N;` with the command and a second semicolon (`Vibrate1:N;;`), never `OK;`. Both apps skip the empty reply between the two semicolons.
+- A `DeviceType;` answer's model code is one or two letters in both apps, as all 36 are that Buttplug's Lovense service UUIDs carry in their first two bytes. So the echo `Vibrate:N` that a one-motor toy would send isn't taken for a model. Whether a real one-motor toy echoes isn't known.
+- It says `POWEROFF;` as it turns off, from its button or from `PowerOff;`. After its button, Windows reported the disconnect 120 to 190 ms later. After the app's own `PowerOff;`, Windows hadn't reported it 8.75 seconds later. So both apps end the connection when they read `POWEROFF`: `abandon("Turned off")` in each, which on Windows calls `IRadio.Disconnect`.
+- After it had been switched off and on, its first `Battery;` answer was `s0` or `0`, three times out of three, and the next, a minute later, was real (78% and 58%). Both apps treat a first reading of 0 as not known yet and ask again 5 seconds later.
+
 ## Seen on the owner's PC, 29 Nov 2026
 
 From the log of the three runs (HISTORY.md has the timeline). The Edge 2:
 
-- It advertises as `LVS-Edge` and answers `DeviceType;` with `P:243:<address>`, firmware 243. Connecting took 1.1 to 2.6 seconds.
-- Its services are 1800, 1801, 180A, `1D14D6EE-FD63-4FA1-BFA4-8F47B42119F0`, and the Lovense one, `50300001-0023-4BD4-BBD5-A6920E4C5653`, which the app used.
-- It answers `Vibrate1:N;` and `Vibrate2:N;` with the command itself and a second semicolon (`Vibrate1:N;;`), never `OK;`. So the log has an empty reply line after each echo. `Lovense.Parse` reads both as Other.
+- Connecting took 1.1 to 2.6 seconds.
 - Every command sent while it was on came back, 7 to 170 ms later (median 65), with two motors changing ten times a second. No backlog built up.
-- `Battery;` came back in 30 to 85 ms: `82`, or `s75` while a pattern ran. After the toy had been turned off with its button and on again, its first answer was `s0` or `0`, three times out of three, so the window showed "Battery 0%" until the next reading a minute later (78% and 58%).
-- It says `POWEROFF;` when it turns off, from its button or from `PowerOff;`. After its button, Windows reported the disconnect 120 to 190 ms later, three times. After the app's own `PowerOff;`, Windows hadn't reported it 8.75 seconds later, and until then the app went on showing the toy and sending it levels.
+- `Battery;` came back in 30 to 85 ms: `82`, or `s75` while a pattern ran.
 
 The Windows app:
 
@@ -144,17 +150,10 @@ The Windows app:
 - Which of `Vibrate1` / `Vibrate2` is the inside motor and which the outside one. The owner ran each alone at 20 on 29 Nov 2026. The sliders say "Motor 1" and "Motor 2" until the owner says (`motorNames` in `ContentView.swift`, `FirstMotorTitle` and `SecondMotorTitle` in `MainViewModel.cs`).
 - That the toy keeps its last level when the connection drops. It has only left a connection by turning off. SETUP.md says "expected".
 - That the window no longer freezes when the toy turns off (the fix of 4 Dec 2026).
-- How long Windows takes to report the toy gone after the app's own `PowerOff;`. The log's `[radio]` lines now say when Windows reports each change.
+- The toy-logic changes of 5 Dec 2026, on the toy itself ("The protocol, as verified").
+- How long Windows takes to notice a toy that goes without saying `POWEROFF`, as one whose battery runs out would. The log's `[radio]` lines say when Windows reports each change.
 - Copy and Esc in the Windows app.
 - Anything on the iPhone.
-
-## Waiting on the owner
-
-The toy's answers on 29 Nov 2026 suggest these changes to the toy logic. Each goes into the model, the C# and the Swift ("Keeping the two apps in step"). The owner asked that the toy logic change only when something shows it wrong. Each waits for their word:
-
-- End the connection as soon as the toy says `POWEROFF`. The app now waits for Windows to report it, which after the app's own `PowerOff;` took more than 8.75 seconds.
-- Treat a first battery reading of 0 as not known yet, and ask again sooner.
-- Skip empty replies, so each echo is one line in the log.
 
 ## Rules
 
@@ -178,6 +177,7 @@ The toy's answers on 29 Nov 2026 suggest these changes to the toy logic. Each go
 Microsoft's rules apply to the Windows app and Apple's to the iPhone app (the design library's rulebook, `cross-platform/interface-text/NOTES.md`). New or changed strings wait for the owner's OK before anything public. Choices made here:
 
 - A start that fails says "Tuner couldn't start.", then the error's own message, then "The details are in" and the log's path, in Windows' message box under the app's name. It is Issun's wording for the same thing.
+- The log says "Turned off" when the toy says it is turning off, a status line in the form of "Disconnected" and "Searching", in both apps.
 
 ## Working with the owner
 

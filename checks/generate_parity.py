@@ -127,7 +127,7 @@ def main() -> None:
 
     replies = ["OK", "ERR", "P:36:0082059AD3BD", "EI:3:AABBCCDDEEFF", "Z:11:", "P:", "85", "s85", "100", "0", "s0", " 85\r\n",
                "101", "", "s", "ss5", "12:34", "-5", "+5", "8.5", "ok", "err", "99999999999999999999", ":36", "P36", "P1:36",
-               "  hello ", "2", "007", "s100", "s101", "a:b:c:d", "٣"]
+               "  hello ", "2", "007", "s100", "s101", "a:b:c:d", "٣", "POWEROFF", "poweroff", " POWEROFF ", "Vibrate1:3", "Vibrate:3", "vibrate:3", "Preset:3", "Edg:1"]
     rows = []
     for text in replies:
         reply = lovense.parse(text)

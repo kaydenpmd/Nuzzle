@@ -30,7 +30,9 @@ internal static class SessionRunner
         var toy = new Toy(
             (conn, data) => transcript.Add(
                 Number(clock.Milliseconds - startMilliseconds) + " " + Number(conn) + " " + Encoding.UTF8.GetString(data)),
-            clock);
+            clock,
+            disconnect: conn => transcript.Add(
+                Number(clock.Milliseconds - startMilliseconds) + " " + Number(conn) + " disconnect"));
 
         void Step(double seconds)
         {

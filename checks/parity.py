@@ -130,6 +130,10 @@ def main() -> int:
             number(find(s_toy, r"let checking = Timer\(timeInterval:\s*([\d.]+)", "the battery timer", "Toy.swift")),
             number(find(c_toy, r"const double BatteryInterval\s*=\s*([\d.]+)", "BatteryInterval", "Toy.cs")),
             number(str(Toy.BATTERY_INTERVAL)))
+    compare("seconds before asking again after a first battery reading of 0",
+            number(find(s_toy, r"batteryTimer\?\.fireDate = Date\(timeIntervalSinceNow:\s*([\d.]+)\)", "the battery retry", "Toy.swift")),
+            number(find(c_toy, r"const double BatteryRetryInterval\s*=\s*([\d.]+)", "BatteryRetryInterval", "Toy.cs")),
+            number(str(Toy.BATTERY_RETRY_INTERVAL)))
     compare("seconds between DeviceType tries",
             number(find(s_toy, r"send\(Lovense\.deviceType\).*?\.now\(\) \+ ([\d.]+)", "the identify delay", "Toy.swift")),
             number(find(c_toy, r"const double IdentifyInterval\s*=\s*([\d.]+)", "IdentifyInterval", "Toy.cs")),

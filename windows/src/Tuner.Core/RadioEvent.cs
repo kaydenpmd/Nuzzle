@@ -69,6 +69,14 @@ public interface IRadio
     /// <summary>Queues <paramref name="data"/> for the toy on connection <paramref name="conn"/>. Returns at once; a write that fails comes back as a <see cref="RadioEvent.WriteFailed"/>.</summary>
     void Write(int conn, byte[] data);
 
+    /// <summary>
+    /// Ends connection <paramref name="conn"/> now, without waiting for the
+    /// toy or Windows: <see cref="Toy"/> calls it when the toy says it is
+    /// turning off. Its <see cref="RadioEvent.Ended"/> follows, and then the
+    /// radio looks for a toy again.
+    /// </summary>
+    void Disconnect(int conn);
+
     /// <summary>Writes what is still queued (a Stop, usually), disconnects, and stops. Gives up after <paramref name="patience"/>.</summary>
     Task CloseAsync(TimeSpan patience);
 }

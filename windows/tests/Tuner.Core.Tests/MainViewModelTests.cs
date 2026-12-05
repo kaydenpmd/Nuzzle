@@ -11,7 +11,7 @@ public class MainViewModelTests
         public Screen(string toy = "edge")
         {
             Radio = new DemoRadio(Clock, toy);
-            Toy = new Toy(Radio.Write, Clock);
+            Toy = new Toy(Radio, Clock);
             ViewModel = new MainViewModel(Toy, Radio);
             ViewModel.PropertyChanged += (_, e) => Changed.Add(e.PropertyName ?? "");
             Radio.Start();
@@ -75,7 +75,7 @@ public class MainViewModelTests
     {
         var clock = new ManualClock();
         var radio = new DemoRadio(clock);
-        var toy = new Toy(radio.Write, clock);
+        var toy = new Toy(radio, clock);
         var vm = new MainViewModel(toy, radio);
         var cases = new (RadioTrouble Reason, string Title)[]
         {

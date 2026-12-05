@@ -107,6 +107,15 @@ public sealed class WindowsRadio : IRadio
         _wake.TrySetResult();
     }
 
+    public void Disconnect(int conn)
+    {
+        if (conn != _active)
+            return;
+        _note?.Invoke("ending connection " + conn);
+        _active = null;
+        _wake.TrySetResult();
+    }
+
     public async Task CloseAsync(TimeSpan patience)
     {
         _closing.TrySetResult();
@@ -484,7 +493,8 @@ public sealed class WindowsRadio : IRadio
         var failures = 0;
         while (true)
         {
-            if (link.Lost.Task.IsCompleted)
+            // Windows says the toy has gone, or Disconnect let it go.
+            if (link.Lost.Task.IsCompleted || _active != link.Conn)
                 return "Disconnected";
 
             if (_outbox.TryTake(out var data))

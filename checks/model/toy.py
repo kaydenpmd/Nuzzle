@@ -10,8 +10,8 @@ calls straight into Toy.swift, which decides the same things at the same
 moments.
 
 Nothing here touches Bluetooth or the clock directly: bytes go out through the
-`write` function given to `Toy`, and the time comes from `clock`, so all of it
-runs in a test.
+`write` function given to `Toy`, a connection to let go goes to `disconnect`,
+and the time comes from `clock`, so all of it runs in a test.
 """
 
 from __future__ import annotations
@@ -60,6 +60,10 @@ class Toy:
     #: Seconds between pump runs: ten a second.
     PUMP_INTERVAL = 0.1
     BATTERY_INTERVAL = 60.0
+    #: How soon the battery is asked again when the toy's first answer is 0.
+    #: The owner's Edge 2 answered 0 first each time it had been switched off
+    #: and on, and a real reading a minute later (29 Nov 2026).
+    BATTERY_RETRY_INTERVAL = 5.0
     #: `DeviceType;` is asked up to five times half a second apart, the same
     #: schedule Buttplug uses.
     IDENTIFY_INTERVAL = 0.5
@@ -73,8 +77,10 @@ class Toy:
         write: Callable[[int, bytes], None],
         clock: Callable[[], float] = time.monotonic,
         log: ToyLog | None = None,
+        disconnect: Callable[[int], None] | None = None,
     ) -> None:
         self._write = write
+        self._disconnect = disconnect
         self._clock = clock
         self.log = log if log is not None else ToyLog()
 
@@ -258,7 +264,27 @@ class Toy:
             self.firmware = reply.firmware
             self._become_ready()
         elif reply.kind == "battery":
-            self.battery = reply.level
+            if reply.level == 0 and self.battery is None:
+                # Not measured yet, so not shown. Asked again soon.
+                self._battery_at = self._clock() + self.BATTERY_RETRY_INTERVAL
+            else:
+                self.battery = reply.level
+        elif reply.kind == "powerOff":
+            # The toy is turning off. Windows hadn't noticed one 8.75 seconds
+            # after the app's own PowerOff; (29 Nov 2026), so the connection
+            # ends here.
+            self._abandon("Turned off")
+
+    def _abandon(self, reason: str) -> None:
+        """Ends the connection from this side, as if it had dropped: says why
+        in the log, forgets the toy, and tells the radio to let it go.
+        Toy.swift's abandon does the same."""
+        conn = self._conn
+        self.log.add(reason)
+        self._reset()
+        self.link = Link.SEARCHING
+        if conn is not None and self._disconnect is not None:
+            self._disconnect(conn)
 
     # -- What the radio reports
 
@@ -344,7 +370,10 @@ class Toy:
         self._incoming += data.decode("utf-8", "replace")
         while ";" in self._incoming:
             message, _, self._incoming = self._incoming.partition(";")
-            self._handle(message)
+            # The Edge 2 answers each Vibrate command with the command and a
+            # second semicolon ("Vibrate1:3;;"). Nothing between the two is a reply.
+            if message:
+                self._handle(message)
         if len(self._incoming) > self.INCOMING_LIMIT:
             self._incoming = ""
 

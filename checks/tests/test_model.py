@@ -44,17 +44,24 @@ class ManualClock:
 
 
 class Rig:
-    """A Toy with a clock that moves when told to and a record of its writes."""
+    """A Toy with a clock that moves when told to, and a record of its writes
+    and of the connections it let go."""
 
     def __init__(self) -> None:
         self.clock = ManualClock()
         self.written: list[tuple[int, str]] = []
-        self.toy = Toy(lambda conn, data: self.written.append((conn, data.decode())), self.clock)
+        self.disconnected: list[int] = []
+        self.toy = Toy(lambda conn, data: self.written.append((conn, data.decode())), self.clock,
+                       disconnect=self.disconnected.append)
 
     def take(self) -> list[str]:
         commands = [command for _, command in self.written]
         self.written.clear()
         return commands
+
+    def said(self) -> list[str]:
+        """The log without its times."""
+        return [line.split("  ", 1)[1] for line in self.toy.log.lines]
 
     def connect(self, name: str = "LVS-Edge36", conn: int = 1) -> None:
         """Everything the radio reports up to the moment replies can arrive."""
@@ -168,6 +175,13 @@ class LovenseTests(unittest.TestCase):
         # A Status reply looks like a tiny battery reading. The apps never
         # send Status, so they never get one.
         self.assertEqual(lovense.parse("2").kind, "battery")
+        # What the owner's Edge 2 said on 29 Nov 2026.
+        self.assertEqual(lovense.parse("POWEROFF").kind, "powerOff")
+        self.assertEqual(lovense.parse("poweroff").kind, "other")
+        self.assertEqual(lovense.parse("Vibrate1:3").kind, "other")
+        self.assertEqual(lovense.parse("Vibrate:3").kind, "other", "an echo, not a model called Vibrate")
+        self.assertEqual(lovense.parse("Preset:3").kind, "other", "model codes are one or two letters")
+        self.assertEqual((lovense.parse("s0").kind, lovense.parse("s0").level), ("battery", 0))
 
 
 class VibePatternTests(unittest.TestCase):
@@ -434,6 +448,7 @@ class ToyTests(unittest.TestCase):
         rig.take()
         rig.toy.power_off()
         self.assertEqual(rig.take(), ["Vibrate1:0;", "Vibrate2:0;", "PowerOff;"])
+        self.assertEqual(rig.disconnected, [], "not until the toy says it is turning off")
 
     def test_battery_is_asked_at_the_start_and_every_minute(self):
         rig = Rig()
@@ -625,6 +640,61 @@ class ToyTests(unittest.TestCase):
         self.assertEqual((rig.toy.model, rig.toy.battery), ("P", 85))
         rig.toy.handle_event(("notified", 1, b"K;"))
         self.assertTrue(rig.toy.log.lines[-1].endswith("← OK"))
+
+    def test_the_toy_saying_it_turns_off_ends_the_connection(self):
+        rig = Rig()
+        rig.ready()
+        rig.toy.set_level(8, 0)
+        rig.step(0.1)
+        rig.take()
+        # The toy's own button: it says so, then goes.
+        rig.toy.handle_event(("notified", 1, b"POWEROFF;"))
+        toy = rig.toy
+        self.assertIs(toy.link, Link.SEARCHING)
+        self.assertEqual(toy.base, [0, 0])
+        self.assertEqual(toy.bluetooth_name, "")
+        self.assertEqual(rig.disconnected, [1], "the radio is told to let the connection go")
+        self.assertEqual(rig.said()[-2:], ["← POWEROFF", "Turned off"])
+        rig.run(1)
+        self.assertEqual(rig.take(), [], "nothing is written to a toy that has gone")
+        # The radio's own word on the connection comes later and changes nothing.
+        lines = len(toy.log.lines)
+        toy.handle_event(("ended", 1, "Disconnected"))
+        self.assertEqual(len(toy.log.lines), lines)
+        rig.connect(conn=2)
+        toy.handle_event(("notified", 2, b"P:36:0082059AD3BD;"))
+        rig.run(1)
+        self.assertEqual(rig.take(), ["DeviceType;", "Battery;", "Vibrate1:0;", "Vibrate2:0;"])
+
+    def test_a_first_battery_reading_of_zero_is_asked_again_soon(self):
+        rig = Rig()
+        rig.connect()
+        rig.toy.handle_event(("notified", 1, b"P:36:0082059AD3BD;"))
+        self.assertIn("Battery;", rig.take())
+        rig.toy.handle_event(("notified", 1, b"s0;"))
+        self.assertIsNone(rig.toy.battery, "not shown")
+        rig.run(4.9)
+        self.assertNotIn("Battery;", rig.take())
+        rig.run(0.2)
+        self.assertEqual(rig.take().count("Battery;"), 1, "five seconds later")
+        rig.toy.handle_event(("notified", 1, b"0;"))
+        self.assertIsNone(rig.toy.battery)
+        rig.run(5.1)
+        self.assertEqual(rig.take().count("Battery;"), 1, "and again")
+        rig.toy.handle_event(("notified", 1, b"78;"))
+        self.assertEqual(rig.toy.battery, 78)
+        # The last ask was at 10.1 seconds, and the next is a minute after it.
+        rig.run(59.8)
+        self.assertNotIn("Battery;", rig.take(), "back to once a minute")
+        rig.run(0.2)
+        self.assertEqual(rig.take().count("Battery;"), 1)
+
+    def test_empty_replies_are_skipped(self):
+        rig = Rig()
+        rig.ready()
+        rig.toy.handle_event(("notified", 1, b"Vibrate1:3;;Vibrate2:3;;"))
+        rig.toy.handle_event(("notified", 1, b";"))
+        self.assertEqual(rig.said()[-2:], ["← Vibrate1:3", "← Vibrate2:3"])
 
     def test_noise_without_a_semicolon_is_dropped(self):
         rig = Rig()

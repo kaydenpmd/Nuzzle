@@ -7,9 +7,12 @@ namespace Tuner.Core;
 /// show and nothing real on the other end. No Bluetooth is touched.
 ///
 /// It behaves like an Edge (or, with <c>--demo-toy hush</c>, a one-motor
-/// Hush): seen a second and a half after the start, answers DeviceType and
-/// Battery, says OK to everything else, and goes away when told to power off,
-/// to be found again three seconds later.
+/// Hush): seen a second and a half after the start, it answers DeviceType and
+/// Battery. It answers the rest as the owner's Edge 2 did on 29 Nov 2026: each
+/// command comes back with a second semicolon, and <c>PowerOff;</c> gets
+/// <c>POWEROFF;</c>. The pretend Hush answers the same way, which no real
+/// Hush has been seen to do. When <see cref="Toy"/> lets that connection go,
+/// the pretend toy is found again three seconds later.
 ///
 /// It keeps no thread or timer of its own. Whoever owns it calls
 /// <see cref="Tick"/>, as they do for <see cref="Toy.Tick"/>, and anything
@@ -81,15 +84,21 @@ public sealed class DemoRadio : IRadio
                 Say(conn, "85;");
                 break;
             case Lovense.PowerOff:
-                Say(conn, "OK;");
-                Later(0.3, new RadioEvent.Ended(conn, "Disconnected"));
-                Later(0.3, new RadioEvent.Scanning());
-                Appear(3.3);
+                Say(conn, "POWEROFF;");
                 break;
             default:
-                Say(conn, "OK;");
+                Say(conn, command + ";");
                 break;
         }
+    }
+
+    public void Disconnect(int conn)
+    {
+        if (_closed || conn != _conn)
+            return;
+        Later(0, new RadioEvent.Ended(conn, "Disconnected"));
+        Later(0, new RadioEvent.Scanning());
+        Appear(3.3);
     }
 
     private void Say(int conn, string reply) =>
