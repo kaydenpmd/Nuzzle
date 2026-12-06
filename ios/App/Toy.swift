@@ -2,7 +2,8 @@ import Combine
 import CoreBluetooth
 import Foundation
 
-/// A rolling record of what was sent and received.
+/// A rolling record of what was sent and received. Each line also goes to the
+/// log file (LogFile.swift), which keeps them all.
 ///
 /// Kept apart from `Toy` on purpose: a pattern writes up to twenty lines a
 /// second, and as its own object that redraws the log screen and nothing else.
@@ -10,22 +11,17 @@ final class ToyLog: ObservableObject {
     @Published private(set) var lines: [String] = []
 
     private let limit = 200
-    private let clock: DateFormatter = {
-        let formatter = DateFormatter()
-        // A fixed format needs a fixed locale, or the phone's own settings,
-        // such as 12-hour time, can change it (Apple's Technical Q&A QA1480).
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "HH:mm:ss.SSS"
-        return formatter
-    }()
+    private let clock = DateFormatter(fixedFormat: "HH:mm:ss.SSS")
 
     var text: String { lines.joined(separator: "\n") }
 
     func add(_ text: String) {
-        lines.append("\(clock.string(from: Date()))  \(text)")
+        let now = Date()
+        lines.append("\(clock.string(from: now))  \(text)")
         if lines.count > limit {
             lines.removeFirst(lines.count - limit)
         }
+        LogFile.write(text, at: now)
     }
 }
 
@@ -145,7 +141,13 @@ final class Toy: NSObject, ObservableObject {
 
     override init() {
         super.init()
-        central = CBCentralManager(delegate: self, queue: nil)
+        // The demo has no Bluetooth at all (the extension at the end of this
+        // file).
+        if Toy.isDemo {
+            startDemo()
+        } else {
+            central = CBCentralManager(delegate: self, queue: nil)
+        }
     }
 
     // MARK: What the screen can ask for
@@ -200,6 +202,7 @@ final class Toy: NSObject, ObservableObject {
 
     @discardableResult
     private func send(_ command: String) -> Bool {
+        if Toy.isDemo { return sendToDemo(command) }
         guard tx != nil, peripheral?.state == .connected else { return false }
         outbox.add(command)
         log.add("→ \(command)")
@@ -494,5 +497,33 @@ extension Toy: CBPeripheralDelegate {
         if incoming.count > 200 {
             incoming = ""
         }
+    }
+}
+
+// MARK: - The demo
+
+/// With `-demo` the app has a ready Edge from the moment it opens, for
+/// pictures from a simulator, which has no Bluetooth. Nothing here touches
+/// Core Bluetooth, and what would go to the toy goes to the log only. The
+/// pretend toy answers DeviceType; as the owner's Edge 2 did, and the first
+/// Battery; with 85. Nothing answers after that, so Turn Toy Off writes
+/// PowerOff; and the pretend toy stays ready. The Windows app's DemoRadio
+/// pretends more, with a toy that is found, connects and answers. Without
+/// `-demo` none of this runs.
+extension Toy {
+    static let isDemo = ProcessInfo.processInfo.arguments.contains("-demo")
+
+    private func startDemo() {
+        log.add("A pretend LVS-Edge, with no Bluetooth")
+        bluetoothName = "LVS-Edge"
+        // The two answers go through the same code as a real toy's. The
+        // address is the one DemoRadio gives.
+        handle("P:243:0082059AD3BD")
+        handle("85")
+    }
+
+    private func sendToDemo(_ command: String) -> Bool {
+        log.add("→ \(command)")
+        return true
     }
 }

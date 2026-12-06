@@ -1,0 +1,146 @@
+import UIKit
+import XCTest
+
+/// Photographs Tuner's screen in a simulator, for the Screens workflow
+/// (.github/workflows/screens.yml). It is the Barq mock-up's
+/// ScreenshotTests.swift, cut down to Tuner's one screen.
+///
+/// `testScreens` launches the app twice. A simulator has no Bluetooth, so the
+/// first launch, without `-demo`, shows what the app says about that. If iOS
+/// asks about Bluetooth, the question is photographed and then answered as
+/// LAB_BLUETOOTH says: allow, the default, or deny. When Bluetooth isn't
+/// allowed, Open Settings is pressed and what it opens is photographed too.
+/// The second launch, with `-demo`, has a ready Edge and no Bluetooth. It is
+/// photographed as it opens, then with Pulse chosen and scrolled to the
+/// bottom, then with the log open over it.
+///
+/// The workflow runs it once in dark mode and once in light, and says which in
+/// LAB_SUFFIX. Everything goes to LAB_OUT: a picture per step, the
+/// accessibility tree beside each picture, and a log of what was done
+/// (seconds since 1970).
+final class ScreenshotTests: XCTestCase {
+    private var outDir: String { ProcessInfo.processInfo.environment["LAB_OUT"] ?? NSTemporaryDirectory() }
+    private var suffix: String { ProcessInfo.processInfo.environment["LAB_SUFFIX"] ?? "" }
+    private var denyBluetooth: Bool { ProcessInfo.processInfo.environment["LAB_BLUETOOTH"] == "deny" }
+    private var logName: String { "screens\(suffix).txt" }
+    private var lines: [String] = []
+
+    private func now() -> String { String(format: "%.3f", Date().timeIntervalSince1970) }
+
+    private func write(_ text: String, to name: String) {
+        try? text.write(toFile: (outDir as NSString).appendingPathComponent(name), atomically: true, encoding: .utf8)
+    }
+
+    private func log(_ line: String) {
+        lines.append("\(now()) \(line)")
+        print("[lab] \(line)")
+        write(lines.joined(separator: "\n") + "\n", to: logName)
+    }
+
+    /// A picture of the screen and the app's accessibility tree, under one name.
+    @MainActor
+    private func capture(_ app: XCUIApplication, _ name: String) {
+        let data = XCUIScreen.main.screenshot().pngRepresentation
+        try? data.write(to: URL(fileURLWithPath: outDir).appendingPathComponent(name + suffix + ".png"))
+        write(app.debugDescription, to: name + suffix + "__tree.txt")
+        log("shot \(name)")
+    }
+
+    /// One slow drag up the screen's leading edge, so the page rests where the
+    /// finger lifts. The edge, because a drag that starts on a slider moves
+    /// the slider.
+    @MainActor
+    private func scrollUp(_ app: XCUIApplication) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.7))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.25)),
+                   withVelocity: .slow, thenHoldForDuration: 0.3)
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    /// Launches Tuner with these arguments and waits for it to settle.
+    @MainActor
+    private func launch(_ arguments: [String]) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = arguments
+        app.launch()
+        _ = app.wait(for: .runningForeground, timeout: 20)
+        Thread.sleep(forTimeInterval: 2.5)
+        return app
+    }
+
+    /// Taps the element if it turns up within 5 seconds, and lets what follows
+    /// settle. False when it never turns up.
+    @MainActor
+    @discardableResult
+    private func tap(_ element: XCUIElement, _ name: String) -> Bool {
+        guard element.waitForExistence(timeout: 5) else {
+            log("no \(name) to tap")
+            return false
+        }
+        element.tap()
+        Thread.sleep(forTimeInterval: 2)
+        log("tapped \(name)")
+        return true
+    }
+
+    /// Answers a question from iOS, such as the one about Bluetooth, as
+    /// LAB_BLUETOOTH says. False when no question is up.
+    @MainActor
+    private func answerSystemQuestion() -> Bool {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let labels = denyBluetooth ? ["Don’t Allow", "Don't Allow"] : ["Allow", "OK"]
+        for label in labels {
+            let button = springboard.buttons[label].firstMatch
+            if button.exists {
+                log("system question: '\(label)'")
+                button.tap()
+                Thread.sleep(forTimeInterval: 2)
+                return true
+            }
+        }
+        return false
+    }
+
+    @MainActor
+    func testScreens() {
+        photographWithoutDemo()
+        photographDemo()
+        log("done")
+    }
+
+    @MainActor
+    private func photographWithoutDemo() {
+        let app = launch([])
+        capture(app, "launch")
+        // A second question can follow the first, such as one about turning
+        // Bluetooth on.
+        var answered = 0
+        while answered < 2, answerSystemQuestion() {
+            answered += 1
+            capture(app, "launch-answered\(answered)")
+        }
+        if denyBluetooth, tap(app.buttons["Open Settings"].firstMatch, "Open Settings") {
+            let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+            _ = settings.wait(for: .runningForeground, timeout: 10)
+            Thread.sleep(forTimeInterval: 2.5)
+            capture(settings, "open-settings")
+            settings.terminate()
+        }
+        app.terminate()
+    }
+
+    @MainActor
+    private func photographDemo() {
+        let app = launch(["-demo"])
+        capture(app, "demo")
+        // A pattern other than Steady shows the Cycle slider and the note under it.
+        tap(app.buttons["Pulse"].firstMatch, "Pulse")
+        scrollUp(app)
+        scrollUp(app)
+        capture(app, "demo-scrolled")
+        if tap(app.buttons["Log"].firstMatch, "Log") {
+            capture(app, "demo-log")
+        }
+        app.terminate()
+    }
+}

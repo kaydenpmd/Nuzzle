@@ -2,8 +2,10 @@ name: Tuner
 
 options:
   bundleIdPrefix: com.local
-  # 17.0 rather than Ammy's 26.0: nothing here needs a newer system, and the
-  # two-argument onChange in ContentView.swift is the newest thing used.
+  # 17.0 rather than Ammy's 26.0, because nothing here needs a newer system.
+  # The newest things used without an availability check are iOS 17's
+  # two-argument onChange and defaultScrollAnchor. The log's close button is
+  # iOS 26's, and ContentView.swift checks for it.
   deploymentTarget:
     iOS: "17.0"
   createIntermediateGroups: true
@@ -32,6 +34,10 @@ targets:
         # locks. Patterns still stop there: see VibePattern.swift.
         UIBackgroundModes:
           - bluetooth-central
+        # The log file, Documents/tuner.log (LogFile.swift), appears in the
+        # Files app under On My iPhone. The Files app needs both keys.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
 
     settings:
       base:
@@ -49,3 +55,28 @@ targets:
         # for main-thread callbacks without Swift 6's concurrency checking.
         SWIFT_VERSION: "5.0"
         GENERATE_INFOPLIST_FILE: NO
+
+    # XcodeGen's scheme for this target builds the UI tests for testing only.
+    # build-ipa.yml builds the scheme for running, which builds the app alone,
+    # so the UI tests never reach the IPA and can't stop its build.
+    scheme:
+      testTargets:
+        - TunerUITests
+
+  # Photographs the screen in a simulator for screens.yml, as the Barq
+  # mock-up's UI tests do.
+  TunerUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: TunerUITests
+    dependencies:
+      - target: Tuner
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        # This and the dependency above are the app target's name, so a rename
+        # changes them too.
+        TEST_TARGET_NAME: Tuner
+        # The same language mode as the app's, above.
+        SWIFT_VERSION: "5.0"

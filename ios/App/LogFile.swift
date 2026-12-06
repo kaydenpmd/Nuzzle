@@ -1,0 +1,121 @@
+import Foundation
+
+/// Tuner's log on disk, tuner.log in the app's Documents folder, which the
+/// Files app shows under On My iPhone. It has every line the Log screen
+/// shows, and around them what the app and the screen did. After a run that
+/// went wrong it is what to read, and it is still there after the app has
+/// quit unexpectedly. The Windows app's Platform/LogFile.cs keeps the same
+/// log on the PC.
+///
+/// A line is stamped on the thread that writes it and goes to the file on a
+/// serial queue of its own, so the main thread never waits for the disk. Each
+/// line goes to the file as it comes, which keeps it if the app crashes. The
+/// file is synchronized at most once a second, which keeps it if the phone
+/// restarts too. A pattern writes up to 40 lines a second, too many to
+/// synchronize after each one as Ammy's KeepAliveJournal does.
+///
+/// Past 5 MB the file moves to tuner.log.old and a new one starts, as the
+/// Windows app's log does. One old file is kept.
+enum LogFile {
+    private static let maxBytes: UInt64 = 5 * 1024 * 1024
+    private static let queue = DispatchQueue(label: "com.local.tuner.log", qos: .utility)
+    private static let url = URL.documentsDirectory.appendingPathComponent("tuner.log")
+    private static let oldURL = url.appendingPathExtension("old")
+
+    // These three are used on `queue` only.
+    private static let stamp = DateFormatter(fixedFormat: "yyyy-MM-dd HH:mm:ss.SSS")
+    private static var file: FileHandle?
+    private static var syncPending = false
+
+    /// One line, stamped with `date`. The first call of a run puts the run's
+    /// first line in ahead of it.
+    static func write(_ text: String, at date: Date = Date()) {
+        _ = header
+        enqueue(text, at: date)
+    }
+
+    /// The first line of every run says what is running, as the Windows app's
+    /// does. Its own stamp says when.
+    private static let header: Void = {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let version = info["CFBundleShortVersionString"] as? String ?? "unknown"
+        let build = info["CFBundleVersion"] as? String ?? "unknown"
+        let system = ProcessInfo.processInfo.operatingSystemVersionString
+        let options = ProcessInfo.processInfo.arguments.dropFirst()
+        let given = options.isEmpty ? "none" : options.joined(separator: " ")
+        enqueue("==== Tuner \(version), build \(build), \(timeZone()), iOS \(system), options: \(given)", at: Date())
+    }()
+
+    /// "UTC+01:00 Europe/London". The Windows app gives the offset the same way.
+    private static func timeZone() -> String {
+        DateFormatter(fixedFormat: "'UTC'xxx").string(from: Date()) + " " + TimeZone.current.identifier
+    }
+
+    private static func enqueue(_ text: String, at date: Date) {
+        queue.async {
+            append(stamp.string(from: date) + "  " + text + "\n")
+        }
+    }
+
+    /// On `queue` only.
+    private static func append(_ line: String) {
+        do {
+            let handle = try file ?? openFile()
+            file = handle
+            try handle.write(contentsOf: Data(line.utf8))
+            synchronizeSoon()
+            // Full. The next line opens the file again, and openFile moves a
+            // full one aside first.
+            if try handle.offset() > maxBytes {
+                closeFile()
+            }
+        } catch {
+            // There is nowhere to report a log that can't be written. This
+            // line is lost, and the next one tries the file again.
+            closeFile()
+        }
+    }
+
+    /// Synchronizes the file a second from now, unless that is already due.
+    /// On `queue` only.
+    private static func synchronizeSoon() {
+        guard !syncPending else { return }
+        syncPending = true
+        queue.asyncAfter(deadline: .now() + 1) {
+            syncPending = false
+            try? file?.synchronize()
+        }
+    }
+
+    /// Opens the file to add to, moving a full one aside first.
+    private static func openFile() throws -> FileHandle {
+        let manager = FileManager.default
+        let size = (try? manager.attributesOfItem(atPath: url.path))?[.size] as? NSNumber
+        if let size, size.uint64Value > maxBytes {
+            try? manager.removeItem(at: oldURL)
+            try? manager.moveItem(at: url, to: oldURL)
+        }
+        if !manager.fileExists(atPath: url.path) {
+            manager.createFile(atPath: url.path, contents: nil)
+        }
+        let handle = try FileHandle(forWritingTo: url)
+        try handle.seekToEnd()
+        return handle
+    }
+
+    private static func closeFile() {
+        try? file?.close()
+        file = nil
+    }
+}
+
+extension DateFormatter {
+    /// A formatter for one fixed format, such as a log's time stamps. A fixed
+    /// format needs a fixed locale, or the phone's own settings, such as
+    /// 12-hour time, can change it (Apple's Technical Q&A QA1480).
+    convenience init(fixedFormat: String) {
+        self.init()
+        locale = Locale(identifier: "en_US_POSIX")
+        dateFormat = fixedFormat
+    }
+}

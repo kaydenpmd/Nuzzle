@@ -42,7 +42,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet tree-sitter tree-sitter-swift
-          "$RUNNER_TEMP/venv/bin/python" checks/parse_swift.py ios/App
+          "$RUNNER_TEMP/venv/bin/python" checks/parse_swift.py ios
 
       - uses: actions/setup-dotnet@v5
         with:

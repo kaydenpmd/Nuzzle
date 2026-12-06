@@ -1,12 +1,20 @@
-"""Syntax-only parse of the Swift sources with tree-sitter. Not a compile."""
+"""Syntax-only parse of the Swift sources in a folder and the folders under it, with tree-sitter. Not a compile.
+
+    python checks/parse_swift.py ios
+"""
 import sys, pathlib
 import tree_sitter_swift
 from tree_sitter import Language, Parser
 
 lang = Language(tree_sitter_swift.language())
 parser = Parser(lang)
+root = pathlib.Path(sys.argv[1])
+paths = sorted(root.rglob("*.swift"))
+if not paths:
+    print(f"no Swift files in {root}")
+    sys.exit(1)
 bad = 0
-for path in sorted(pathlib.Path(sys.argv[1]).glob("*.swift")):
+for path in paths:
     src = path.read_bytes()
     tree = parser.parse(src)
     problems = []
@@ -18,7 +26,7 @@ for path in sorted(pathlib.Path(sys.argv[1]).glob("*.swift")):
         for child in node.children:
             walk(child)
     walk(tree.root_node)
-    print(f"{path.name}: {len(src.splitlines())} lines, {'OK' if not problems else f'{len(problems)} problem(s)'}")
+    print(f"{path.relative_to(root).as_posix()}: {len(src.splitlines())} lines, {'OK' if not problems else f'{len(problems)} problem(s)'}")
     for p in problems[:10]:
         print("   line", *p)
     bad += len(problems)

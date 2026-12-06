@@ -1,0 +1,155 @@
+name: Screens
+
+# Builds the iPhone app and photographs its screen in iOS 27 simulators: an iPhone SE (3rd generation) and an iPhone 17e, in dark mode and in light. It is the Barq mock-up's screens.yml, cut down to Tuner's one screen. ios/TunerUITests/ScreenshotTests.swift says what is photographed. Started by hand only, because on a private repository Mac runner minutes cost the most. It releases nothing and makes no IPA.
+#
+# One job does everything, so the build is paid for once. The pictures, the accessibility tree beside each one, the app's own log file and the build and test logs come back as the "screens" artifact.
+
+on:
+  workflow_dispatch:
+    inputs:
+      devices:
+        description: "Which simulators to photograph on"
+        type: choice
+        options: [both, se, 17e]
+        default: both
+      bluetooth:
+        description: "How to answer iOS's question about Bluetooth, if it asks. Allow shows what the app says when there's no Bluetooth, and deny shows Open Settings"
+        type: choice
+        options: [allow, deny]
+        default: allow
+
+# Tuner's XcodeGen spec is in ios/, so every run step starts there.
+defaults:
+  run:
+    working-directory: ios
+
+jobs:
+  screens:
+    runs-on: xcode-27
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Select Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          X=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | grep -vi beta | sort -V | tail -1 || true)
+          [ -n "$X" ] || X=/Applications/Xcode.app
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+
+      # The app's name is read out of project.yml, as build-ipa.yml reads it, so a rename there needs nothing here.
+      - name: Work out the name
+        run: |
+          set -euo pipefail
+          APP=$(sed -nE 's/^name: *([A-Za-z0-9_-]+).*/\1/p' project.yml | head -1)
+          if [ -z "$APP" ]; then
+            echo "::error::Couldn't read the name out of ios/project.yml."
+            exit 1
+          fi
+          echo "APP=$APP" >> "$GITHUB_ENV"
+          echo "$APP"
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the project
+        run: xcodegen generate
+
+      - name: Create the simulators
+        id: sims
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          xcrun simctl list runtimes
+          # The newest iOS 27 this runner has. A runtime made for one device, such as iOS-27-2-iPhone19-4, is left out. The Barq mock-up's run 46332110842 picked that one, and the SE can't be created on it.
+          RUNTIME=$(xcrun simctl list runtimes -j | python3 -c '
+          import json, re, sys
+          rs = [r for r in json.load(sys.stdin)["runtimes"] if r["platform"] == "iOS" and r["isAvailable"] and r["version"].startswith("27.") and re.search(r"\.iOS-\d+-\d+$", r["identifier"])]
+          rs.sort(key=lambda r: [int(p) for p in r["version"].split(".") if p.isdigit()])
+          json.dump(rs[-1], open("out/runtime.json", "w"), indent=1)
+          print(rs[-1]["identifier"])')
+          for pair in "se|iPhone SE (3rd generation)" "17e|iPhone 17e"; do
+            TAG="${pair%%|*}"
+            NAME="${pair#*|}"
+            TYPE=$(xcrun simctl list devicetypes -j | NAME="$NAME" python3 -c '
+          import json, os, sys
+          ts = [t for t in json.load(sys.stdin)["devicetypes"] if t["name"].startswith(os.environ["NAME"])]
+          print(ts[-1]["identifier"])')
+            UDID=$(xcrun simctl create "$APP $TAG" "$TYPE" "$RUNTIME")
+            echo "udid_$TAG=$UDID" >> "$GITHUB_OUTPUT"
+            mkdir -p "out/$TAG"
+            { echo "device type: $TYPE"; echo "runtime: $RUNTIME"; echo "built and run with:"; xcodebuild -version; } > "out/$TAG/device.txt"
+            cat "out/$TAG/device.txt"
+          done
+
+      - name: Build the app and the UI tests
+        run: |
+          xcodebuild build-for-testing \
+            -project "$APP.xcodeproj" -scheme "$APP" \
+            -destination "id=${{ steps.sims.outputs.udid_se }}" \
+            -derivedDataPath dd \
+            CODE_SIGNING_ALLOWED=NO > out/build.log 2>&1 || {
+              grep -E -B3 -A12 "error:" out/build.log | head -250
+              tail -5 out/build.log
+              exit 1
+            }
+          grep -E "warning:|BUILD" out/build.log | sort -u | tail -40
+
+      - name: Photograph the screen
+        env:
+          DEVICES: ${{ inputs.devices }}
+          BLUETOOTH: ${{ inputs.bluetooth }}
+        run: |
+          # A test that fails still leaves its pictures and logs, so nothing here stops the step.
+          set +e
+          set -uo pipefail
+          # The bundle ID from the app that was built, for its log file below.
+          BUNDLE=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "dd/Build/Products/Debug-iphonesimulator/$APP.app/Info.plist")
+          echo "$BUNDLE"
+          # run_test TAG UDID MODE
+          run_test() {
+            xcrun simctl ui "$2" appearance "$3"
+            sleep 2
+            for attempt in 1 2; do
+              LOG="out/$1/xcodebuild-$3-$attempt.log"
+              TEST_RUNNER_LAB_OUT="$PWD/out/$1" TEST_RUNNER_LAB_SUFFIX="-$3" TEST_RUNNER_LAB_BLUETOOTH="$BLUETOOTH" xcodebuild test-without-building \
+                -project "$APP.xcodeproj" -scheme "$APP" \
+                -destination "id=$2" \
+                -derivedDataPath dd \
+                -parallel-testing-enabled NO \
+                CODE_SIGNING_ALLOWED=NO > "$LOG" 2>&1 || echo "$1 $3: xcodebuild exited $?"
+              grep -E "Test Case|error:" "$LOG" | tail -10 || true
+              # A launch that XCUITest loses fails the test at once, so only a pass ends the tries.
+              if grep -q "' passed" "$LOG"; then break; fi
+            done
+          }
+          for pair in "se|${{ steps.sims.outputs.udid_se }}" "17e|${{ steps.sims.outputs.udid_17e }}"; do
+            TAG="${pair%%|*}"
+            UDID="${pair#*|}"
+            if [ "$DEVICES" != "both" ] && [ "$DEVICES" != "$TAG" ]; then continue; fi
+            xcrun simctl boot "$UDID"
+            for attempt in 1 2 3; do
+              if xcrun simctl bootstatus "$UDID" -b; then break; fi
+              sleep 10
+            done
+            # Apple's own 9:41, a full battery and full bars.
+            xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
+            # Dark first. A fresh simulator asks about Bluetooth once, so only the dark run sees the question.
+            for MODE in dark light; do
+              run_test "$TAG" "$UDID" "$MODE"
+            done
+            # The app's own log file, from its Documents folder, to read what it wrote.
+            DATA=$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data 2>/dev/null || true)
+            if [ -n "$DATA" ]; then cp "$DATA"/Documents/*.log* "out/$TAG/" || true; fi
+            xcrun simctl shutdown "$UDID" || true
+          done
+          find out -type f | wc -l
+
+      # `path` is from the repository root, because working-directory applies to run steps only, not to actions.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screens
+          path: ios/out
