@@ -1,6 +1,6 @@
 # Context for Claude Code
 
-This file holds the current state and the rules. Edit it to say what is true now, in as few lines as it takes. The story of how things got this way goes at the end of `HISTORY.md`, under a dated heading, as in Issun.
+This file is the current state and the rules. Edit it to say what is true now, in as few lines as it takes. The story of how things got this way goes at the end of `HISTORY.md`, under a dated heading, as in Issun.
 
 ## What it is
 
@@ -15,13 +15,13 @@ There is no shared compiled code. The shared part is a few hundred lines (protoc
 
 ## State on 5 Dec 2026
 
-**Everything was written in a Linux sandbox with no Swift compiler, no Windows, no NuGet and no toy.** The Windows side was built on the owner's PC on 29 Nov 2026 and run there the same morning, once as the demo and twice against the owner's Edge 2 (HISTORY.md). What is checked and what isn't:
+**Everything was first written in a Linux sandbox, where only the Python model and Tuner.Core's tests could run.** The Windows side was built on the owner's PC on 29 Nov 2026 and run there the same morning, once as the demo and twice against the owner's Edge 2 (HISTORY.md). What is checked and what isn't:
 
 | | Compiled | Run |
 |---|---|---|
-| `checks/model` (Python) | n/a | Yes, in the sandbox and on the PC: 58 tests, three of them Buttplug's own Lovense cases |
-| `windows/src/Tuner.Core` | Yes, by the real SDK | Yes: its 54 tests pass under `dotnet test` with the real xUnit, the 33 sessions against the model among them |
-| `windows/src/Tuner` (WinUI) | Yes, with 0 errors and 0 warnings. So does the workflow's single-file `.exe` | Yes. The window opened, and every control that was used did what it should. **Both runs against the toy froze** just after the toy turned off. Neither the fix of 4 Dec 2026 nor the toy-logic changes of 5 Dec 2026 have been run |
+| `checks/model` (Python) | n/a | Yes, in the sandbox and on the PC: 59 tests, three of them Buttplug's own Lovense cases |
+| `windows/src/Tuner.Core` | Yes, by the real SDK | Yes: its 55 tests pass under `dotnet test` with the real xUnit, the 35 sessions against the model among them |
+| `windows/src/Tuner` (WinUI) | Yes, with 0 errors and 0 warnings. So does the workflow's single-file `.exe` | Yes. The window opened, and every control that was used did what it should. **Both runs against the toy froze** just after the toy turned off. No change since has been run, the fix of 4 Dec 2026 included |
 | `ios/` | **Never.** Syntax-only parse, which runs on the PC too | **Never** |
 | Either app against a toy | | Windows: yes, the Edge 2 on 29 Nov 2026 ("Seen on the owner's PC", below). iPhone: never |
 
@@ -75,7 +75,7 @@ checks/
   checks.yml                      on every push, on Linux: everything in checks/ and Tuner.Core's tests
 SETUP.md                          build, install, run, rename, troubleshooting
 HISTORY.md                        how everything got this way
-README.md                         the name only; its prose is the owner's to write
+README.md                         the name only so far
 ```
 
 The same thing in each place:
@@ -105,9 +105,9 @@ If `checks/sessions.py`'s `play` changes, `SessionRunner.cs` is the same functio
 
 A change to one platform's screen needs no counterpart, but the two say the same things: `MainViewModel`'s wording is `ContentView.swift`'s, adapted where the iPhone's makes no sense on a PC. Differences that are meant:
 
-- **Closing the window stops the toy** (`App.OnClosing`). The iPhone app keeps a steady level going in the background; a closed Windows app can't.
+- **Closing the window stops the toy** (`App.OnClosing`). The iPhone app keeps a steady level going in the background; a closed Windows app can't. The close waits up to 2 seconds for the Stop to go out and holds back any other close in that time. A Stop that fails in that time is sent again.
 - **Windows keeps the PC and screen awake while the toy is running** (`MainViewModel.KeepAwake`). The iPhone app only does it while a pattern runs.
-- Windows' radio queues writes and drops a waiting level for a newer one (`Outbox`), reports failed writes, and gives up a connection after five in a row. Core Bluetooth has its own queue and says nothing of failures.
+- Both apps queue writes in an outbox that drops a waiting level for a newer one. Windows' radio reports failed writes and gives up a connection after five in a row. While the app closes, it puts a failed write back (`Outbox.PutBack`). Core Bluetooth says nothing of failures, so on the iPhone writes wait in the outbox only while Core Bluetooth has no room (`canSendWriteWithoutResponse`).
 - A toy with no usable characteristics is given up at once on Windows; the iPhone app waits out its 15 seconds.
 
 ## The protocol, as verified
@@ -148,9 +148,9 @@ The Windows app:
 ## Not yet checked on a real toy
 
 - Which of `Vibrate1` / `Vibrate2` is the inside motor and which the outside one. The owner ran each alone at 20 on 29 Nov 2026 but doesn't know which end moved. On the next run with the toy, the owner is to move one slider alone and say which end moves. The sliders say "Motor 1" and "Motor 2" until then (`motorNames` in `ContentView.swift`, `FirstMotorTitle` and `SecondMotorTitle` in `MainViewModel.cs`).
-- That the toy keeps its last level when the connection drops. It has only left a connection by turning off. SETUP.md says "expected".
+- That the toy keeps its last level when the connection drops. It has only left a connection by turning off. SETUP.md says it may.
 - That the window no longer freezes when the toy turns off (the fix of 4 Dec 2026).
-- The toy-logic changes of 5 Dec 2026, on the toy itself ("The protocol, as verified").
+- The toy-logic changes of 5 Dec 2026, on the toy itself ("The protocol, as verified"), and the recheck's fixes of the same evening (HISTORY.md).
 - How long Windows takes to notice a toy that goes without saying `POWEROFF`, as one whose battery runs out would. The log's `[radio]` lines say when Windows reports each change.
 - Copy and Esc in the Windows app.
 - Anything on the iPhone.
@@ -159,7 +159,7 @@ The Windows app:
 
 - **Levels go out through the pump only**, ten times a second, changed values only. Never write from a slider: a fast drag would flood the toy. Stop calls the pump directly so it isn't a tick late.
 - **Only a ready toy can be given a level, and losing the toy zeroes the sliders**, so a reconnect can never start the toy on its own. Keep both.
-- **Stop is never disabled**, sits outside the scroll area, and on Windows is also Esc.
+- **Stop is never disabled**, is outside the scroll area, and on Windows is also Esc.
 - iPhone: the pump timer stays in `.common` run loop mode (a default-mode timer stops while a finger drags a slider), and the Swift language mode stays 5.0 (`Toy` assumes main-thread delegate callbacks).
 - Windows: **everything runs on the window's thread.** `WindowsRadio` passes what Windows raises on other threads over with the dispatcher before touching anything, and `Toy` and `MainViewModel` have no locks because of it. Time is injected (`IClock`), as in Issun; tests use `ManualClock`.
 - Windows: **the one exception is giving Windows' Bluetooth objects back.** `WindowsRadio.ReleaseAsync` tells the window first and then disposes them on the thread pool, after turning off `MaintainConnection`. It waits at most 5 seconds. Disposed on the window's thread, they froze the window twice on 29 Nov 2026. Windows' hang reports say AppHangXProcB1, waiting on svchost.exe. Bleak's Windows backend says closing a GATT service sometimes never returns.
@@ -169,15 +169,21 @@ The Windows app:
   - `Tuner.Core` has no code for the file. `App` copies the toy's new lines across whenever the view model reports that the log changed, and before each line of its own (`App.Note`, `App.Fault`), which keeps the file in the order things happened. An event on `ToyLog` would be simpler, and is the thing to do when Core is next changed.
   - `WindowsRadio` hands every exception it catches to `App.Fault`, because its events have only the exception's message. Its `note` lines (`[radio]`) say when Windows reports each change to a connection, and when each release started and finished. A release that runs out of time is an `[error]` that says which step it was on.
   - Stop, Turn toy off and Copy go through `MainView`'s own code, which **acts on the press first and writes the line after**. Keep that order, so that nothing stands between Stop and the stop.
-- Interface text is plain and names nothing explicit; the app's name is deliberately bland. **None of the Windows wording has been through the owner**, and the window has had no look audit: it borrows Issun's styles without Issun's measurements.
-- `README.md` stays the name only. Public text is the owner's to write. `SETUP.md` is a guide the cloud session wrote, and the owner's rule makes guides the owner's too. It is as it arrived, and three things in it are out of date since 29 Nov 2026: its status paragraph, what it says `dotnet test` builds, and where it says the log is. It waits on the owner's word on what becomes of it.
+- Interface text is plain and names nothing explicit; the app's name is deliberately bland. Both apps' wording was checked against the rulebook on 5 Dec 2026 ("Interface text", below). Neither screen has had a look audit, and the window borrows Issun's styles without Issun's measurements.
+- `README.md` is the name only. `SETUP.md` is the guide, rewritten on 5 Dec 2026 by the writing rules. Since 5 Dec 2026 both are Claude's to write ("Public-facing text" in the global CLAUDE.md). Creating a repository and making it public stay the owner's call ("Working with the owner"). When the state changes, `SETUP.md`'s status paragraph changes with the table above.
 
 ## Interface text
 
-Microsoft's rules apply to the Windows app and Apple's to the iPhone app (the design library's rulebook, `cross-platform/interface-text/NOTES.md`). New or changed strings wait for the owner's OK before anything public. Choices made here:
+Microsoft's rules apply to the Windows app and Apple's to the iPhone app (the design library's rulebook, `cross-platform/interface-text/NOTES.md`). Since 5 Dec 2026 new or changed strings go out without the owner checking the wording (global CLAUDE.md). A recheck's changes to existing text are the exception. The recheck of 5 Dec 2026 changed both apps' wording to the choices below, and those changes wait in the working tree, uncommitted, for the owner's yes. Choices made here:
 
 - A start that fails says "Tuner couldn't start.", then the error's own message, then "The details are in" and the log's path, in Windows' message box under the app's name. It is Issun's wording for the same thing.
 - The log says "Turned off" when the toy says it is turning off, a status line in the form of "Disconnected" and "Searching", in both apps.
+- The log's lines are a record for finding faults, and the parity checks keep their words the same in the model, the C# and the Swift. So they follow the writing rules alone, as a command-line tool's messages do, and not either platform's rules: straight apostrophes on the iPhone too. The words around the log, such as its empty state, are interface text.
+- The log's empty state is "Nothing yet", with no period, because it isn't a sentence.
+- The switch that gives both motors one level is "Linked motors" on Windows and "Linked Motors" on the iPhone. Microsoft asks for one or two words for a toggle's label, preferably nouns.
+- On the iPhone, switch rows and buttons are title-style ("Linked Motors", "Turn Toy Off"), as the rows in Apple's Settings are, because Apple gives no rule for a settings row's label. Status titles and details are sentence-style.
+- The Bluetooth purpose string says "The app", as Apple's own example does, so a rename doesn't touch it.
+- Left as they are, with the reason. On the iPhone, "Allow Bluetooth for this app in Settings." would be a button that opens Settings, because Apple says to give a direct link or button rather than directions. The log sheet's "Done" would be Apple's standard close symbol, because the sheet saves nothing. Both change a screen nobody has compiled or seen, so they wait for its look audit. On Windows, the denied-Bluetooth detail sends people to Privacy & security without naming a switch, because nobody has checked which switch Windows means.
 
 ## Working with the owner
 
@@ -197,5 +203,24 @@ The owner wants Claude to do the work: run the commands, commit, verify with a r
 - A log on disk in the iPhone app. The Windows app has one. `Toy.swift` keeps its 200 lines in memory only.
 - A tray icon, single-instance lock, self-install, an icon of any kind, a release step in either workflow. Issun has all of these to copy from.
 - Remembering the last toy and reconnecting without a scan (`retrievePeripherals` on the iPhone; on Windows, a toy that Windows itself is still connected to doesn't advertise and so is never found).
-- Patterns that survive the phone locking. The toy has built-in ones (`Preset:N;`, 0 stops) that run without the app.
+- Patterns that keep running after the phone locks. The toy has built-in ones (`Preset:N;`, 0 stops) that run without the app.
 - Using the phone as the remote for a toy the PC is connected to. It would need a way in from the phone, which the no-network rule is there to stop short of; the owner's call, not a default.
+- Stopping the toy when Windows signs out, shuts down, restarts or sleeps. Only a close of the window sends the Stop, so at those times the app ends without one. Issun's `OnSessionEnding`, and how its tray window handles WM_ENDSESSION, are the model (the WinUI review of 5 Dec 2026).
+
+## Checked against
+
+The global CLAUDE.md's "Rechecks against new rules" lists the rules. Each line gives the rule's version, the date Tuner was checked against it, and what was left, with the reason. HISTORY.md, "5 Dec 2026, evening", says what each check found.
+
+- Writing rules for everything Claude writes, 26 Nov 2026: checked 5 Dec 2026, in CLAUDE.md, SETUP.md, the code comments and the log lines. HISTORY.md's entries and the commit messages stay as written.
+- One line per paragraph, 18 Nov 2026: checked 5 Dec 2026.
+- The `commit-msg` hook with vale-ai-tells, 26 Nov 2026: checked 5 Dec 2026. The hook is in `.git/hooks`.
+- Public-facing text is Claude's to write, 5 Dec 2026: checked 5 Dec 2026. SETUP.md was rewritten, and README.md is the name only.
+- Interface text, and the rulebook it points to, 5 Dec 2026: checked 5 Dec 2026, in both apps. Left: the changes wait for the owner's yes, and three lines wait for the look audits ("Interface text").
+- Code gets a check too, 26 Nov 2026: checked 5 Dec 2026. `/simplify` ran over the recheck's fixes.
+- The review skills, 26 Nov 2026: checked 5 Dec 2026, with SwiftUI Pro and Swift Concurrency Pro over `ios/App` and Microsoft's WinUI review over `windows/src`. Left: what they found on screen waits for the owner's yes. Stopping the toy at sign-out, shutdown and sleep is under "Not built".
+- A project's CLAUDE.md is the present; HISTORY.md is the past, 15 Nov 2026: checked 5 Dec 2026.
+- Log everything during development, 15 Nov 2026: checked 5 Dec 2026. Left: the iPhone app has no log file ("Not built"). Getting one off the phone needs a button or a folder in the Files app, which a person sees, so it waits for the owner's yes.
+- Keep every project level, 26 Nov 2026: checked 5 Dec 2026, against Issun. Left: three fixes for Issun, Copy's clipboard options, heading levels on its two heading styles and MonoBlock's named font size, wait for a session in Issun, because a change there starts Issun's own recheck.
+- Follow existing design standards, 28 Nov 2026: not checked. Neither screen has had a look audit. The Windows window needs `--screenshot` first, and the iPhone app needs a Mac to build it. The reviews' layout findings wait for the audits.
+- Flags instead of values, 24 Sept 2026: checked 5 Dec 2026. MonoBlock's font size is `CaptionTextBlockFontSize` now. Left: Stop's colours and the spacing numbers in both screens wait for the owner's yes and the look audits.
+- Artifacts look like iOS pages, 26 Nov 2026: doesn't apply. Tuner has no artifacts.

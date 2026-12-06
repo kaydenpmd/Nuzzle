@@ -1,122 +1,89 @@
-# Tuner: setup notes
+# Tuner setup
 
-A small remote for a Lovense toy, for iPhone and for Windows. It talks to the
-toy directly over Bluetooth, so there is no Lovense account, no Lovense app
-and nothing sent to anyone's server.
+Tuner is a small remote for a Lovense toy, with an iPhone app and a Windows app. Each app finds the toy over Bluetooth and sends it commands directly, in place of the Lovense app. Everything stays on the phone or the PC.
 
-Written for the Edge 2 (two motors). One-motor Lovense toys such as the Hush
-should work too and get a single slider.
+It is written for the Edge 2, which has two motors. One-motor Lovense toys such as the Hush may work too, with one slider.
 
-**Status: scaffold, written 28 Nov 2026. Neither app has been built as it will
-be built, and neither has been near a toy.** The Windows app's logic has been
-compiled and tested; its window and its Bluetooth code have not, and nor has
-anything on the iPhone side. `CLAUDE.md` says exactly what is checked and what
-isn't.
+**Status on 5 Dec 2026.** The Windows app builds, and the owner has run it against their Edge 2. Both of those runs froze the window just after the toy turned off. Neither the fix for that nor any change since has run against the toy yet. The iPhone app has never been compiled or run. `CLAUDE.md` says what is checked and what isn't.
 
-`README.md` is the name only, on purpose: what the project says about itself
-in public is the owner's to write. These are working notes.
+## Features
 
-## What it does
-
-- Finds the toy by its Bluetooth name and connects on its own.
-- A slider per motor, 0 to 20, with "Move both together".
-- Four patterns: Steady, Pulse, Wave, Climb, with an adjustable cycle length.
-- A Stop button that is always in reach. On Windows, Esc is Stop too.
-- Battery level, a "Turn toy off" button, and a log of everything sent and
-  received, to share (iPhone) or copy (Windows).
+- It finds the toy by its Bluetooth name and connects by itself.
+- A slider per motor sets a level from 0 to 20, and a switch moves both sliders together.
+- Four patterns, Steady, Pulse, Wave and Climb, each with a cycle length you can change.
+- A Stop button stays in reach. On Windows, Esc presses Stop too.
+- The window shows the battery level and has a "Turn toy off" button. A log keeps everything sent to the toy and everything it said back, to share on the iPhone or copy on Windows.
 
 ## Windows
 
-Needs the .NET 9 SDK, as Issun does, and a PC with Bluetooth 4.0 or newer.
+The Windows app needs the .NET 9 SDK or newer, and a PC with Bluetooth 4.0 or newer. The owner's PC builds it with the .NET 10 SDK.
 
 ```
+dotnet build windows/Tuner.sln
 dotnet test windows/Tuner.sln
 dotnet run --project windows/src/Tuner -- --demo
 dotnet run --project windows/src/Tuner
 ```
 
-The first builds everything and runs the tests. The second opens the window
-against a pretend toy, with no Bluetooth involved (`--demo-toy hush` for a
-one-motor one). The third is the real thing: turn the toy on and it should be
-found within a few seconds.
+The first command builds everything. The second builds Tuner.Core and its tests and runs the tests, but doesn't build the window. The third opens the window against a pretend toy and doesn't use Bluetooth. Add `--demo-toy hush` for a one-motor toy. The fourth looks for a real toy. Turn the toy on, and the app finds it within a few seconds.
 
-Pushing to `main` with a change under `windows/` runs **Build the Windows
-app**, which leaves one self-contained `.exe` in the run's Artifacts. It isn't
-code-signed, so SmartScreen will warn the first time: **More info**, then
-**Run anyway**.
+A push to `main` that changes anything under `windows/` runs the **Build the Windows app** workflow, which leaves one self-contained `.exe` in the run's Artifacts. The `.exe` isn't code-signed, so SmartScreen warns the first time it runs. Select **More info**, then **Run anyway**.
+
+The Windows app writes everything it does to `%LOCALAPPDATA%\Tuner\tuner.log`, in every build and in the demo.
 
 Things to know:
 
-- **No pairing.** Don't add the toy in Windows' Bluetooth settings; Tuner
-  finds it by itself.
-- **One thing at a time.** A toy that is connected to the Lovense app on a
-  phone doesn't show up anywhere else. Close that app, or turn the phone's
-  Bluetooth off, first.
-- **An ordinary Bluetooth adapter.** Tuner uses Windows' own Bluetooth. A
-  Lovense USB dongle isn't that, and won't work.
-- The PC and its screen stay awake while the toy is running, and closing the
-  window stops the toy first.
+- Don't pair the toy in Windows' Bluetooth settings. Tuner finds it by itself.
+- A toy that the Lovense app on a phone is connected to doesn't appear anywhere else. Close that app, or turn off the phone's Bluetooth, first.
+- Tuner uses Windows' own Bluetooth, so it needs an ordinary Bluetooth adapter. A Lovense USB dongle isn't one, and Tuner can't use it.
+- The PC and its screen stay awake while the toy is running, and closing the window stops the toy first.
 
 ## iPhone
 
-Same route as Ammy: no Mac needed.
+The iPhone app builds the way Ammy does, with no Mac.
 
 1. Push to a GitHub repository, on the `main` branch.
-2. The **Build unsigned IPA** workflow runs on every push that touches
-   `ios/`. Open the run in the Actions tab and download the `.ipa` from its
-   Artifacts.
+2. The **Build unsigned IPA** workflow runs on every push that changes anything under `ios/`. Open the run in the Actions tab and download the `.ipa` from its Artifacts.
 3. Install the `.ipa` with SideStore.
-4. Open the app and allow Bluetooth when asked. Turn the toy on.
+4. Open the app and allow Bluetooth when it asks. Turn the toy on.
 
-## What the builds cost
+## Build costs
 
-All three workflows are free on a public repository. On a private one they
-come out of your monthly Actions allowance, and not at the same rate: Linux
-minutes (the checks) are the cheapest, Windows minutes cost more, and macOS
-minutes (the iPhone build) cost the most by a wide margin. Check your plan
-before making this private. Each build only runs when its own folder changed.
+All three workflows are free on a public repository. On a private one they come out of the monthly Actions allowance, at different rates. Linux minutes, which the checks use, cost the least. Windows minutes cost more, and macOS minutes, which the iPhone build uses, cost the most. Check the plan before making the repository private. Each build runs only when its own folder changed.
 
 ## Before the first install: the name
 
-"Tuner" is a placeholder, chosen to look like nothing on a Home Screen or a
-taskbar. Rename it before the first iPhone install if you want to, because iOS
-treats a changed bundle ID as a different app.
+"Tuner" is a placeholder, chosen so that it doesn't say what the app is for on a Home Screen or a taskbar. Rename it before the first iPhone install if you want to, because iOS treats a changed bundle ID as a different app.
 
-iPhone, all in `ios/project.yml`:
+The iPhone app's name is in four places, all in `ios/project.yml`:
 
 - `name:` on the first line
-- the target key under `targets:` (must match `name:`, one word)
-- `CFBundleDisplayName` (what the Home Screen shows; can have spaces)
+- the target key under `targets:`, which must match `name:` and be one word
+- `CFBundleDisplayName`, which the Home Screen shows and which can have spaces
 - `PRODUCT_BUNDLE_IDENTIFIER`
 
-Windows, for what a person sees:
+The Windows app's name, where a person sees it:
 
 - the window's title, in `windows/src/Tuner/MainWindow.cs`
 - the page's title, in `windows/src/Tuner/Views/MainView.xaml`
+- the title and first line of the message that appears when the app can't start, in `windows/src/Tuner/App.xaml.cs`
 - `<Product>` in `windows/Directory.Build.props`
-- the `.exe`'s own name: `<AssemblyName>` in `windows/src/Tuner/Tuner.csproj`,
-  and the two places `build-windows.yml` says `Tuner` (`publish/Tuner.exe` and
-  `NAME=`)
+- the `.exe`'s own name, which is `<AssemblyName>` in `windows/src/Tuner/Tuner.csproj` and the two places where `build-windows.yml` says `Tuner`, `publish/Tuner.exe` and `NAME=`
+- the log's folder and file, in `windows/src/Tuner/Platform/LogFile.cs`
 
-The folder names, namespaces and `TunerInfo` can stay as they are; nobody sees
-them.
+The folder names, the namespaces and `TunerInfo` can stay as they are, because nobody sees them.
 
 ## Stopping it
 
-- **Stop** sets every motor to zero straight away.
-- **The toy's own button always works**, whatever the phone or PC is doing.
-- If the connection is lost, the app sets its sliders back to zero so that
-  reconnecting never starts the toy by itself. The toy is expected to hold its
-  last level until its button is pressed; that hasn't been checked.
-- On Windows, closing the window sends Stop first. If the app is ended some
-  other way (Task Manager, a crash, the PC losing power), nothing is sent, and
-  the toy's button is what stops it.
+- **Stop** sets every motor to zero at once.
+- **The toy's own button always works**, whatever the phone or the PC is doing.
+- When the toy turns off, from its button or from "Turn toy off", the app ends the connection and goes back to looking for a toy.
+- If the connection drops, the app sets its sliders back to zero. A reconnect then never starts the toy by itself. The toy may keep its last level until its button is pressed. Nobody has checked that yet.
+- On Windows, closing the window stops the toy first. If the app ends some other way, such as from Task Manager, after an error or in a power cut, it doesn't send anything, and the toy's button is what stops the toy.
 
 ## How it works
 
-Lovense toys take plain-text commands over Bluetooth LE. The app writes
-`Vibrate1:12;` to one characteristic and reads replies such as `OK;` from
-another.
+Lovense toys take plain-text commands over Bluetooth LE. The app writes a command such as `Vibrate1:12;` to one characteristic, and reads the toy's replies, such as `85;` for the battery, from another.
 
 | What | iPhone (`ios/App/`) | Windows (`windows/src/`) |
 | --- | --- | --- |
@@ -129,43 +96,27 @@ another.
 
 ## If it doesn't work
 
-Open the log (the **Log** button on the iPhone, the **Log** section on
-Windows) and read, share or copy what it says. The lines to look for, in
-order: `Found LVS-…`, `Connected`, `Services: …`, `Using service …`,
-`→ DeviceType;`, `← P:…`.
+Open the log and read, share or copy what it says. On the iPhone it's behind the **Log** button. On Windows it's the **Log** section of the window, and the file `%LOCALAPPDATA%\Tuner\tuner.log` has the same lines and more. The lines to look for, in order: `Found LVS-…`, `Connected`, `Services: …`, `Using service …`, `→ DeviceType;`, `← P:…`.
 
-- Stuck on "Looking for a toy": the toy is off, out of range, or connected to
-  something else (see "One thing at a time" above).
-- "No Bluetooth on this PC": it has none that can talk to Bluetooth LE
-  devices. A Bluetooth 4.0 or newer USB adapter fixes that.
-- `Found` and then `No answer from … after 15 seconds`: Windows saw the toy
-  and couldn't connect. Turn the toy off and on, and try again closer.
+- **Stuck on "Looking for a toy".** The toy is off, out of range, or connected to something else, such as the Lovense app on a phone.
+- **"No Bluetooth on this PC".** The PC has no Bluetooth that can connect to Bluetooth LE devices. A Bluetooth 4.0 or newer USB adapter fixes that.
+- **`Found`, and then `No answer from … after 15 seconds`.** Windows saw the toy and couldn't connect to it. Turn the toy off and on, and try again closer to the PC.
 
 ## The checks
 
-`checks/` is what keeps the two apps doing the same thing. With Python 3.10 or
-later and nothing else:
+`checks/` keeps the two apps doing the same thing. These two commands need Python 3.10 or later and nothing else:
 
 ```
 python -m unittest discover -s checks -t .
 python checks/parity.py
 ```
 
-The first runs a Python model of the toy logic against the Buttplug project's
-own Lovense test cases. The second compares every table and timing in the
-Swift, the C# and the model. `CLAUDE.md`, "Keeping the two apps in step", has
-the rest.
+The first runs a Python model of the toy logic against the Buttplug project's own Lovense test cases and against the rules in `CLAUDE.md`. The second compares every table and timing in the Swift, the C# and the model. "Keeping the two apps in step" in `CLAUDE.md` has the rest.
 
 ## Credit
 
-Everything known here about the Lovense protocol comes from the
-[Buttplug](https://buttplug.io) project: its
-[protocol notes](https://buttplug.io/stpihkal/protocols/lovense/), its device
-configuration and its tests. No code is copied from it. If you want a
-controller for many brands instead of one, use their Intiface Central.
+Everything known here about the Lovense protocol comes from the [Buttplug](https://buttplug.io) project: its [protocol notes](https://buttplug.io/stpihkal/protocols/lovense/), its device configuration and its tests. Claude wrote Tuner's code from these sources without copying any of Buttplug's code. For a controller that works with many brands, use Buttplug's Intiface Central.
 
-The order of Windows Bluetooth calls follows
-[bleak](https://github.com/hbldh/bleak)'s Windows backend, which was read for
-it. No code is copied from that either.
+The order of the Windows Bluetooth calls follows the Windows backend of [bleak](https://github.com/hbldh/bleak), which Claude read for it without copying its code.
 
-Not affiliated with or endorsed by Lovense.
+Tuner isn't affiliated with or endorsed by Lovense.
