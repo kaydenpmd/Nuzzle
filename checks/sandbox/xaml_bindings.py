@@ -9,6 +9,10 @@ type the control wants, assign it back if the binding is two-way, take the
 method as a delegate if it is an event. App/XamlBindings.g.cs is the result,
 and building checks/sandbox/App then says whether they all hold.
 
+It writes the rest of what the XAML compiler would generate for each class
+that the C# beside it uses: InitializeComponent, and a field for each named
+element, of the element's own type.
+
 It also checks that every {StaticResource} names a key App.xaml defines or one
 of WinUI's own (the short list below, taken on trust).
 
@@ -24,17 +28,18 @@ APP = HERE.parent.parent / "windows" / "src" / "Tuner"
 OUT = HERE / "App" / "XamlBindings.g.cs"
 
 X = "{http://schemas.microsoft.com/winfx/2006/xaml}"
+PRESENTATION = "http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 
 # The type a control's property takes, for the properties the views bind.
 # Visibility is bool because x:Bind turns a bool into Visible or Collapsed.
 TARGET_TYPES = {
     "Text": "string",
-    "Glyph": "string",
     "Header": "string",
     "Content": "object",
     "Visibility": "bool",
     "Value": "double",
     "IsOn": "bool",
+    "IsExpanded": "bool",
     "IsChecked": "bool?",
     "SelectedIndex": "int",
     "ItemsSource": "object",
@@ -43,10 +48,12 @@ TARGET_TYPES = {
 EVENTS = {"Click"}
 
 # WinUI's own resources that the views use by name. CaptionTextBlockFontSize
-# was checked in the generic.xaml of the WinUI 2.6.5 NuGet package.
+# and the three InfoBar resources were checked in the generic.xaml of the
+# WinUI 2.6.5 NuGet package.
 WINUI_STATIC = {
     "TitleTextBlockStyle", "BodyStrongTextBlockStyle", "BodyTextBlockStyle", "CaptionTextBlockStyle",
     "AccentButtonStyle", "CaptionTextBlockFontSize",
+    "InfoBarIconFontSize", "InfoBarIconBackgroundGlyph", "InfoBarWarningIconGlyph",
 }
 
 BIND = re.compile(r"^\{x:Bind\s+([A-Za-z0-9_.]+)\s*((?:,\s*[A-Za-z]+\s*=\s*[A-Za-z0-9]+\s*)*)\}$")
@@ -57,11 +64,24 @@ def local(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
 
+def csharp_type(tag: str) -> str | None:
+    """The C# type of an element. WinUI's own elements are taken to be
+    controls. One from Media or Shapes would need its namespace here, and the
+    sandbox's build would say so by not finding the type."""
+    namespace, _, name = tag[1:].partition("}")
+    if namespace == PRESENTATION:
+        return f"global::Microsoft.UI.Xaml.Controls.{name}"
+    if namespace.startswith("using:"):
+        return f"global::{namespace.removeprefix('using:')}.{name}"
+    return None
+
+
 def main() -> int:
     problems: list[str] = []
     app_keys = set(re.findall(r'x:Key="([^"]+)"', (APP / "App.xaml").read_text(encoding="utf-8")))
 
     classes: dict[str, list[str]] = {}
+    fields: dict[str, list[str]] = {}
     for path in sorted(APP.rglob("*.xaml")):
         if "obj" in path.parts or "bin" in path.parts:
             continue
@@ -69,8 +89,14 @@ def main() -> int:
         x_class = root.get(X + "Class")
         default_mode = root.get(X + "DefaultBindMode", "OneTime")
         lines = classes.setdefault(x_class, []) if x_class else []
+        named = fields.setdefault(x_class, []) if x_class else []
         count = 0
         for element in root.iter():
+            if element is not root and (field := element.get(X + "Name") or element.get("Name")):
+                if kind := csharp_type(element.tag):
+                    named.append(f"        private {kind} {field};")
+                else:
+                    problems.append(f"{path.name}: can't tell the C# type of {local(element.tag)} {field}")
             for name, value in element.attrib.items():
                 attribute = local(name)
                 static = STATIC.match(value)
@@ -101,14 +127,20 @@ def main() -> int:
         print(f"{path.relative_to(APP)}: {count} bindings and handlers")
 
     text = [
-        "// Written by checks/sandbox/xaml_bindings.py from the app's .xaml files.",
-        "// Each line is one binding or event handler, as the XAML compiler would use it.",
+        "// Written by checks/sandbox/xaml_bindings.py from the app's .xaml files: what the",
+        "// XAML compiler would generate for each class, and a line for each binding or",
+        "// event handler, as the compiler would use it.",
         "#pragma warning disable CS0219, CS0168, CS8600 // values that are only assigned",
+        "#pragma warning disable CS0649 // a field the XAML would set",
         "",
     ]
     for x_class, lines in classes.items():
         namespace, _, name = x_class.rpartition(".")
-        text += [f"namespace {namespace}", "{", f"    public partial class {name}", "    {",
+        text += [f"namespace {namespace}", "{", f"    public partial class {name}", "    {"]
+        if fields[x_class]:
+            # The compiler's own fields have nullable checks off.
+            text += ["#nullable disable", *fields[x_class], "#nullable restore"]
+        text += ["        public void InitializeComponent() { }", "",
                  "        private void XamlBindings()", "        {"]
         text += ["    " + line for line in lines]
         text += ["        }", "    }", "}", ""]

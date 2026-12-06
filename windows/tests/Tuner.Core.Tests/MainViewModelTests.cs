@@ -8,11 +8,11 @@ public class MainViewModelTests
 {
     private sealed class Screen
     {
-        public Screen(string toy = "edge")
+        public Screen(DemoToy toy = DemoToy.Edge)
         {
             Radio = new DemoRadio(Clock, toy);
             Toy = new Toy(Radio, Clock);
-            ViewModel = new MainViewModel(Toy, Radio);
+            ViewModel = new MainViewModel(Toy, Radio, Clock);
             ViewModel.PropertyChanged += (_, e) => Changed.Add(e.PropertyName ?? "");
             Radio.Start();
         }
@@ -23,13 +23,13 @@ public class MainViewModelTests
         public MainViewModel ViewModel { get; }
         public List<string> Changed { get; } = [];
 
-        /// <summary>What the window's timer does every 50 ms.</summary>
+        /// <summary>What the window's timer does every <see cref="MainViewModel.TickEvery"/>.</summary>
         public void Run(double seconds)
         {
-            var ticks = (int)Math.Round(seconds / 0.05);
+            var ticks = (int)Math.Round(seconds / MainViewModel.TickEvery);
             for (var tick = 0; tick < ticks; tick++)
             {
-                Clock.Advance(0.05);
+                Clock.Advance(MainViewModel.TickEvery);
                 Radio.Tick();
                 ViewModel.Tick();
             }
@@ -52,6 +52,7 @@ public class MainViewModelTests
         Assert.Equal("Looking for a toy", vm.StatusTitle);
         Assert.Equal("Turn the toy on and keep it close.", vm.StatusDetail);
         Assert.True(vm.HasStatusDetail);
+        Assert.False(vm.HasProblem);
         Assert.False(vm.IsReady);
 
         screen.Run(1.5);
@@ -76,7 +77,7 @@ public class MainViewModelTests
         var clock = new ManualClock();
         var radio = new DemoRadio(clock);
         var toy = new Toy(radio, clock);
-        var vm = new MainViewModel(toy, radio);
+        var vm = new MainViewModel(toy, radio, clock);
         var cases = new (RadioTrouble Reason, string Title)[]
         {
             (RadioTrouble.Off, "Bluetooth is off"),
@@ -89,12 +90,14 @@ public class MainViewModelTests
             vm.Tick();
             Assert.Equal(title, vm.StatusTitle);
             Assert.True(vm.HasStatusDetail);
+            Assert.True(vm.HasProblem);
             Assert.False(vm.IsReady);
         }
         toy.HandleEvent(new RadioEvent.Unavailable(RadioTrouble.Error, "Bluetooth didn't answer"));
         vm.Tick();
         Assert.Equal("Looking for a toy", vm.StatusTitle);
         Assert.Equal("Bluetooth didn't answer", vm.StatusDetail);
+        Assert.False(vm.HasProblem);
     }
 
     [Fact]
@@ -148,7 +151,7 @@ public class MainViewModelTests
     [Fact]
     public void AOneMotorToyGetsOneSlider()
     {
-        var screen = new Screen("hush");
+        var screen = new Screen(DemoToy.Hush);
         var vm = screen.ViewModel;
         screen.Run(3);
         Assert.Equal("Lovense Hush", vm.StatusTitle);
@@ -217,7 +220,59 @@ public class MainViewModelTests
         screen.Run(3);
         Assert.Contains("Found LVS-Edge36", vm.LogText);
         Assert.Contains("← P:36:0082059AD3BD", vm.LogText);
-        Assert.Contains("LogText", screen.Changed);
+    }
+
+    [Fact]
+    public void TheLogBoxTakesNewLinesFiveTimesASecondAndOnlyWhileItIsOpen()
+    {
+        var screen = new Screen();
+        var vm = screen.ViewModel;
+        var updates = new List<string>();
+        vm.LogUpdated += (text, reload) => updates.Add(reload ? "reload" : text);
+
+        screen.Run(3);
+        Assert.Equal("", string.Join(" | ", updates));
+
+        // Opened, it takes the whole log once.
+        vm.LogExpanded = true;
+        Assert.Equal("reload", string.Join(" | ", updates));
+        updates.Clear();
+
+        // Two motors' levels and the toy's echo of each are four lines,
+        // handed over no closer together than a fifth of a second.
+        screen.Run(1);
+        vm.Level1 = 5;
+        screen.Run(1);
+        Assert.True(updates.Count is > 0 and <= 5, string.Join(" | ", updates));
+        Assert.DoesNotContain("reload", updates);
+        var added = string.Concat(updates);
+        Assert.Contains("→ Vibrate1:5", added);
+        Assert.Contains("← Vibrate2:5", added);
+
+        // Closed, it takes nothing, and once opened again it takes everything.
+        vm.LogExpanded = false;
+        updates.Clear();
+        vm.Level1 = 7;
+        screen.Run(1);
+        Assert.Equal("", string.Join(" | ", updates));
+        vm.LogExpanded = true;
+        Assert.Equal("reload", string.Join(" | ", updates));
+    }
+
+    [Fact]
+    public void CopySaysForThreeSecondsWhetherItWorked()
+    {
+        var screen = new Screen();
+        var vm = screen.ViewModel;
+        Assert.Equal("", vm.CopyResult);
+        vm.ShowCopyResult(true);
+        Assert.Equal("Copied", vm.CopyResult);
+        screen.Run(2.9);
+        Assert.Equal("Copied", vm.CopyResult);
+        screen.Run(0.1);
+        Assert.Equal("", vm.CopyResult);
+        vm.ShowCopyResult(false);
+        Assert.Equal("Couldn't copy. Try again.", vm.CopyResult);
     }
 
     [Fact]

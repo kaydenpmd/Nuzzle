@@ -1,7 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- The WinUI app's own C#, type-checked against stand-ins for the Windows
-       and WinUI types it uses (WindowsStubs.cs). The XAML is not compiled:
-       XamlStubs.cs stands in for what the XAML compiler would generate.
+       and WinUI types it uses (WindowsStubs.cs). The XAML is not compiled.
+       In its place, xaml_bindings.py writes XamlBindings.g.cs, with what the
+       XAML compiler would generate for each class and a line of C# for each
+       binding.
 
        A clean build here means the app's C# is consistent with itself and
        with Tuner.Core. It does not mean it builds on Windows: the stand-ins
@@ -15,7 +17,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(Windows)src/Tuner/**/*.cs" Exclude="$(Windows)src/Tuner/obj/**;$(Windows)src/Tuner/bin/**" />
-    <Compile Include="WindowsStubs.cs;XamlStubs.cs;XamlBindings.g.cs" />
+    <Compile Include="WindowsStubs.cs;XamlBindings.g.cs" />
     <ProjectReference Include="../Core/Core.csproj" />
   </ItemGroup>
 </Project>

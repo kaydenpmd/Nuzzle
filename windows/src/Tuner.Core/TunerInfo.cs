@@ -24,6 +24,9 @@ public static class TunerInfo
     /// <summary>"1.0.0 (12)", or "1.0.0 (dev)".</summary>
     public static string Display => Build > 0 ? $"{Version} ({Build})" : $"{Version} (dev)";
 
+    /// <summary>The toy log's first line, in the app and in a screenshot.</summary>
+    public static string LogTitle(bool demo) => "Tuner " + Display + (demo ? ", with a pretend toy" : "");
+
     private static string? Metadata(string key) =>
         Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == key)?.Value;
 }

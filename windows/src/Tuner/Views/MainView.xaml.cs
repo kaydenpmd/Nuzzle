@@ -1,6 +1,9 @@
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Tuner.Core;
 using Windows.ApplicationModel.DataTransfer;
 
@@ -8,15 +11,38 @@ namespace Tuner.Views;
 
 /// <summary>
 /// The window's content: ContentView.swift's layout. Everything it shows and
-/// everything its controls do is in <see cref="MainViewModel"/>; code-behind
-/// has only what a binding can't do.
+/// everything its controls do is in <see cref="MainViewModel"/>. Code-behind
+/// has only what a binding can't do: the buttons' lines in the log file, the
+/// clipboard, adding to the log box without losing the reader's place, and
+/// where focus goes when the toy is lost.
 /// </summary>
 public sealed partial class MainView : UserControl
 {
+    private ScrollViewer? _logScroller;
+
     public MainView(MainViewModel viewModel)
     {
         ViewModel = viewModel;
+        // Subscribed before InitializeComponent, and so before x:Bind's own
+        // handler, so that a lost toy is seen here while the controls it
+        // hides are still on screen.
+        viewModel.PropertyChanged += OnViewModelChanged;
         InitializeComponent();
+
+        // The log box as Issun's MainView fills it, kept in step by hand.
+        viewModel.LogUpdated += OnLogUpdated;
+        LogBox.Text = viewModel.LogText;
+        LogBox.Loaded += (_, _) =>
+        {
+            // Opening the log scrolls to the newest line, as a terminal does.
+            _logScroller = FindScroller(LogBox);
+            ScrollLogToEnd();
+        };
+        Unloaded += (_, _) =>
+        {
+            viewModel.PropertyChanged -= OnViewModelChanged;
+            viewModel.LogUpdated -= OnLogUpdated;
+        };
     }
 
     public MainViewModel ViewModel { get; }
@@ -40,21 +66,72 @@ public sealed partial class MainView : UserControl
 
     private async void OnCopyLog(object sender, RoutedEventArgs e)
     {
-        await CopyAsync(ViewModel.LogText);
-        App.Log.Write("[window] Copy pressed");
+        var copied = await CopyAsync(ViewModel.LogText);
+        ViewModel.ShowCopyResult(copied);
+        App.Log.Write("[window] Copy pressed, " + (copied ? "and the log was copied" : "and the log wasn't copied"));
+    }
+
+    /// <summary>
+    /// When the toy is lost, the sliders, Turn toy off and Stop go. Focus on
+    /// one of them would go nowhere, so it moves to the log's header, the
+    /// first control that stays.
+    /// </summary>
+    private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(MainViewModel.IsReady) || ViewModel.IsReady || XamlRoot is null)
+            return;
+        for (var element = FocusManager.GetFocusedElement(XamlRoot) as DependencyObject; element is not null; element = VisualTreeHelper.GetParent(element))
+        {
+            if (element != ReadyPanel && element != StopBar && element != PowerOffButton)
+                continue;
+            if (FocusManager.FindFirstFocusableElement(LogExpander) is UIElement header && header.Focus(FocusState.Programmatic))
+                App.Log.Write("[window] focus moved to the log's header, because the control that had it went with the toy");
+            return;
+        }
+    }
+
+    private void OnLogUpdated(string appended, bool reload)
+    {
+        // New lines are followed only if the reader was already at the
+        // bottom. If they scrolled up to read something, new lines mustn't
+        // scroll it away.
+        var scroller = _logScroller;
+        var atEnd = scroller is null || scroller.VerticalOffset + scroller.ViewportHeight >= scroller.ExtentHeight - 4;
+        var offset = scroller?.VerticalOffset ?? 0;
+        LogBox.Text = reload ? ViewModel.LogText : LogBox.Text + appended;
+        if (atEnd)
+            ScrollLogToEnd();
+        else
+            DispatcherQueue.TryEnqueue(() => scroller?.ChangeView(null, offset, null, disableAnimation: true));
+    }
+
+    private void ScrollLogToEnd() =>
+        DispatcherQueue.TryEnqueue(() => _logScroller?.ChangeView(null, _logScroller.ScrollableHeight, null, disableAnimation: true));
+
+    private static ScrollViewer? FindScroller(DependencyObject root)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is ScrollViewer scroller)
+                return scroller;
+            if (FindScroller(child) is { } found)
+                return found;
+        }
+        return null;
     }
 
     /// <summary>
     /// Puts the log on the clipboard, trying five times: another program
     /// holding the clipboard for a moment makes a single try fail. When it
-    /// still can't, the log file says why. Issun's DesktopShell.CopyAsync
-    /// does the same, kept in step by hand. Unlike Issun's, this one keeps the
-    /// text out of clipboard history and the cloud clipboard, because the log
-    /// holds every command and the toy's address, and the cloud clipboard
-    /// would send it over the network. It also counts a refusal from Windows
-    /// as a failed try.
+    /// still can't, the log file says why, and the result is false. Issun's
+    /// DesktopShell.CopyAsync does the same, kept in step by hand. Unlike
+    /// Issun's, this one keeps the text out of clipboard history and the cloud
+    /// clipboard, because the log holds every command and the toy's address,
+    /// and the cloud clipboard would send it over the network. It also counts
+    /// a refusal from Windows as a failed try.
     /// </summary>
-    private static async Task CopyAsync(string text)
+    private static async Task<bool> CopyAsync(string text)
     {
         var options = new ClipboardContentOptions { IsAllowedInHistory = false, IsRoamable = false };
         for (var attempt = 1; ; attempt++)
@@ -69,7 +146,7 @@ public sealed partial class MainView : UserControl
                     // Flush leaves the text on the clipboard after Tuner closes,
                     // rather than asking a process that has gone for it.
                     Clipboard.Flush();
-                    return;
+                    return true;
                 }
                 trouble = "Windows didn't take it";
             }
@@ -80,7 +157,7 @@ public sealed partial class MainView : UserControl
             if (attempt == 5)
             {
                 App.Log.Write("[window] couldn't copy the log: " + trouble);
-                return;
+                return false;
             }
             await Task.Delay(60 * attempt);
         }

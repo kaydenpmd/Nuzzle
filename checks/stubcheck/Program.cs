@@ -126,8 +126,9 @@ Dictionary<string, long> EnumValues(Type type) =>
 foreach (var s in stub.GetExportedTypes().OrderBy(type => type.FullName))
 {
     var space = s.Namespace ?? "";
-    var isStandIn = space.StartsWith("Windows.", StringComparison.Ordinal) || space.StartsWith("Microsoft.UI", StringComparison.Ordinal)
-        || space.StartsWith("WinRT", StringComparison.Ordinal) || s.FullName == "System.WindowsRuntimeSystemExtensions";
+    // Everything the sandbox's Tuner.dll exports outside Tuner's own
+    // namespaces is a stand-in, so a new one is compared without a word here.
+    var isStandIn = !(space == "Tuner" || space.StartsWith("Tuner.", StringComparison.Ordinal));
     if (!isStandIn || s.IsNested)
         continue;
     types++;

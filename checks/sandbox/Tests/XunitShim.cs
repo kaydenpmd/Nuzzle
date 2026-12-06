@@ -33,6 +33,11 @@ namespace Xunit
             if (!collection.Contains(expected))
                 throw new XunitException($"Assert.Contains() Failure: {expected} not in [{string.Join(" | ", collection)}]");
         }
+        public static void DoesNotContain<T>(T expected, IEnumerable<T> collection)
+        {
+            if (collection.Contains(expected))
+                throw new XunitException($"Assert.DoesNotContain() Failure: {expected} is in [{string.Join(" | ", collection)}]");
+        }
         public static void Contains(string expectedSubstring, string actualString)
         {
             if (!actualString.Contains(expectedSubstring, StringComparison.Ordinal))

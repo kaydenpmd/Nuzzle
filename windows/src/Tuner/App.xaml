@@ -43,17 +43,20 @@
             </Style>
 
             <!-- The page's title: Title style (28/36 semibold), as Windows
-                 Settings titles its pages. -->
+                 Settings titles its pages. A heading, so Narrator's heading
+                 keys find it. -->
             <Style x:Key="PageTitle" TargetType="TextBlock" BasedOn="{StaticResource TitleTextBlockStyle}">
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Setter Property="AutomationProperties.HeadingLevel" Value="Level1" />
             </Style>
 
             <!-- 28 above, after a card's own 4: Windows Settings starts a
                  section header's text 32 epx under the card above and the next
-                 card 8 under it. -->
+                 card 8 under it. A heading under the page's title. -->
             <Style x:Key="SectionHeader" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
                 <Setter Property="Margin" Value="2,28,0,8" />
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
             </Style>
 
             <Style x:Key="RowTitle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
@@ -66,11 +69,17 @@
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
             </Style>
 
-            <Style x:Key="MonoBlock" TargetType="TextBlock">
-                <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
-                <Setter Property="FontSize" Value="{StaticResource CaptionTextBlockFontSize}" />
-                <Setter Property="TextWrapping" Value="Wrap" />
-                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+            <!-- One glyph of the icon WinUI's InfoBar draws for a severity,
+                 Issun's style. Two make the icon, as in InfoBar's template:
+                 InfoBarIconBackgroundGlyph under the severity's glyph, at
+                 InfoBarIconFontSize, each in the severity's icon brush. In a
+                 Contrast theme those brushes are Highlight and HighlightText,
+                 so the icon shows in every theme. Screen readers skip the
+                 glyphs: the words beside the icon say what it means. -->
+            <Style x:Key="SeverityGlyph" TargetType="TextBlock">
+                <Setter Property="FontFamily" Value="{ThemeResource SymbolThemeFontFamily}" />
+                <Setter Property="FontSize" Value="{StaticResource InfoBarIconFontSize}" />
+                <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
             </Style>
         </ResourceDictionary>
     </Application.Resources>

@@ -473,7 +473,7 @@ public sealed class Toy
             _incoming = "";
     }
 
-    private static bool Due(double? at, double now) => at is { } time && now >= time - Slack;
+    internal static bool Due(double? at, double now) => at is { } time && now >= time - Slack;
 
     /// <summary>
     /// When a repeating timer fires next. After a long stall (a sleeping PC)

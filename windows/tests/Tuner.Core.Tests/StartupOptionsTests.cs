@@ -1,0 +1,46 @@
+namespace Tuner.Core.Tests;
+
+public class StartupOptionsTests
+{
+    private static string Problems(params string[] args) => string.Join(" | ", StartupOptions.Parse(args).Problems);
+
+    [Fact]
+    public void NothingMeansTheRealThing()
+    {
+        var options = StartupOptions.Parse([]);
+        Assert.False(options.Demo);
+        Assert.Null(options.ScreenshotPath);
+        Assert.Equal(ThemeChoice.System, options.Theme);
+        Assert.Equal("", Problems());
+    }
+
+    [Fact]
+    public void AScreenshotTakesItsOwnOptions()
+    {
+        var options = StartupOptions.Parse(["--screenshot", "a.png", "--theme", "dark", "--demo-phase", "running", "--expanded", "--demo-toy", "hush"]);
+        Assert.Equal("a.png", options.ScreenshotPath);
+        Assert.Equal(ThemeChoice.Dark, options.Theme);
+        Assert.Equal(DemoPhase.Running, options.DemoPhase);
+        Assert.True(options.Expanded);
+        Assert.Equal(DemoToy.Hush, options.DemoToy);
+        Assert.Equal("", string.Join(" | ", options.Problems));
+    }
+
+    [Fact]
+    public void AMistypedArgumentIsAProblem()
+    {
+        // Passed over, --screenshoot would open the window and start looking
+        // for a real toy.
+        Assert.Null(StartupOptions.Parse(["--screenshoot", "a.png"]).ScreenshotPath);
+        Assert.Equal("unknown argument --screenshoot | unknown argument a.png", Problems("--screenshoot", "a.png"));
+    }
+
+    [Fact]
+    public void AValueThatIsMissingOrWrongIsAProblem()
+    {
+        Assert.Equal("--screenshot needs a value", Problems("--screenshot", "--demo"));
+        Assert.Equal("--theme takes light, dark or system, not blue", Problems("--theme", "blue"));
+        Assert.Equal("--demo-toy takes edge or hush, not nora", Problems("--demo", "--demo-toy", "nora"));
+        Assert.Equal("--demo-phase takes searching, ready or running, not later", Problems("--demo-phase", "later"));
+    }
+}

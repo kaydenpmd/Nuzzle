@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Text;
 
 namespace Tuner.Core;
 
@@ -38,17 +39,46 @@ public abstract class Observable : INotifyPropertyChanged
 /// </summary>
 public sealed class MainViewModel : Observable
 {
-    /// <summary>Segoe Fluent Icons: Bluetooth, and Warning.</summary>
-    private const string BluetoothGlyph = "";
-    private const string WarningGlyph = "";
-
     public const double MinPeriod = 0.5;
     public const double MaxPeriod = 8.0;
 
-    private readonly Toy _toy;
-    private int _logRevision = -1;
+    /// <summary>How often the window's timer calls <see cref="Tick"/>, in seconds.</summary>
+    public const double TickEvery = 0.05;
 
-    private string _statusGlyph = BluetoothGlyph;
+    /// <summary>How long Copy's result stays beside it, in seconds, as Issun's Flash keeps its words.</summary>
+    public const double CopyResultSeconds = 3.0;
+
+    /// <summary>
+    /// How often the open log box takes in new lines, in seconds, as often as
+    /// Issun's does. The toy's log gains up to 40 lines a second while a
+    /// pattern runs, and each update lays the box out again.
+    /// </summary>
+    public const double LogEvery = 0.2;
+
+    /// <summary>
+    /// How many lines past the toy log's own 200 the box may hold before it is
+    /// given the 200 again. That moves the text under a reader who has
+    /// scrolled up, so it happens once in 60 lines rather than at every line.
+    /// Issun's LogTail does the same.
+    /// </summary>
+    private const int LogSlack = 60;
+
+    private readonly Toy _toy;
+    private readonly IClock _clock;
+
+    // The log box. Lines wait here until the next time the box takes them.
+    // _logInBox counts the lines in the box and those waiting for it. A stale
+    // box is given the whole log the next time it can take lines.
+    private readonly StringBuilder _logWaiting = new();
+    private int _logInBox;
+    private bool _logBoxStale;
+    private bool _logExpanded;
+    private double _logDueAt = double.NegativeInfinity;
+
+    private string _copyResult = "";
+    private double _copyResultUntil;
+
+    private bool _hasProblem;
     private string _statusTitle = "";
     private string _statusDetail = "";
     private bool _hasStatusDetail;
@@ -64,20 +94,27 @@ public sealed class MainViewModel : Observable
     private bool _isPatterned;
     private double _period = 2.0;
     private string _periodText = "";
-    private string _logText = "";
     private bool _keepAwake;
 
-    public MainViewModel(Toy toy, IRadio radio)
+    public MainViewModel(Toy toy, IRadio radio, IClock clock)
     {
         _toy = toy;
+        _clock = clock;
         PatternTitles = VibePatterns.All.Select(pattern => pattern.Title()).ToArray();
+        _logInBox = toy.Log.Lines.Count;
+        _logBoxStale = _logInBox == 0;
+        toy.Log.Added += OnLogAdded;
         radio.Event += OnRadioEvent;
         Refresh();
     }
 
     // -- What the window shows
 
-    public string StatusGlyph { get => _statusGlyph; private set => Set(ref _statusGlyph, value); }
+    /// <summary>
+    /// Bluetooth itself is the trouble: off, not allowed, or not there. The
+    /// window marks the status with InfoBar's warning icon then.
+    /// </summary>
+    public bool HasProblem { get => _hasProblem; private set => Set(ref _hasProblem, value); }
 
     public string StatusTitle { get => _statusTitle; private set => Set(ref _statusTitle, value); }
 
@@ -110,7 +147,19 @@ public sealed class MainViewModel : Observable
 
     public string PeriodText { get => _periodText; private set => Set(ref _periodText, value); }
 
-    public string LogText { get => _logText; private set => Set(ref _logText, value); }
+    /// <summary>The whole log, for the log box when it takes everything again, and for Copy.</summary>
+    public string LogText => _toy.Log.Lines.Count == 0 ? "Nothing yet" : _toy.Log.Text;
+
+    /// <summary>
+    /// Raised with text to add to the end of the log box, or with reload set
+    /// when the box should take <see cref="LogText"/> whole. An event rather
+    /// than a bound property, as in Issun: setting 200 lines again at every new
+    /// one would lose the box's scroll position and selection.
+    /// </summary>
+    public event Action<string, bool>? LogUpdated;
+
+    /// <summary>Whether Copy worked, for three seconds after it's pressed. Empty the rest of the time.</summary>
+    public string CopyResult { get => _copyResult; private set => Set(ref _copyResult, value); }
 
     /// <summary>
     /// True while the toy is running. The window keeps the PC and its screen
@@ -175,6 +224,23 @@ public sealed class MainViewModel : Observable
         }
     }
 
+    /// <summary>The log box takes no lines while it's closed, and takes the whole log once when it's opened.</summary>
+    public bool LogExpanded
+    {
+        get => _logExpanded;
+        set
+        {
+            if (Set(ref _logExpanded, value) && value && _logBoxStale)
+                ReloadLog();
+        }
+    }
+
+    public void ShowCopyResult(bool copied)
+    {
+        CopyResult = copied ? "Copied" : "Couldn't copy. Try again.";
+        _copyResultUntil = _clock.Now + CopyResultSeconds;
+    }
+
     /// <summary>Never refused: it has to work even if the window and the toy have somehow fallen out of step.</summary>
     public void Stop()
     {
@@ -188,7 +254,7 @@ public sealed class MainViewModel : Observable
         Refresh();
     }
 
-    /// <summary>The window's timer calls this every 50 ms.</summary>
+    /// <summary>The window's timer calls this every <see cref="TickEvery"/>.</summary>
     public void Tick()
     {
         _toy.Tick();
@@ -220,6 +286,43 @@ public sealed class MainViewModel : Observable
         Refresh();
     }
 
+    private void OnLogAdded(string line)
+    {
+        _logInBox++;
+        if (_logExpanded)
+            _logWaiting.Append('\n').Append(line);
+        else
+            _logBoxStale = true;
+    }
+
+    /// <summary>Hands the waiting lines to the log box, at most once in <see cref="LogEvery"/>.</summary>
+    private void TakeLog()
+    {
+        var now = _clock.Now;
+        if (_logWaiting.Length == 0 || !Toy.Due(_logDueAt, now))
+            return;
+        _logDueAt = now + LogEvery;
+        if (!_logExpanded)
+            _logBoxStale = true;   // the log closed before these lines went in
+        else if (_logBoxStale || _logInBox > ToyLog.Limit + LogSlack)
+            ReloadLog();
+        else
+            LogUpdated?.Invoke(_logWaiting.ToString(), false);
+        _logWaiting.Clear();
+    }
+
+    /// <summary>
+    /// Gives the box the whole log. A box that shows "Nothing yet" stays
+    /// stale, so the first line takes the place of those words.
+    /// </summary>
+    private void ReloadLog()
+    {
+        _logWaiting.Clear();
+        _logInBox = _toy.Log.Lines.Count;
+        _logBoxStale = _logInBox == 0;
+        LogUpdated?.Invoke("", true);
+    }
+
     /// <summary>
     /// Copies the toy's state into the properties the window is bound to.
     /// Each one tells the window only if it actually changed, so calling this
@@ -230,7 +333,7 @@ public sealed class MainViewModel : Observable
         var link = _toy.Link;
         var ready = link == Link.Ready;
 
-        StatusGlyph = link is Link.BluetoothOff or Link.NotAllowed or Link.Unsupported ? WarningGlyph : BluetoothGlyph;
+        HasProblem = link is Link.BluetoothOff or Link.NotAllowed or Link.Unsupported;
         StatusTitle = link switch
         {
             Link.BluetoothOff => "Bluetooth is off",
@@ -271,10 +374,8 @@ public sealed class MainViewModel : Observable
 
         KeepAwake = ready && _toy.IsRunning;
 
-        if (_toy.Log.Revision != _logRevision)
-        {
-            _logRevision = _toy.Log.Revision;
-            LogText = _toy.Log.Lines.Count == 0 ? "Nothing yet" : _toy.Log.Text;
-        }
+        if (Toy.Due(_copyResultUntil, _clock.Now))
+            CopyResult = "";
+        TakeLog();
     }
 }

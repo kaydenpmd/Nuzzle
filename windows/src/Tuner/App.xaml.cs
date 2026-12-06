@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml;
 using Tuner.Bluetooth;
 using Tuner.Core;
 using Tuner.Platform;
+using Tuner.Startup;
 using WinRT.Interop;
 
 namespace Tuner;
@@ -13,21 +14,14 @@ namespace Tuner;
 /// <summary>
 /// Startup and shutdown. TunerApp.swift's job, plus the three things a Windows
 /// app has to do for itself: tick, keep its log on disk, and stop the toy on
-/// the way out.
+/// the way out. <see cref="StartupOptions"/> lists what the command line takes.
 ///
-///   Tuner.exe                        the real thing
-///   Tuner.exe --demo                 a pretend Edge; no Bluetooth is touched
-///   Tuner.exe --demo --demo-toy hush a pretend one-motor toy
-///
-/// WRITTEN BLIND, like everything in this project (CLAUDE.md). It follows the
-/// shape of Issun's App.xaml.cs, without the tray, the installer and the
-/// single-instance lock that Issun needs and this doesn't yet.
+/// It follows the shape of Issun's App.xaml.cs, without the tray, the
+/// installer and the single-instance lock that Issun needs and this doesn't
+/// yet.
 /// </summary>
 public partial class App : Application
 {
-    /// <summary>How often the toy's timers are looked at. The pump inside keeps its own ten a second.</summary>
-    private static readonly TimeSpan TickEvery = TimeSpan.FromMilliseconds(50);
-
     /// <summary>
     /// What the file says of the window: what it shows of the toy, and what
     /// was asked of it. The view model's other properties only repeat these
@@ -38,8 +32,10 @@ public partial class App : Application
         nameof(MainViewModel.StatusTitle), nameof(MainViewModel.StatusDetail),
         nameof(MainViewModel.Level1), nameof(MainViewModel.Level2), nameof(MainViewModel.Linked),
         nameof(MainViewModel.PatternIndex), nameof(MainViewModel.Period), nameof(MainViewModel.KeepAwake),
+        nameof(MainViewModel.LogExpanded),
     ];
 
+    private readonly StartupOptions _options;
     private MainWindow? _window;
     private MainViewModel? _viewModel;
     private Toy? _toy;
@@ -47,18 +43,25 @@ public partial class App : Application
     private DemoRadio? _demo;
     private DispatcherQueueTimer? _timer;
     private bool _quitting;
-    /// <summary>How many of the toy's log lines are in the file.</summary>
-    private int _copied;
 
     public App()
     {
         // Every run starts the file with what is running. The line's own
         // stamp says when.
-        var options = Environment.GetCommandLineArgs().Skip(1).ToArray();
+        var args = Environment.GetCommandLineArgs().Skip(1).ToArray();
+        _options = StartupOptions.Parse(args);
         Log.Write("==== Tuner " + TunerInfo.Display + ", commit " + TunerInfo.Commit
             + ", UTC" + DateTimeOffset.Now.ToString("zzz", CultureInfo.InvariantCulture)
-            + ", options: " + (options.Length > 0 ? string.Join(" ", options) : "none"));
+            + ", options: " + (args.Length > 0 ? string.Join(" ", args) : "none"));
         Log.Write("[app] " + Environment.OSVersion.VersionString + ", .NET " + Environment.Version + ", " + Environment.ProcessPath);
+
+        // Windows' light or dark mode, unless --theme says otherwise. WinUI
+        // takes the theme only here, before anything is drawn, as in Issun.
+        switch (_options.Theme)
+        {
+            case ThemeChoice.Light: RequestedTheme = ApplicationTheme.Light; break;
+            case ThemeChoice.Dark: RequestedTheme = ApplicationTheme.Dark; break;
+        }
 
         try
         {
@@ -77,7 +80,7 @@ public partial class App : Application
         // shows, once and not again for every tick it repeats on.
         UnhandledException += (_, e) =>
         {
-            if (Fault("unexpected error on the window's thread: " + e.Message, e.Exception))
+            if (Log.Error("unexpected error on the window's thread: " + e.Message, e.Exception))
                 _toy?.Log.Add("Unexpected error: " + e.Exception.GetType().Name + ": " + e.Exception.Message);
             e.Handled = true;
         };
@@ -102,10 +105,31 @@ public partial class App : Application
     /// </summary>
     internal static LogFile Log { get; } = new(LogFile.DefaultPath, SystemClock.Instance);
 
-    protected override void OnLaunched(LaunchActivatedEventArgs args)
+    protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         try
         {
+            if (_options.ScreenshotPath is not null)
+            {
+                // Unattended and out of sight, so no message box: a problem
+                // goes to the caller and the log, and the process ends with
+                // a code. WinUI's Exit takes no code.
+                var code = 2;
+                if (_options.Problems.Count > 0)
+                {
+                    Log.Write("[app] can't take the screenshot: " + string.Join("; ", _options.Problems));
+                    Console.Error.WriteLine(string.Join(Environment.NewLine, _options.Problems));
+                }
+                else
+                {
+                    code = await Screenshot.RunAsync(_options);
+                }
+                Log.Close();
+                Environment.Exit(code);
+                return;
+            }
+            if (_options.Problems.Count > 0)
+                throw new ArgumentException(string.Join("\n", _options.Problems));
             Launch();
         }
         catch (Exception ex)
@@ -116,27 +140,28 @@ public partial class App : Application
 
     private void Launch()
     {
-        var options = Environment.GetCommandLineArgs().Skip(1).ToArray();
-        var demo = options.Contains("--demo");
+        var demo = _options.Demo;
         var dispatcher = DispatcherQueue.GetForCurrentThread();
         var clock = SystemClock.Instance;
 
         if (demo)
         {
-            var which = Array.IndexOf(options, "--demo-toy");
-            _demo = new DemoRadio(clock, which >= 0 && which + 1 < options.Length ? options[which + 1] : "edge");
+            _demo = new DemoRadio(clock, _options.DemoToy);
             _radio = _demo;
         }
         else
         {
-            _radio = new WindowsRadio(dispatcher, (where, exception) => Fault("Bluetooth, " + where, exception), text => Note("[radio] " + text));
+            _radio = new WindowsRadio(dispatcher, (where, exception) => Log.Error("Bluetooth, " + where, exception), text => Log.Write("[radio] " + text));
         }
 
         _toy = new Toy(_radio, clock);
-        _toy.Log.Add("Tuner " + TunerInfo.Display + (demo ? ", with a pretend toy" : ""));
+        // Every line of the toy's log goes in the file as it's added, so the
+        // file keeps the order things happened in.
+        _toy.Log.Added += Log.WriteTimed;
+        _toy.Log.Add(TunerInfo.LogTitle(demo));
         // The view model starts listening to the radio here, so it has to
         // exist before the radio starts.
-        _viewModel = new MainViewModel(_toy, _radio);
+        _viewModel = new MainViewModel(_toy, _radio, clock);
         _viewModel.PropertyChanged += OnViewModelChanged;
 
         _window = new MainWindow(_viewModel);
@@ -145,16 +170,18 @@ public partial class App : Application
         // more than one.
         var inside = _window.AppWindow.ClientSize;
         var outside = _window.AppWindow.Size;
-        Note($"[window] {inside.Width}x{inside.Height} px inside, {outside.Width}x{outside.Height} px with Windows' frame, at {Native.GetDpiForWindow(WindowNative.GetWindowHandle(_window))} dpi");
+        Log.Write($"[window] {inside.Width}x{inside.Height} px inside, {outside.Width}x{outside.Height} px with Windows' frame, at {Native.GetDpiForWindow(WindowNative.GetWindowHandle(_window))} dpi");
 
         _timer = dispatcher.CreateTimer();
-        _timer.Interval = TickEvery;
+        // The toy's timers are looked at this often. The pump inside keeps
+        // its own ten a second.
+        _timer.Interval = TimeSpan.FromSeconds(MainViewModel.TickEvery);
         _timer.Tick += (_, _) => OnTick();
         _timer.Start();
 
         _radio.Start();
         _window.Activate();
-        Note("[app] started");
+        Log.Write("[app] started");
     }
 
     /// <summary>
@@ -165,7 +192,7 @@ public partial class App : Application
     /// </summary>
     private void FailToStart(Exception exception)
     {
-        Fault("couldn't start", exception);
+        Log.Error("couldn't start", exception);
         Log.Close();
         Native.MessageBoxW(0, "Tuner couldn't start.\n\n" + exception.Message + "\n\nThe details are in " + Log.FilePath + ".", "Tuner", Native.MB_ICONERROR);
         Environment.Exit(1);
@@ -180,48 +207,10 @@ public partial class App : Application
         Power.KeepAwake(_viewModel.KeepAwake);
     }
 
-    /// <summary>
-    /// Puts the toy's new log lines in the file. The toy's log counts one
-    /// revision a line and keeps its newest 200, far more than it gains
-    /// between two calls: this runs whenever the view model says the log has
-    /// changed, and before each line of the app's own.
-    /// </summary>
-    private void CopyToyLog()
-    {
-        if (_toy is null)
-            return;
-        var lines = _toy.Log.Lines;
-        var fresh = Math.Min(_toy.Log.Revision - _copied, lines.Count);
-        for (var index = lines.Count - fresh; index < lines.Count; index++)
-            Log.WriteTimed(lines[index]);
-        _copied = _toy.Log.Revision;
-    }
-
-    /// <summary>
-    /// A line of the app's own in the file, after whatever the toy's log has
-    /// gained, so the file stays in the order things happened. Window's
-    /// thread only.
-    /// </summary>
-    private void Note(string text)
-    {
-        CopyToyLog();
-        Log.Write(text);
-    }
-
-    /// <summary>An error in the file, in its place as <see cref="Note"/> puts a line. Window's thread only. False when it only repeats the error before it.</summary>
-    private bool Fault(string what, Exception? exception)
-    {
-        CopyToyLog();
-        return Log.Error(what, exception);
-    }
-
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        // The window's log changes when the toy's log has gained a line.
-        if (e.PropertyName == nameof(MainViewModel.LogText))
-            CopyToyLog();
-        else if (e.PropertyName is { } name && Array.IndexOf(Recorded, name) >= 0)
-            Note("[window] " + name + " = " + Convert.ToString(typeof(MainViewModel).GetProperty(name)?.GetValue(sender), CultureInfo.InvariantCulture));
+        if (e.PropertyName is { } name && Array.IndexOf(Recorded, name) >= 0)
+            Log.Write("[window] " + name + " = " + Convert.ToString(typeof(MainViewModel).GetProperty(name)?.GetValue(sender), CultureInfo.InvariantCulture));
     }
 
     /// <summary>
@@ -235,11 +224,11 @@ public partial class App : Application
         e.Cancel = true;
         if (_quitting)
         {
-            Note("[window] closing again, held back until the toy has stopped");
+            Log.Write("[window] closing again, held back until the toy has stopped");
             return;
         }
         _quitting = true;
-        Note("[window] closing");
+        Log.Write("[window] closing");
 
         _timer?.Stop();
         _viewModel?.Stop();
@@ -252,9 +241,9 @@ public partial class App : Application
         catch (Exception ex)
         {
             // Closing anyway.
-            Fault("couldn't close the radio", ex);
+            Log.Error("couldn't close the radio", ex);
         }
-        Note("[app] closed");
+        Log.Write("[app] closed");
         Log.Close();
         // The app's own close goes through.
         sender.Closing -= OnClosing;

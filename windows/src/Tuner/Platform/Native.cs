@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace Tuner.Platform;
 
-/// <summary>The three Win32 calls WinUI has no word for.</summary>
+/// <summary>The Win32 calls WinUI has no word for.</summary>
 internal static class Native
 {
     public const uint ES_CONTINUOUS = 0x80000000;
@@ -10,6 +10,11 @@ internal static class Native
     public const uint ES_DISPLAY_REQUIRED = 0x00000002;
 
     public const uint MB_ICONERROR = 0x00000010;
+
+    // For --screenshot's window, which never reaches the screen (Startup/Screenshot.cs).
+    public const int GWL_EXSTYLE = -20;
+    public const int WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000, WS_EX_APPWINDOW = 0x40000;
+    public const int DWMWA_CLOAK = 13;
 
     [DllImport("user32.dll")]
     public static extern uint GetDpiForWindow(nint hwnd);
@@ -20,6 +25,21 @@ internal static class Native
 
     [DllImport("kernel32.dll")]
     public static extern uint SetThreadExecutionState(uint esFlags);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    public static extern nint GetWindowLongPtr(nint hwnd, int index);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+    public static extern nint SetWindowLongPtr(nint hwnd, int index, nint value);
+
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmSetWindowAttribute(nint hwnd, int attribute, ref int value, int size);
+
+    [DllImport("wtsapi32.dll", CharSet = CharSet.Unicode)]
+    public static extern bool WTSQuerySessionInformationW(nint server, int session, int infoClass, out nint buffer, out int bytes);
+
+    [DllImport("wtsapi32.dll")]
+    public static extern void WTSFreeMemory(nint memory);
 }
 
 /// <summary>

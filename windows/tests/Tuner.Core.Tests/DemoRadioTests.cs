@@ -9,7 +9,7 @@ public class DemoRadioTests
 {
     private sealed class Session
     {
-        public Session(string toy = "edge")
+        public Session(DemoToy toy = DemoToy.Edge)
         {
             Radio = new DemoRadio(Clock, toy);
             Toy = new Toy(Radio, Clock);
@@ -21,13 +21,13 @@ public class DemoRadioTests
         public DemoRadio Radio { get; }
         public Toy Toy { get; }
 
-        /// <summary>What the app's timer does every 50 ms.</summary>
+        /// <summary>What the app's timer does every <see cref="MainViewModel.TickEvery"/>.</summary>
         public void Run(double seconds)
         {
-            var ticks = (int)Math.Round(seconds / 0.05);
+            var ticks = (int)Math.Round(seconds / MainViewModel.TickEvery);
             for (var tick = 0; tick < ticks; tick++)
             {
-                Clock.Advance(0.05);
+                Clock.Advance(MainViewModel.TickEvery);
                 Radio.Tick();
                 Toy.Tick();
             }
@@ -94,7 +94,7 @@ public class DemoRadioTests
     [Fact]
     public void TheDemoHushHasOneMotor()
     {
-        var session = new Session("hush");
+        var session = new Session(DemoToy.Hush);
         session.Run(3);
         Assert.Equal("Lovense Hush", session.Toy.DisplayName);
         Assert.Equal(1, session.Toy.MotorCount);

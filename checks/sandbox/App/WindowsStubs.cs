@@ -29,6 +29,26 @@ namespace Windows.Foundation
     public delegate void TypedEventHandler<TSender, TResult>(TSender sender, TResult args);
 
     public interface IAsyncOperation<TResult> { }
+
+    public interface IAsyncAction { }
+
+    public struct Rect
+    {
+        public Rect(double x, double y, double width, double height) => throw new NotImplementedException();
+
+        public double X => throw new NotImplementedException();
+        public double Y => throw new NotImplementedException();
+        public double Width => throw new NotImplementedException();
+        public double Height => throw new NotImplementedException();
+    }
+}
+
+namespace Windows.UI
+{
+    public struct Color
+    {
+        public static Color FromArgb(byte a, byte r, byte g, byte b) => throw new NotImplementedException();
+    }
 }
 
 namespace System
@@ -37,6 +57,8 @@ namespace System
     public static class WindowsRuntimeSystemExtensions
     {
         public static System.Runtime.CompilerServices.TaskAwaiter<TResult> GetAwaiter<TResult>(this IAsyncOperation<TResult> source) => throw new NotImplementedException();
+
+        public static System.Runtime.CompilerServices.TaskAwaiter GetAwaiter(this IAsyncAction source) => throw new NotImplementedException();
 
         public static System.Threading.Tasks.Task<TResult> AsTask<TResult>(this IAsyncOperation<TResult> source) => throw new NotImplementedException();
     }
@@ -47,6 +69,63 @@ namespace Windows.Storage.Streams
     public interface IBuffer
     {
         uint Length { get; }
+    }
+
+    public interface IInputStream { }
+
+    public interface IRandomAccessStream : IInputStream { }
+
+    public sealed class InMemoryRandomAccessStream : IRandomAccessStream, IDisposable
+    {
+        public void Dispose() => throw new NotImplementedException();
+    }
+}
+
+namespace System.IO
+{
+    using global::Windows.Storage.Streams;
+
+    public static class WindowsRuntimeStreamExtensions
+    {
+        public static Stream AsStreamForRead(this IInputStream windowsRuntimeStream) => throw new NotImplementedException();
+    }
+}
+
+namespace System.Runtime.InteropServices.WindowsRuntime
+{
+    using global::Windows.Storage.Streams;
+
+    public static class WindowsRuntimeBufferExtensions
+    {
+        public static byte[] ToArray(this IBuffer source) => throw new NotImplementedException();
+    }
+}
+
+namespace Windows.Graphics.Imaging
+{
+    using Windows.Storage.Streams;
+
+    public enum BitmapPixelFormat
+    {
+        Bgra8 = 87,
+    }
+
+    public enum BitmapAlphaMode
+    {
+        Premultiplied = 0,
+    }
+
+    public sealed class BitmapEncoder
+    {
+        private BitmapEncoder() { }
+
+        public static Guid PngEncoderId => throw new NotImplementedException();
+
+        public static IAsyncOperation<BitmapEncoder> CreateAsync(Guid encoderId, IRandomAccessStream stream) => throw new NotImplementedException();
+
+        public void SetPixelData(BitmapPixelFormat pixelFormat, BitmapAlphaMode alphaMode, uint width, uint height, double dpiX, double dpiY, byte[] pixels) => throw new NotImplementedException();
+
+        public IAsyncAction FlushAsync() => throw new NotImplementedException();
     }
 }
 
@@ -68,6 +147,12 @@ namespace Windows.Graphics
     {
         public int Width;
         public int Height;
+
+        public SizeInt32(int width, int height)
+        {
+            Width = width;
+            Height = height;
+        }
     }
 
     public struct RectInt32
@@ -371,6 +456,11 @@ namespace Microsoft.UI.Dispatching
 {
     public delegate void DispatcherQueueHandler();
 
+    public enum DispatcherQueuePriority
+    {
+        Low = -10,
+    }
+
     public sealed class DispatcherQueueTimer
     {
         private DispatcherQueueTimer() { }
@@ -391,6 +481,8 @@ namespace Microsoft.UI.Dispatching
         public static DispatcherQueue GetForCurrentThread() => throw new NotImplementedException();
 
         public bool TryEnqueue(DispatcherQueueHandler callback) => throw new NotImplementedException();
+
+        public bool TryEnqueue(DispatcherQueuePriority priority, DispatcherQueueHandler callback) => throw new NotImplementedException();
 
         public DispatcherQueueTimer CreateTimer() => throw new NotImplementedException();
     }
@@ -469,6 +561,10 @@ namespace Microsoft.UI.Windowing
         public event TypedEventHandler<AppWindow, AppWindowClosingEventArgs> Closing;
 
         public void MoveAndResize(RectInt32 rect) => throw new NotImplementedException();
+
+        public void ResizeClient(SizeInt32 size) => throw new NotImplementedException();
+
+        public void Show(bool activateWindow) => throw new NotImplementedException();
     }
 }
 
@@ -480,13 +576,211 @@ namespace Microsoft.UI.Xaml.Media
     }
 
     public sealed class MicaBackdrop : SystemBackdrop { }
+
+    public class Brush : Microsoft.UI.Xaml.DependencyObject
+    {
+        private protected Brush() { }
+    }
+
+    public sealed class SolidColorBrush : Brush
+    {
+        public SolidColorBrush(Windows.UI.Color color) => throw new NotImplementedException();
+    }
+
+    public class GeneralTransform : Microsoft.UI.Xaml.DependencyObject
+    {
+        private protected GeneralTransform() { }
+
+        public Rect TransformBounds(Rect rect) => throw new NotImplementedException();
+    }
+
+    public sealed class VisualTreeHelper
+    {
+        private VisualTreeHelper() { }
+
+        public static int GetChildrenCount(Microsoft.UI.Xaml.DependencyObject reference) => throw new NotImplementedException();
+
+        public static Microsoft.UI.Xaml.DependencyObject GetChild(Microsoft.UI.Xaml.DependencyObject reference, int childIndex) => throw new NotImplementedException();
+
+        public static Microsoft.UI.Xaml.DependencyObject GetParent(Microsoft.UI.Xaml.DependencyObject reference) => throw new NotImplementedException();
+    }
+}
+
+namespace Microsoft.UI.Xaml.Media.Imaging
+{
+    using Windows.Storage.Streams;
+
+    public sealed class RenderTargetBitmap
+    {
+        public int PixelWidth => throw new NotImplementedException();
+
+        public int PixelHeight => throw new NotImplementedException();
+
+        public IAsyncAction RenderAsync(Microsoft.UI.Xaml.UIElement element, int scaledWidth, int scaledHeight) => throw new NotImplementedException();
+
+        public IAsyncOperation<IBuffer> GetPixelsAsync() => throw new NotImplementedException();
+    }
+}
+
+namespace Microsoft.UI.Xaml.Automation.Peers
+{
+    public enum AutomationLiveSetting
+    {
+        Off = 0,
+        Assertive = 2,
+    }
+
+    public enum AutomationNotificationKind
+    {
+        Other = 4,
+    }
+
+    public enum AutomationNotificationProcessing
+    {
+        ImportantAll = 0,
+        CurrentThenMostRecent = 4,
+    }
+
+    public class AutomationPeer : Microsoft.UI.Xaml.DependencyObject
+    {
+        private protected AutomationPeer() { }
+
+        public string GetName() => throw new NotImplementedException();
+
+        public void RaiseNotificationEvent(AutomationNotificationKind notificationKind, AutomationNotificationProcessing notificationProcessing, string displayString, string activityId) => throw new NotImplementedException();
+    }
+
+    public class FrameworkElementAutomationPeer : AutomationPeer
+    {
+        private protected FrameworkElementAutomationPeer() { }
+
+        public static AutomationPeer CreatePeerForElement(Microsoft.UI.Xaml.UIElement element) => throw new NotImplementedException();
+    }
+}
+
+namespace Microsoft.UI.Xaml.Input
+{
+    public sealed class FocusManager
+    {
+        private FocusManager() { }
+
+        public static object GetFocusedElement(Microsoft.UI.Xaml.XamlRoot xamlRoot) => throw new NotImplementedException();
+
+        public static Microsoft.UI.Xaml.DependencyObject FindFirstFocusableElement(Microsoft.UI.Xaml.DependencyObject searchScope) => throw new NotImplementedException();
+    }
 }
 
 namespace Microsoft.UI.Xaml
 {
-    public class UIElement
+    using Microsoft.UI.Dispatching;
+
+    public class DependencyObject
+    {
+        private protected DependencyObject() { }
+
+        public DispatcherQueue DispatcherQueue => throw new NotImplementedException();
+
+        public object GetValue(DependencyProperty dp) => throw new NotImplementedException();
+
+        public void SetValue(DependencyProperty dp, object value) => throw new NotImplementedException();
+
+        public long RegisterPropertyChangedCallback(DependencyProperty dp, DependencyPropertyChangedCallback callback) => throw new NotImplementedException();
+    }
+
+    public sealed class DependencyProperty
+    {
+        private DependencyProperty() { }
+
+        public static DependencyProperty RegisterAttached(string name, Type propertyType, Type ownerType, PropertyMetadata defaultMetadata) => throw new NotImplementedException();
+    }
+
+    public class PropertyMetadata
+    {
+        public PropertyMetadata(object defaultValue, PropertyChangedCallback propertyChangedCallback) => throw new NotImplementedException();
+    }
+
+    public sealed class DependencyPropertyChangedEventArgs
+    {
+        private DependencyPropertyChangedEventArgs() { }
+    }
+
+    public delegate void PropertyChangedCallback(DependencyObject d, DependencyPropertyChangedEventArgs e);
+
+    public delegate void DependencyPropertyChangedCallback(DependencyObject sender, DependencyProperty dp);
+
+    public delegate void RoutedEventHandler(object sender, RoutedEventArgs e);
+
+    public enum Visibility
+    {
+        Collapsed = 1,
+    }
+
+    public enum VerticalAlignment
+    {
+        Top = 0,
+    }
+
+    public enum FocusState
+    {
+        Programmatic = 3,
+    }
+
+    public enum ApplicationTheme
+    {
+        Light = 0,
+        Dark = 1,
+    }
+
+    public sealed class XamlRoot
+    {
+        private XamlRoot() { }
+
+        public bool IsHostVisible => throw new NotImplementedException();
+
+        public double RasterizationScale => throw new NotImplementedException();
+    }
+
+    public class UIElement : DependencyObject
     {
         private protected UIElement() { }
+
+        public Visibility Visibility => throw new NotImplementedException();
+
+        public double Opacity => throw new NotImplementedException();
+
+        public double RasterizationScale { get; set; }
+
+        public XamlRoot XamlRoot => throw new NotImplementedException();
+
+        public void UpdateLayout() => throw new NotImplementedException();
+
+        public Microsoft.UI.Xaml.Media.GeneralTransform TransformToVisual(UIElement visual) => throw new NotImplementedException();
+
+        public bool Focus(FocusState value) => throw new NotImplementedException();
+    }
+
+    public class FrameworkElement : UIElement
+    {
+        private protected FrameworkElement() { }
+
+        public double ActualWidth => throw new NotImplementedException();
+
+        public double ActualHeight => throw new NotImplementedException();
+
+        public double Width { get; set; }
+
+        public VerticalAlignment VerticalAlignment { get; set; }
+
+        public event RoutedEventHandler Loaded;
+
+        public event RoutedEventHandler Unloaded;
+    }
+
+    public class ResourceDictionary : DependencyObject
+    {
+        private protected ResourceDictionary() { }
+
+        public bool TryGetValue(object key, out object value) => throw new NotImplementedException();
     }
 
     public class RoutedEventArgs { }
@@ -511,6 +805,12 @@ namespace Microsoft.UI.Xaml
 
     public class Application
     {
+        public static Application Current => throw new NotImplementedException();
+
+        public ResourceDictionary Resources => throw new NotImplementedException();
+
+        public ApplicationTheme RequestedTheme { get; set; }
+
         public event UnhandledExceptionEventHandler UnhandledException;
 
         protected virtual void OnLaunched(LaunchActivatedEventArgs args) { }
@@ -536,5 +836,79 @@ namespace Microsoft.UI.Xaml
 
 namespace Microsoft.UI.Xaml.Controls
 {
-    public class UserControl : Microsoft.UI.Xaml.UIElement { }
+    using Microsoft.UI.Xaml;
+    using Microsoft.UI.Xaml.Media;
+
+    public enum ScrollBarVisibility
+    {
+        Hidden = 2,
+    }
+
+    public class Control : FrameworkElement
+    {
+        private protected Control() { }
+    }
+
+    public class UserControl : Control { }
+
+    public class ContentControl : Control
+    {
+        public object Content { get; set; }
+    }
+
+    public sealed class ScrollViewer : ContentControl
+    {
+        public ScrollBarVisibility VerticalScrollBarVisibility { get; set; }
+
+        public double VerticalOffset => throw new NotImplementedException();
+
+        public double ViewportHeight => throw new NotImplementedException();
+
+        public double ExtentHeight => throw new NotImplementedException();
+
+        public double ScrollableHeight => throw new NotImplementedException();
+
+        public bool ChangeView(double? horizontalOffset, double? verticalOffset, float? zoomFactor, bool disableAnimation) => throw new NotImplementedException();
+    }
+
+    public sealed class Border : FrameworkElement
+    {
+        public Brush Background { get; set; }
+
+        public UIElement Child { get; set; }
+    }
+
+    public sealed class StackPanel : FrameworkElement
+    {
+        private StackPanel() { }
+    }
+
+    public sealed class Button : Control
+    {
+        private Button() { }
+    }
+
+    public sealed class TextBlock : FrameworkElement
+    {
+        private TextBlock() { }
+
+        public static DependencyProperty TextProperty => throw new NotImplementedException();
+
+        public string Text => throw new NotImplementedException();
+    }
+
+    public sealed class TextBox : Control
+    {
+        private TextBox() { }
+
+        public string Text { get; set; }
+    }
+}
+
+namespace CommunityToolkit.WinUI.Controls
+{
+    public sealed class SettingsExpander : Microsoft.UI.Xaml.Controls.Control
+    {
+        private SettingsExpander() { }
+    }
 }

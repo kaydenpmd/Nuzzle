@@ -297,15 +297,18 @@ public class ToyTests
     }
 
     [Fact]
-    public void TheLogKeepsTheLast200Lines()
+    public void TheLogKeepsTheLast200LinesAndPassesOnEveryOne()
     {
         var log = new ToyLog();
+        var passed = new List<string>();
+        log.Added += passed.Add;
         for (var index = 0; index < 450; index++)
             log.Add("line " + index);
         Assert.Equal(200, log.Lines.Count);
         Assert.EndsWith("line 250", log.Lines[0]);
         Assert.EndsWith("line 449", log.Lines[^1]);
-        Assert.Equal(450, log.Revision);
+        Assert.Equal(450, passed.Count);
+        Assert.Equal(log.Lines[^1], passed[^1]);
     }
 
     [Fact]

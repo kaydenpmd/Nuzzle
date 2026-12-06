@@ -14,17 +14,21 @@ public sealed class ToyLog
 
     public IReadOnlyList<string> Lines => _lines;
 
-    /// <summary>Goes up with every line, so the window knows when to redraw.</summary>
-    public int Revision { get; private set; }
-
     public string Text => string.Join("\n", _lines);
+
+    /// <summary>
+    /// Each line as it is added, stamped. The window's log box and the log
+    /// file take the toy's lines from here.
+    /// </summary>
+    public event Action<string>? Added;
 
     public void Add(string text)
     {
         // The same stamp the iPhone's log has: "HH:mm:ss.SSS", two spaces.
-        _lines.Add(DateTime.Now.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture) + "  " + text);
+        var line = DateTime.Now.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture) + "  " + text;
+        _lines.Add(line);
         if (_lines.Count > Limit)
             _lines.RemoveRange(0, _lines.Count - Limit);
-        Revision++;
+        Added?.Invoke(line);
     }
 }

@@ -2,6 +2,9 @@ using System.Text;
 
 namespace Tuner.Core;
 
+/// <summary>Which toy <see cref="DemoRadio"/> pretends to be.</summary>
+public enum DemoToy { Edge, Hush }
+
 /// <summary>
 /// A pretend toy, for <c>Tuner.exe --demo</c>: the window with something to
 /// show and nothing real on the other end. No Bluetooth is touched.
@@ -38,10 +41,10 @@ public sealed class DemoRadio : IRadio
     private bool _started;
     private bool _closed;
 
-    public DemoRadio(IClock clock, string toy = "edge")
+    public DemoRadio(IClock clock, DemoToy toy = DemoToy.Edge)
     {
         _clock = clock;
-        var hush = string.Equals(toy, "hush", StringComparison.OrdinalIgnoreCase);
+        var hush = toy == DemoToy.Hush;
         _name = hush ? "LVS-Hush11" : "LVS-Edge36";
         _identity = hush ? "Z:11:0082059AD3BD;" : "P:36:0082059AD3BD;";
     }
