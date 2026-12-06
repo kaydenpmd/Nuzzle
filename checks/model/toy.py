@@ -98,8 +98,7 @@ class Toy:
         #: Always two entries; a one-motor toy uses the first.
         self.base = [0, 0]
         self.linked = True
-        #: Seconds per pattern cycle.
-        self.period = 2.0
+        self._period = 2.0
         self._pattern = VibePattern.STEADY
         self._pattern_start = clock()
 
@@ -128,6 +127,22 @@ class Toy:
     def pattern(self, value: VibePattern) -> None:
         self._pattern = value
         self._pattern_start = self._clock()
+
+    @property
+    def period(self) -> float:
+        """Seconds per pattern cycle."""
+        return self._period
+
+    @period.setter
+    def period(self, seconds: float) -> None:
+        # The pattern keeps its place in the cycle and goes on at the new
+        # speed. Without this, moving the Cycle slider jumped it to another
+        # place in the cycle at every step.
+        if seconds == self._period:
+            return
+        now = self._clock()
+        self._pattern_start = now - (now - self._pattern_start) * seconds / self._period
+        self._period = seconds
 
     @property
     def motor_count(self) -> int:
@@ -411,8 +426,8 @@ class Outbox:
     """What is waiting to be written to the toy, oldest first.
 
     A level that hasn't gone out yet is replaced by the newer one for the same
-    motor, so a slow link falls behind by one write and no more. Windows only:
-    Core Bluetooth keeps its own queue on the iPhone.
+    motor, so a slow link falls behind by one write and no more. Toy.swift has
+    the same queue for the iPhone.
     """
 
     def __init__(self) -> None:
@@ -429,6 +444,15 @@ class Outbox:
                     self._queue[index] = data
                     return
         self._queue.append(data)
+
+    def put_back(self, data: bytes) -> None:
+        """Puts a write that failed back at the front, so it goes out next. A
+        level is dropped instead when a newer one for its motor is waiting,
+        because that one replaces it anyway."""
+        motor = motor_of(data)
+        if motor is not None and any(motor_of(waiting) == motor for waiting in self._queue):
+            return
+        self._queue.insert(0, data)
 
     def take(self) -> bytes | None:
         return self._queue.pop(0) if self._queue else None

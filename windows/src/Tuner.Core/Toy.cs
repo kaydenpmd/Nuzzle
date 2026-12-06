@@ -60,6 +60,7 @@ public sealed class Toy
     private readonly int[] _base = [0, 0];
     private VibePattern _pattern = VibePattern.Steady;
     private double _patternStart;
+    private double _period = 2.0;
 
     /// <summary>Which of the radio's connections this is. Null means no toy.</summary>
     private int? _conn;
@@ -121,8 +122,23 @@ public sealed class Toy
 
     public bool Linked { get; set; } = true;
 
-    /// <summary>Seconds per pattern cycle.</summary>
-    public double Period { get; set; } = 2.0;
+    /// <summary>
+    /// Seconds per pattern cycle. The pattern keeps its place in the cycle
+    /// and goes on at the new speed. Without this, moving the Cycle slider
+    /// jumped it to another place in the cycle at every step.
+    /// </summary>
+    public double Period
+    {
+        get => _period;
+        set
+        {
+            if (value == _period)
+                return;
+            var now = _clock.Now;
+            _patternStart = now - (now - _patternStart) * value / _period;
+            _period = value;
+        }
+    }
 
     public VibePattern Pattern
     {

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Security.AccessControl;
 using System.Text;
+using Tuner.Core;
 
 namespace Tuner.Platform;
 
@@ -26,16 +27,23 @@ internal sealed class LogFile
     /// <summary>How long <see cref="Close"/> waits for the queue to be written.</summary>
     private static readonly TimeSpan ClosePatience = TimeSpan.FromSeconds(2);
 
+    /// <summary>How soon, in seconds, the same error has to come again to be counted as a repeat.</summary>
+    private const double RepeatWindow = 5;
+
+    private readonly IClock _clock;
     private readonly BlockingCollection<string> _queue = new();
     private readonly Thread _writer;
     private readonly Lock _errorGate = new();
     private string? _lastError;
+    private double _lastErrorAt;
     private int _repeats;
 
     /// <param name="filePath"><see cref="DefaultPath"/> in the app. A test gives its own.</param>
-    public LogFile(string filePath)
+    /// <param name="clock">Times the repeats of an error. The stamps on the lines are the wall clock's.</param>
+    public LogFile(string filePath, IClock clock)
     {
         FilePath = filePath;
+        _clock = clock;
         _writer = new Thread(Run) { IsBackground = true, Name = "Tuner log" };
         _writer.Start();
     }
@@ -57,19 +65,24 @@ internal sealed class LogFile
     /// An error, with everything the exception says: its type, its message,
     /// what caused it and where it was thrown.
     ///
-    /// The same error straight after itself is counted and not written out
-    /// again. The count is written at 1, 10, 100 and so on, so an error on
-    /// every tick can't push the lines before it out of the file. False when
-    /// it was such a repeat.
+    /// The same error again within five seconds of the last time is counted
+    /// and not written out again. The count is written at 1, 10, 100 and so
+    /// on, so an error on every tick can't push the lines before it out of
+    /// the file, and an error that comes back later is written out in full.
+    /// False when it was such a repeat.
     /// </summary>
     public bool Error(string what, Exception? exception)
     {
         var details = exception?.ToString() ?? "";
+        var key = what + details;
+        var now = _clock.Now;
         int repeats;
         lock (_errorGate)
         {
-            _repeats = what + details == _lastError ? _repeats + 1 : 0;
-            _lastError = what + details;
+            var again = now - _lastErrorAt < RepeatWindow && key == _lastError;
+            _repeats = again ? _repeats + 1 : 0;
+            _lastError = key;
+            _lastErrorAt = now;
             repeats = _repeats;
         }
         if (repeats > 0)

@@ -100,7 +100,7 @@ public partial class App : Application
     /// The log on disk. Static so that the window's own code can add a line
     /// without being handed it, as anything in Issun can call its Log.
     /// </summary>
-    internal static LogFile Log { get; } = new(LogFile.DefaultPath);
+    internal static LogFile Log { get; } = new(LogFile.DefaultPath, SystemClock.Instance);
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
@@ -227,14 +227,18 @@ public partial class App : Application
     /// <summary>
     /// Closing the window stops the toy first. The close is held back until
     /// the Stop has been written, or two seconds have passed, and then let
-    /// through.
+    /// through. Another close in that time is held back too. Let through, it
+    /// would end the app before the Stop had gone.
     /// </summary>
     private async void OnClosing(AppWindow sender, AppWindowClosingEventArgs e)
     {
-        if (_quitting)
-            return;
-        _quitting = true;
         e.Cancel = true;
+        if (_quitting)
+        {
+            Note("[window] closing again, held back until the toy has stopped");
+            return;
+        }
+        _quitting = true;
         Note("[window] closing");
 
         _timer?.Stop();
@@ -252,6 +256,8 @@ public partial class App : Application
         }
         Note("[app] closed");
         Log.Close();
+        // The app's own close goes through.
+        sender.Closing -= OnClosing;
         _window?.Close();
         Exit();
     }

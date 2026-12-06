@@ -96,7 +96,7 @@ def main() -> int:
             sorted(strings(find(s_lovense, r"twoMotorModels:\s*Set<String>\s*=\s*\[(.*?)\n    \]", "twoMotorModels", "Lovense.swift"))),
             sorted(strings(find(c_lovense, r"TwoMotorModels\s*=\s*\[(.*?)\n    \];", "TwoMotorModels", "Lovense.cs"))),
             sorted(lovense.TWO_MOTOR_MODELS))
-    swift_names = strings(find(s_lovense, r"modelNames:\s*\[String:\s*String\]\s*=\s*\[(.*?)\n    \]", "modelNames", "Lovense.swift"))
+    swift_names = strings(find(s_lovense, r"modelNames:\s*KeyValuePairs<String,\s*String>\s*=\s*\[(.*?)\n    \]", "modelNames", "Lovense.swift"))
     csharp_names = strings(find(c_lovense, r"ModelNames\s*=\s*\[(.*?)\n    \];", "ModelNames", "Lovense.cs"))
     compare("model names, in order",
             list(zip(swift_names[0::2], swift_names[1::2])),

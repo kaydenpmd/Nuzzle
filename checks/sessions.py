@@ -24,7 +24,7 @@ Script lines:
     ended <conn> <text...>
 
     level <motor> <level>                 a slider is moved
-    linked on|off                         "Move both together"
+    linked on|off                         the switch that gives both motors one level
     pattern steady|pulse|wave|climb
     period <seconds>
     stop
@@ -263,6 +263,12 @@ SCRIPTS: dict[str, list[str]] = {
     "the toy turns itself off": ready() + [
         "level 0 8", "step 0.1", "notified 1 POWEROFF;", "state", "run 1", "ended 1 Disconnected", "state", "scanning",
     ] + connect(2)[1:] + [f"notified 2 {EDGE}", "run 1", "state"],
+
+    "turned off from the app": ready() + ["level 0 8", "step 0.1", "power_off", "notified 1 POWEROFF;", "state", "run 1"],
+
+    "the toy turns off before it has said what it is": connect() + ["notified 1 POWEROFF;", "state", "run 3", "state"],
+
+    "a reply behind POWEROFF is dropped with the connection": ready() + ["notified 1 POWEROFF;85;", "state", "run 1"],
 
     "a first battery reading of zero is asked again soon": connect() + [
         f"notified 1 {EDGE}", "notified 1 s0;", "state", "run 4.9", "run 0.2", "notified 1 0;", "state",

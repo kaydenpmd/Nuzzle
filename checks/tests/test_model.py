@@ -513,6 +513,19 @@ class ToyTests(unittest.TestCase):
         rig.step(0.1)
         self.assertEqual(rig.take(), ["Vibrate1:2;", "Vibrate2:2;"], "0.35 s in: 20 x 0.0875")
 
+    def test_a_new_cycle_changes_the_speed_and_keeps_the_place(self):
+        rig = Rig()
+        rig.ready()
+        rig.toy.set_level(20, 0)
+        rig.toy.period = 4.0
+        rig.toy.pattern = VibePattern.CLIMB
+        rig.run(1.0)
+        rig.take()
+        rig.toy.period = 2.0
+        rig.step(0.1)
+        self.assertEqual(rig.take(), ["Vibrate1:6;", "Vibrate2:6;"],
+                         "a quarter of the way up, then 0.1 s at the new speed: 20 x 0.3. A jump would give 20 x 0.55")
+
     def test_wave_never_writes_more_than_the_pump_allows(self):
         rig = Rig()
         rig.ready()
@@ -770,6 +783,14 @@ class OutboxTests(unittest.TestCase):
         for command in [b"Vibrate:3;", b"Vibrate:4;", b"Vibrate1:5;"]:
             outbox.add(command)
         self.assertEqual(self.drain(outbox), ["Vibrate:4;", "Vibrate1:5;"])
+
+    def test_a_write_that_failed_goes_next_unless_a_newer_level_is_waiting(self):
+        outbox = Outbox()
+        for command in [b"Vibrate1:0;", b"Battery;"]:
+            outbox.add(command)
+        for command in [b"Vibrate1:12;", b"Vibrate2:12;", b"PowerOff;"]:
+            outbox.put_back(command)
+        self.assertEqual(self.drain(outbox), ["PowerOff;", "Vibrate2:12;", "Vibrate1:0;", "Battery;"])
 
     def test_other_commands_are_never_dropped(self):
         outbox = Outbox()

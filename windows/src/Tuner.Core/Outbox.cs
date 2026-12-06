@@ -7,8 +7,8 @@ namespace Tuner.Core;
 /// What is waiting to be written to the toy, oldest first.
 ///
 /// A level that hasn't gone out yet is replaced by the newer one for the same
-/// motor, so a slow link falls behind by one write and no more. Windows only:
-/// Core Bluetooth keeps its own queue on the iPhone.
+/// motor, so a slow link falls behind by one write and no more. Toy.swift has
+/// the same queue for the iPhone.
 /// </summary>
 public sealed class Outbox
 {
@@ -31,6 +31,19 @@ public sealed class Outbox
             }
         }
         _queue.Add(data);
+    }
+
+    /// <summary>
+    /// Puts a write that failed back at the front, so it goes out next. A
+    /// level is dropped instead when a newer one for its motor is waiting,
+    /// because that one replaces it anyway.
+    /// </summary>
+    public void PutBack(byte[] data)
+    {
+        var motor = MotorOf(data);
+        if (motor is not null && _queue.Exists(waiting => MotorOf(waiting) == motor))
+            return;
+        _queue.Insert(0, data);
     }
 
     public bool TryTake([NotNullWhen(true)] out byte[]? data)

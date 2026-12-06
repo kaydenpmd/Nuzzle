@@ -52,7 +52,9 @@ enum Lovense {
         "N",   // Gemini
     ]
 
-    private static let modelNames: [String: String] = [
+    /// In the order the C# and the Python list them, which is the order a name
+    /// is looked up in. A Dictionary's order would change from run to run.
+    private static let modelNames: KeyValuePairs<String, String> = [
         "A": "Nora", "C": "Nora", "B": "Max", "L": "Ambi", "S": "Lush",
         "Z": "Hush", "W": "Domi", "P": "Edge", "O": "Osci", "X": "Ferri",
         "R": "Diamo", "J": "Dolce", "EB": "Hyphy", "N": "Gemini",
@@ -64,7 +66,7 @@ enum Lovense {
 
     /// "Edge" for "P". Nil when the code isn't one this file knows.
     static func friendlyName(model: String) -> String? {
-        modelNames[model]
+        modelNames.first { $0.key == model }?.value
     }
 
     /// A fallback for when the toy never answers `DeviceType;`: newer toys

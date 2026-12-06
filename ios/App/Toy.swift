@@ -12,6 +12,9 @@ final class ToyLog: ObservableObject {
     private let limit = 200
     private let clock: DateFormatter = {
         let formatter = DateFormatter()
+        // A fixed format needs a fixed locale, or the phone's own settings,
+        // such as 12-hour time, can change it (Apple's Technical Q&A QA1480).
+        formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "HH:mm:ss.SSS"
         return formatter
     }()
@@ -23,6 +26,46 @@ final class ToyLog: ObservableObject {
         if lines.count > limit {
             lines.removeFirst(lines.count - limit)
         }
+    }
+}
+
+/// How long the phone has been awake since it last started, in seconds. It is
+/// the clock Toy.cs times patterns by, and a change to the phone's time
+/// doesn't move it.
+private func uptime() -> TimeInterval {
+    ProcessInfo.processInfo.systemUptime
+}
+
+/// What is waiting to be written to the toy, oldest first. Outbox.cs is the
+/// same queue on Windows.
+///
+/// A level that hasn't gone out yet is replaced by the newer one for the same
+/// motor, so a slow link falls behind by one write and no more.
+private struct Outbox {
+    private var queue: [String] = []
+
+    var isEmpty: Bool { queue.isEmpty }
+
+    mutating func add(_ command: String) {
+        if let motor = Outbox.motor(of: command),
+           let index = queue.firstIndex(where: { Outbox.motor(of: $0) == motor }) {
+            queue[index] = command
+        } else {
+            queue.append(command)
+        }
+    }
+
+    mutating func take() -> String? {
+        queue.isEmpty ? nil : queue.removeFirst()
+    }
+
+    mutating func clear() {
+        queue.removeAll()
+    }
+
+    /// "Vibrate1" for "Vibrate1:12;". Nil for anything that isn't a level.
+    static func motor(of command: String) -> String? {
+        command.hasPrefix("Vibrate") ? String(command.prefix { $0 != ":" }) : nil
     }
 }
 
@@ -54,10 +97,18 @@ final class Toy: NSObject, ObservableObject {
     @Published private(set) var base = [0, 0]
     @Published var linked = true
     @Published var pattern: VibePattern = .steady {
-        didSet { patternStart = Date() }
+        didSet { patternStart = uptime() }
     }
-    /// Seconds per pattern cycle.
-    @Published var period: Double = 2
+    /// Seconds per pattern cycle. The pattern keeps its place in the cycle
+    /// and goes on at the new speed. Without this, moving the Cycle slider
+    /// jumped it to another place in the cycle at every step.
+    @Published var period: Double = 2 {
+        didSet {
+            guard period != oldValue else { return }
+            let now = uptime()
+            patternStart = now - (now - patternStart) * period / oldValue
+        }
+    }
 
     let log = ToyLog()
 
@@ -79,10 +130,15 @@ final class Toy: NSObject, ObservableObject {
     private var incoming = ""
     /// The level last written to each motor. Nil means "unknown, send it".
     private var sent: [Int?] = [nil, nil]
-    private var patternStart = Date()
+    private var patternStart = uptime()
     private var pumpTimer: Timer?
     private var batteryTimer: Timer?
     private var identifyTries = 0
+    /// The next DeviceType try. One at a time, as Toy.cs keeps one time for it.
+    private var identifyWork: DispatchWorkItem?
+    private var outbox = Outbox()
+    /// Set while writes wait in the outbox for room in Core Bluetooth.
+    private var waitingForRoom = false
     /// Goes up every time a connection is dropped or given up on, so a delayed
     /// block can tell it belongs to a connection that no longer exists.
     private var session = 0
@@ -126,7 +182,7 @@ final class Toy: NSObject, ObservableObject {
     /// what keeps a dragged slider from flooding the toy with commands.
     private func pump() {
         guard link == .ready else { return }
-        let strength = pattern.strength(at: Date().timeIntervalSince(patternStart), period: period)
+        let strength = pattern.strength(at: uptime() - patternStart, period: period)
         if motorCount == 1 {
             let want = VibePattern.level(base: base[0], strength: strength)
             if sent[0] != want, send(Lovense.vibrateAll(want)) {
@@ -144,15 +200,30 @@ final class Toy: NSObject, ObservableObject {
 
     @discardableResult
     private func send(_ command: String) -> Bool {
-        guard let peripheral, let tx, peripheral.state == .connected,
-              let data = command.data(using: .utf8) else { return false }
+        guard tx != nil, peripheral?.state == .connected else { return false }
+        outbox.add(command)
+        log.add("→ \(command)")
+        flush()
+        return true
+    }
+
+    /// Writes what the outbox holds, oldest first, while Core Bluetooth has
+    /// room. A write without response that fails says nothing (Apple's page
+    /// for writeValue(_:for:type:)), so the rest waits in the outbox until
+    /// Core Bluetooth calls peripheralIsReady(toSendWriteWithoutResponse:).
+    private func flush() {
+        guard let peripheral, let tx, peripheral.state == .connected else { return }
         // Lovense's characteristic takes both kinds of write. Buttplug writes
         // without a response, so this does too where the toy offers it.
-        let writeType: CBCharacteristicWriteType =
-            tx.properties.contains(.writeWithoutResponse) ? .withoutResponse : .withResponse
-        peripheral.writeValue(data, for: tx, type: writeType)
-        log.add("→ \(command)")
-        return true
+        let withoutResponse = tx.properties.contains(.writeWithoutResponse)
+        while !withoutResponse || peripheral.canSendWriteWithoutResponse, let command = outbox.take() {
+            peripheral.writeValue(Data(command.utf8), for: tx, type: withoutResponse ? .withoutResponse : .withResponse)
+        }
+        let full = !outbox.isEmpty
+        if full != waitingForRoom {
+            waitingForRoom = full
+            log.add(full ? "Core Bluetooth is full. Writes wait for room" : "Core Bluetooth has room again")
+        }
     }
 
     private func startTimers() {
@@ -196,6 +267,8 @@ final class Toy: NSObject, ObservableObject {
     private func reset() {
         session += 1
         stopTimers()
+        outbox.clear()
+        waitingForRoom = false
         peripheral?.delegate = nil
         peripheral = nil
         tx = nil
@@ -232,11 +305,14 @@ final class Toy: NSObject, ObservableObject {
         }
         identifyTries += 1
         send(Lovense.deviceType)
+        identifyWork?.cancel()
         let session = self.session
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+        let next = DispatchWorkItem { [weak self] in
             guard let self, self.session == session else { return }
             self.identify()
         }
+        identifyWork = next
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: next)
     }
 
     private func becomeReady() {
@@ -349,6 +425,10 @@ extension Toy: CBPeripheralDelegate {
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         guard peripheral === self.peripheral else { return }
+        if let error {
+            abandon("Couldn't connect: \(error.localizedDescription)")
+            return
+        }
         let services = peripheral.services ?? []
         log.add("Services: " + services.map { $0.uuid.uuidString }.joined(separator: ", "))
         guard !services.isEmpty else {
@@ -365,6 +445,10 @@ extension Toy: CBPeripheralDelegate {
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
         guard peripheral === self.peripheral, tx == nil else { return }
+        if let error {
+            log.add("Couldn't read the characteristics of service \(service.uuid.uuidString): \(error.localizedDescription)")
+            return
+        }
         let characteristics = service.characteristics ?? []
         let writable = characteristics.first {
             $0.properties.contains(.writeWithoutResponse) || $0.properties.contains(.write)
@@ -385,6 +469,11 @@ extension Toy: CBPeripheralDelegate {
         }
         identifyTries = 0
         identify()
+    }
+
+    func peripheralIsReady(toSendWriteWithoutResponse peripheral: CBPeripheral) {
+        guard peripheral === self.peripheral else { return }
+        flush()
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {

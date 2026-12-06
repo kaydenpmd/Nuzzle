@@ -43,6 +43,16 @@ public class OutboxTests
     }
 
     [Fact]
+    public void AWriteThatFailedGoesNextUnlessANewerLevelIsWaiting()
+    {
+        var outbox = Holding("Vibrate1:0;", "Battery;");
+        outbox.PutBack(Encoding.ASCII.GetBytes("Vibrate1:12;"));
+        outbox.PutBack(Encoding.ASCII.GetBytes("Vibrate2:12;"));
+        outbox.PutBack(Encoding.ASCII.GetBytes("PowerOff;"));
+        Assert.Equal("PowerOff; Vibrate2:12; Vibrate1:0; Battery;", Drain(outbox));
+    }
+
+    [Fact]
     public void OtherCommandsAreNeverDropped()
     {
         var outbox = Holding("Battery;", "Battery;", "DeviceType;", "DeviceType;");

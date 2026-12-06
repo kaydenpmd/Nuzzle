@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Tuner.Core;
@@ -37,11 +38,51 @@ public sealed partial class MainView : UserControl
         App.Log.Write("[window] Turn toy off pressed");
     }
 
-    private void OnCopyLog(object sender, RoutedEventArgs e)
+    private async void OnCopyLog(object sender, RoutedEventArgs e)
     {
-        var package = new DataPackage();
-        package.SetText(ViewModel.LogText);
-        Clipboard.SetContent(package);
+        await CopyAsync(ViewModel.LogText);
         App.Log.Write("[window] Copy pressed");
+    }
+
+    /// <summary>
+    /// Puts the log on the clipboard, trying five times: another program
+    /// holding the clipboard for a moment makes a single try fail. When it
+    /// still can't, the log file says why. Issun's DesktopShell.CopyAsync
+    /// does the same, kept in step by hand. Unlike Issun's, this one keeps the
+    /// text out of clipboard history and the cloud clipboard, because the log
+    /// holds every command and the toy's address, and the cloud clipboard
+    /// would send it over the network. It also counts a refusal from Windows
+    /// as a failed try.
+    /// </summary>
+    private static async Task CopyAsync(string text)
+    {
+        var options = new ClipboardContentOptions { IsAllowedInHistory = false, IsRoamable = false };
+        for (var attempt = 1; ; attempt++)
+        {
+            string trouble;
+            try
+            {
+                var package = new DataPackage();
+                package.SetText(text);
+                if (Clipboard.SetContentWithOptions(package, options))
+                {
+                    // Flush leaves the text on the clipboard after Tuner closes,
+                    // rather than asking a process that has gone for it.
+                    Clipboard.Flush();
+                    return;
+                }
+                trouble = "Windows didn't take it";
+            }
+            catch (ExternalException ex)
+            {
+                trouble = "the clipboard is busy (" + ex.Message + ")";
+            }
+            if (attempt == 5)
+            {
+                App.Log.Write("[window] couldn't copy the log: " + trouble);
+                return;
+            }
+            await Task.Delay(60 * attempt);
+        }
     }
 }

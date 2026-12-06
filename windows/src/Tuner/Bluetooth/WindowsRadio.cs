@@ -53,6 +53,11 @@ public sealed class WindowsRadio : IRadio
     /// </summary>
     private const int WriteFailures = 5;
     /// <summary>
+    /// Between tries of a write that failed while the app closes, so that a
+    /// failure lasting a moment doesn't use up the five tries at once.
+    /// </summary>
+    private static readonly TimeSpan CloseRetryDelay = TimeSpan.FromMilliseconds(100);
+    /// <summary>
     /// How long the radio waits for Windows to take a connection back before
     /// it looks for a toy again. On 29 Nov 2026 it took less than 0.2 seconds
     /// each time it finished.
@@ -429,7 +434,10 @@ public sealed class WindowsRadio : IRadio
             var inside = await service.GetCharacteristicsAsync(BluetoothCacheMode.Uncached);
             link.ThrowIfAbandoned();
             if (inside.Status != GattCommunicationStatus.Success || inside.Characteristics is null)
+            {
+                _note?.Invoke("couldn't read the characteristics of service " + Toy.ShortUuid(service.Uuid.ToString()) + ": " + Describe(inside.Status, inside.ProtocolError));
                 continue;
+            }
             var writable = inside.Characteristics.FirstOrDefault(
                 c => Can(c, GattCharacteristicProperties.WriteWithoutResponse) || Can(c, GattCharacteristicProperties.Write));
             var notifying = inside.Characteristics.FirstOrDefault(c => Can(c, GattCharacteristicProperties.Notify));
@@ -523,6 +531,13 @@ public sealed class WindowsRadio : IRadio
                     if (failures >= WriteFailures)
                         return "Disconnected: the toy isn't taking commands (" + Describe(ex) + ")";
                     Post(new RadioEvent.WriteFailed(link.Conn, data, Describe(ex)));
+                    // On a close the pump has stopped, so nothing else would
+                    // send this again. It is usually the Stop.
+                    if (Closing)
+                    {
+                        _outbox.PutBack(data);
+                        await Task.Delay(CloseRetryDelay);
+                    }
                 }
                 continue;
             }

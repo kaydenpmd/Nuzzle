@@ -94,9 +94,16 @@ namespace Windows.ApplicationModel.DataTransfer
         public void SetText(string value) => throw new NotImplementedException();
     }
 
+    public sealed class ClipboardContentOptions
+    {
+        public bool IsAllowedInHistory { get; set; }
+        public bool IsRoamable { get; set; }
+    }
+
     public static class Clipboard
     {
-        public static void SetContent(DataPackage content) => throw new NotImplementedException();
+        public static bool SetContentWithOptions(DataPackage content, ClipboardContentOptions options) => throw new NotImplementedException();
+        public static void Flush() => throw new NotImplementedException();
     }
 }
 

@@ -42,10 +42,11 @@ TARGET_TYPES = {
 }
 EVENTS = {"Click"}
 
-# WinUI's own resources that the views use by name.
+# WinUI's own resources that the views use by name. CaptionTextBlockFontSize
+# was checked in the generic.xaml of the WinUI 2.6.5 NuGet package.
 WINUI_STATIC = {
     "TitleTextBlockStyle", "BodyStrongTextBlockStyle", "BodyTextBlockStyle", "CaptionTextBlockStyle",
-    "AccentButtonStyle",
+    "AccentButtonStyle", "CaptionTextBlockFontSize",
 }
 
 BIND = re.compile(r"^\{x:Bind\s+([A-Za-z0-9_.]+)\s*((?:,\s*[A-Za-z]+\s*=\s*[A-Za-z0-9]+\s*)*)\}$")
