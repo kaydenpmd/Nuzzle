@@ -73,7 +73,7 @@ struct ContentView: View {
     private var statusTitle: String {
         switch toy.link {
         case .bluetoothOff: return "Bluetooth is off"
-        case .notAllowed: return "Bluetooth isn't allowed"
+        case .notAllowed: return "Bluetooth isn’t allowed"
         case .unsupported: return "No Bluetooth on this device"
         case .searching: return "Looking for a toy"
         case .connecting(let name): return "Connecting to \(name)"
@@ -100,7 +100,7 @@ struct ContentView: View {
         GroupBox("Intensity") {
             VStack(spacing: 16) {
                 if toy.motorCount > 1 {
-                    Toggle("Move both together", isOn: $toy.linked)
+                    Toggle("Linked Motors", isOn: $toy.linked)
                     LevelSlider(title: motorNames[0], level: level(0))
                     LevelSlider(title: motorNames[1], level: level(1))
                 } else {
@@ -112,7 +112,7 @@ struct ContentView: View {
     }
 
     /// Sliders work in Doubles; the toy takes whole levels. `Toy.setLevel`
-    /// is also where "move both together" is applied.
+    /// is also where Linked Motors is applied.
     private func level(_ motor: Int) -> Binding<Double> {
         Binding(
             get: { Double(toy.base[motor]) },
@@ -167,7 +167,7 @@ struct ContentView: View {
             }
             Spacer()
             if toy.link == .ready {
-                Button("Turn toy off", role: .destructive) {
+                Button("Turn Toy Off", role: .destructive) {
                     toy.powerOff()
                 }
             }
@@ -220,7 +220,7 @@ struct LogView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                Text(log.lines.isEmpty ? "Nothing yet." : log.text)
+                Text(log.lines.isEmpty ? "Nothing yet" : log.text)
                     .font(.system(.footnote, design: .monospaced))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)

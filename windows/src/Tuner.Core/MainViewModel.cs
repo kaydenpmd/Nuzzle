@@ -33,7 +33,8 @@ public abstract class Observable : INotifyPropertyChanged
 /// the window's thread already.
 ///
 /// Every word here that a person reads is the Windows wording of the iPhone
-/// app's (ContentView.swift). None of it has been through the owner yet.
+/// app's (ContentView.swift), by Microsoft's rules ("Interface text" in
+/// CLAUDE.md).
 /// </summary>
 public sealed class MainViewModel : Observable
 {
@@ -242,8 +243,8 @@ public sealed class MainViewModel : Observable
         var detail = link switch
         {
             Link.BluetoothOff => "Turn it on in Settings or in Quick Settings.",
-            Link.NotAllowed => "Windows is keeping this app from using Bluetooth.",
-            Link.Unsupported => "A Bluetooth 4.0 or newer adapter is needed.",
+            Link.NotAllowed => "Windows is keeping this app from using Bluetooth. Check Privacy & security in Settings.",
+            Link.Unsupported => "This app needs a Bluetooth 4.0 or newer adapter.",
             Link.Searching => _toy.Problem.Length > 0 ? _toy.Problem : "Turn the toy on and keep it close.",
             Link.Connecting => "",
             _ => _toy.Battery is { } battery
@@ -273,7 +274,7 @@ public sealed class MainViewModel : Observable
         if (_toy.Log.Revision != _logRevision)
         {
             _logRevision = _toy.Log.Revision;
-            LogText = _toy.Log.Lines.Count == 0 ? "Nothing yet." : _toy.Log.Text;
+            LogText = _toy.Log.Lines.Count == 0 ? "Nothing yet" : _toy.Log.Text;
         }
     }
 }

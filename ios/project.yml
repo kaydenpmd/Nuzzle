@@ -27,7 +27,7 @@ targets:
         # Required: without it iOS kills the app the moment it touches
         # Bluetooth. This sentence is also the permission prompt's text.
         NSBluetoothAlwaysUsageDescription: >-
-          Finds your toy and sends it the levels you set.
+          The app uses Bluetooth to find your toy and send it the levels you set.
         # Keeps the connection, and a steady level, alive once the phone
         # locks. Patterns still stop there: see VibePattern.swift.
         UIBackgroundModes:

@@ -10,9 +10,9 @@
          ContentView.swift's screen, laid out as Issun's window is: a Windows
          Settings page.
 
-         WRITTEN BLIND: it compiled as written on 29 Nov 2026 and has never
-         been seen (CLAUDE.md). The margins and styles are Issun's; nothing
-         here has been measured or looked at.
+         WRITTEN BLIND: it compiled as written on 29 Nov 2026, and the owner
+         has run it, but nobody has measured it against Windows' own screens
+         (CLAUDE.md). The margins and styles are Issun's.
 
          Stop is outside the ScrollViewer so that it never scrolls out of
          reach. -->
@@ -60,11 +60,11 @@
                     <!-- ───────────── Intensity ───────────── -->
                     <TextBlock Text="Intensity" Style="{StaticResource SectionHeader}" />
 
-                    <tk:SettingsCard Header="Move both together"
+                    <tk:SettingsCard Header="Linked motors"
                                      Style="{StaticResource Row}"
                                      Visibility="{x:Bind ViewModel.HasTwoMotors}">
                         <ToggleSwitch IsOn="{x:Bind ViewModel.Linked, Mode=TwoWay}"
-                                      AutomationProperties.Name="Move both together" />
+                                      AutomationProperties.Name="Linked motors" />
                     </tk:SettingsCard>
 
                     <!-- 20 is Lovense.MaxLevel. -->
@@ -123,7 +123,7 @@
                             <Slider Minimum="0.5" Maximum="8" StepFrequency="0.5" SmallChange="0.5" LargeChange="1"
                                     Value="{x:Bind ViewModel.Period, Mode=TwoWay}"
                                     AutomationProperties.Name="Cycle" />
-                            <TextBlock Text="Patterns are sent from this PC ten times a second, so they need this window open and the PC awake."
+                            <TextBlock Text="This PC sends patterns to the toy 10 times a second, so they need this window open and the PC awake."
                                        Style="{StaticResource Caption}" />
                         </StackPanel>
                     </Border>

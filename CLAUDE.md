@@ -174,7 +174,7 @@ The Windows app:
 
 ## Interface text
 
-Microsoft's rules apply to the Windows app and Apple's to the iPhone app (the design library's rulebook, `cross-platform/interface-text/NOTES.md`). Since 5 Dec 2026 new or changed strings go out without the owner checking the wording (global CLAUDE.md). A recheck's changes to existing text are the exception. The recheck of 5 Dec 2026 changed both apps' wording to the choices below, and those changes wait in the working tree, uncommitted, for the owner's yes. Choices made here:
+Microsoft's rules apply to the Windows app and Apple's to the iPhone app (the design library's rulebook, `cross-platform/interface-text/NOTES.md`). Since 5 Dec 2026 new or changed strings go out without the owner checking the wording (global CLAUDE.md). A recheck's changes to existing text are the exception, and wait for the owner's yes. The owner said yes to the recheck's changes, the choices below, on 6 Dec 2026. Choices made here:
 
 - A start that fails says "Tuner couldn't start.", then the error's own message, then "The details are in" and the log's path, in Windows' message box under the app's name. It is Issun's wording for the same thing.
 - The log says "Turned off" when the toy says it is turning off, a status line in the form of "Disconnected" and "Searching", in both apps.
@@ -215,7 +215,7 @@ The global CLAUDE.md's "Rechecks against new rules" lists the rules. Each line g
 - One line per paragraph, 18 Nov 2026: checked 5 Dec 2026.
 - The `commit-msg` hook with vale-ai-tells, 26 Nov 2026: checked 5 Dec 2026. The hook is in `.git/hooks`.
 - Public-facing text is Claude's to write, 5 Dec 2026: checked 5 Dec 2026. SETUP.md was rewritten, and README.md is the name only.
-- Interface text, and the rulebook it points to, 5 Dec 2026: checked 5 Dec 2026, in both apps. Left: the changes wait for the owner's yes, and three lines wait for the look audits ("Interface text").
+- Interface text, and the rulebook it points to, 5 Dec 2026: checked 5 Dec 2026, in both apps, and the owner said yes to the changes on 6 Dec 2026. Left: three lines wait for the look audits ("Interface text").
 - Code gets a check too, 26 Nov 2026: checked 5 Dec 2026. `/simplify` ran over the recheck's fixes.
 - The review skills, 26 Nov 2026: checked 5 Dec 2026, with SwiftUI Pro and Swift Concurrency Pro over `ios/App` and Microsoft's WinUI review over `windows/src`. Left: what they found on screen waits for the owner's yes. Stopping the toy at sign-out, shutdown and sleep is under "Not built".
 - A project's CLAUDE.md is the present; HISTORY.md is the past, 15 Nov 2026: checked 5 Dec 2026.
