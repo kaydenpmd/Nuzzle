@@ -147,7 +147,7 @@ The Windows app:
 
 ## Not yet checked on a real toy
 
-- Which of `Vibrate1` / `Vibrate2` is the inside motor and which the outside one. The owner ran each alone at 20 on 29 Nov 2026. The sliders say "Motor 1" and "Motor 2" until the owner says (`motorNames` in `ContentView.swift`, `FirstMotorTitle` and `SecondMotorTitle` in `MainViewModel.cs`).
+- Which of `Vibrate1` / `Vibrate2` is the inside motor and which the outside one. The owner ran each alone at 20 on 29 Nov 2026 but doesn't know which end moved. On the next run with the toy, the owner is to move one slider alone and say which end moves. The sliders say "Motor 1" and "Motor 2" until then (`motorNames` in `ContentView.swift`, `FirstMotorTitle` and `SecondMotorTitle` in `MainViewModel.cs`).
 - That the toy keeps its last level when the connection drops. It has only left a connection by turning off. SETUP.md says "expected".
 - That the window no longer freezes when the toy turns off (the fix of 4 Dec 2026).
 - The toy-logic changes of 5 Dec 2026, on the toy itself ("The protocol, as verified").
