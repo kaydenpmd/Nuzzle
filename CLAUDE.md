@@ -13,16 +13,16 @@ It is one app on two platforms, each with its own native screen:
 
 There is no shared compiled code. The shared part is a few hundred lines (protocol, patterns, what to send when), written once in Swift and once in C#, and held together by the checks in `checks/`. See "Keeping the two apps in step".
 
-## State on 5 Dec 2026
+## State on 6 Dec 2026
 
 **Everything was first written in a Linux sandbox, where only the Python model and Tuner.Core's tests could run.** The Windows side was built on the owner's PC on 29 Nov 2026 and run there the same morning, once as the demo and twice against the owner's Edge 2 (HISTORY.md). What is checked and what isn't:
 
 | | Compiled | Run |
 |---|---|---|
 | `checks/model` (Python) | n/a | Yes, in the sandbox and on the PC: 59 tests, three of them Buttplug's own Lovense cases |
-| `windows/src/Tuner.Core` | Yes, by the real SDK | Yes: its 55 tests pass under `dotnet test` with the real xUnit, the 35 sessions against the model among them |
-| `windows/src/Tuner` (WinUI) | Yes, with 0 errors and 0 warnings. So does the workflow's single-file `.exe` | Yes. The window opened, and every control that was used did what it should. **Both runs against the toy froze** just after the toy turned off. No change since has been run, the fix of 4 Dec 2026 included |
-| `ios/` | **Never.** Syntax-only parse, which runs on the PC too | **Never** |
+| `windows/src/Tuner.Core` | Yes, by the real SDK | Yes: its 61 tests pass under `dotnet test` with the real xUnit, the 35 sessions against the model among them |
+| `windows/src/Tuner` (WinUI) | Yes, with 0 errors and 0 warnings. So does the workflow's single-file `.exe` | Yes, on 29 Nov 2026. The window opened, and every control that was used did what it should. **Both runs against the toy froze** just after the toy turned off. No change since has been run, the fix of 4 Dec 2026 included. The window rebuilt on 6 Dec 2026 has only been drawn by `--screenshot` |
+| `ios/` | **Never.** Syntax-only parse, which runs on the PC too | **Never**, and neither have its UI tests or the Screens workflow |
 | Either app against a toy | | Windows: yes, the Edge 2 on 29 Nov 2026 ("Seen on the owner's PC", below). iPhone: never |
 
 The repository's first commit, d7d4bb9, is the scaffold exactly as it left the cloud session, so everything since is a diff against it. It is on GitHub nowhere.
@@ -39,12 +39,20 @@ The projects target .NET 9. The PC builds them with the .NET 10 SDK (10.0.404), 
 
 - **`dotnet test` on the solution builds the tests and Tuner.Core and nothing else.** `dotnet build` is what builds the window. It puts the app in `windows/src/Tuner/bin/Debug/net9.0-windows10.0.22621.0/win-x64/`. `dotnet run --project` builds the project by itself, into `bin/x64/Debug/...`, as in Issun.
 - `--demo` runs the window against a pretend Edge, with no Bluetooth touched (`--demo-toy hush` for a one-motor toy). Without it the app starts looking for a real toy at once.
-- **A session never puts a window on the owner's desktop.** That is Issun's rule, and it means a session never runs the app. Tuner has no `--screenshot` yet. Issun's `Startup/Screenshot.cs` is the model, and building it comes before any work on how the window looks. Until then the owner runs the app and says what they see, and the session reads the log.
+- **A session never puts a window on the owner's desktop.** That is Issun's rule, and it means a session never runs the app normally. It looks at the window with `--screenshot` instead, Issun's `Startup/Screenshot.cs` ported on 6 Dec 2026:
+
+  ```
+  windows/src/Tuner/bin/Debug/net9.0-windows10.0.22621.0/win-x64/Tuner.exe --screenshot shot.png --theme dark --demo-phase running
+  ```
+
+  It plays the pretend toy to the phase asked for: `searching`, `ready` or `running`. `--expanded` opens the log, and `--demo-toy hush` is the one-motor toy. The window's content is laid out in a cloaked tool window that Windows never shows, and all of it is rendered at 1.25x to a PNG. A `.text.json` beside the PNG says where each piece of text is. It refuses a disconnected or locked session, where WinUI draws wrongly or not at all. Screenshots shown to the owner are dark. **WinUI's animated chevrons come out wrong in the render**: the arrow on an expander points up whatever its state. A probe on 6 Dec 2026 found the Log expander closed, with its icon in the state for closed, so the window itself is right.
+- The owner runs the app against the toy and says what happens, and the session reads the log.
 - **The log is `%LOCALAPPDATA%\Tuner\tuner.log`.** After any run, read it before asking the owner what happened. "Rules" says what goes in it. A window that freezes writes nothing more, and a run that ends without "[window] closing" didn't close normally. Windows' Application log then has an "Application Hang" event (1002) for Tuner.exe, and `C:\ProgramData\Microsoft\Windows\WER\ReportArchive` has an `AppHang_Tuner.exe_...` folder whose `Report.wer` names what the window's thread waited on.
 - A start that fails ends the process with a message box that says where the log is (`App.FailToStart`). Left to the app's own error handler, it would leave a process with no window.
 - The first run against the real toy is the owner's. "Not yet checked on a real toy" lists what it settles.
+- The iPhone app has `-demo` too, for a simulator: a pretend Edge that is ready from the start and doesn't use Bluetooth. It answers DeviceType and the first Battery only. The Screens workflow, `.github/workflows/screens.yml`, builds the app and photographs it in iOS 27 simulators, an iPhone SE (3rd generation) and an iPhone 17e, in dark mode and in light, with and without `-demo`. `ios/TunerUITests/ScreenshotTests.swift` says what it photographs. It runs only when someone starts it, with `gh workflow run screens.yml`, because macOS minutes cost the most. It can't run until the repository is on GitHub.
 - Everything in `checks/` runs on the PC: the three `python` commands under "Keeping the two apps in step", `bash checks/sandbox/run.sh` (Git Bash has what it needs), and `dotnet run --project checks/stubcheck`, which needs the sandbox's build and `dotnet build`'s and compares the sandbox's stand-ins with the real Windows types. Run stubcheck after adding to `WindowsStubs.cs`.
-- `python checks/parse_swift.py ios/App` is the only check the Swift gets on the PC, a syntax parse only. It needs tree-sitter and tree-sitter-swift, installed for the user with pip, so run it without `python -I`, which leaves the user's packages out.
+- `python checks/parse_swift.py ios` is the only check the Swift gets on the PC, a syntax parse only. It needs tree-sitter and tree-sitter-swift, installed for the user with pip, so run it without `python -I`, which leaves the user's packages out.
 - When the state changes, change the table above, and put what happened at the end of `HISTORY.md`.
 
 ## Layout
@@ -52,12 +60,13 @@ The projects target .NET 9. The PC builds them with the .NET 10 SDK (10.0.404), 
 ```
 ios/
   project.yml                     XcodeGen spec; no .xcodeproj is committed
-  App/                            Lovense.swift, VibePattern.swift, Toy.swift, ContentView.swift, TunerApp.swift
+  App/                            Lovense.swift, VibePattern.swift, Toy.swift, ContentView.swift, TunerApp.swift, LogFile.swift
+  TunerUITests/                   photographs the screen in a simulator, for screens.yml
 windows/
   Tuner.sln
   Directory.Build.props           <VersionPrefix>, the only version a human sets on this side
   src/Tuner.Core/                 everything that isn't a window or Bluetooth; plain .NET, nothing Windows in it
-  src/Tuner/                      the WinUI window and the Bluetooth layer
+  src/Tuner/                      the WinUI window, the Bluetooth layer, and --screenshot in Startup/
   tests/Tuner.Core.Tests/         xUnit; ParityData.cs is generated, don't edit it
 checks/
   model/                          the toy logic in Python: the reference both apps are held to
@@ -73,6 +82,7 @@ checks/
   build-ipa.yml                   on a push that touches ios/: unsigned IPA as an artifact
   build-windows.yml               on a push that touches windows/: test, then the single-file .exe as an artifact
   checks.yml                      on every push, on Linux: everything in checks/ and Tuner.Core's tests
+  screens.yml                     started by hand: pictures of the iPhone's screen from iOS simulators
 SETUP.md                          build, install, run, rename, troubleshooting
 HISTORY.md                        how everything got this way
 README.md                         the name only so far
@@ -88,6 +98,7 @@ The same thing in each place:
 | `Toy.swift`, its two Core Bluetooth extensions | `Tuner/Bluetooth/WindowsRadio.cs` | none |
 | `ContentView.swift` | `Tuner.Core/MainViewModel.cs`, `Tuner/Views/MainView.xaml` | none |
 | `TunerApp.swift` | `Tuner/App.xaml.cs`, `MainWindow.cs` | none |
+| `LogFile.swift` | `Tuner/Platform/LogFile.cs` | none |
 
 On Windows the logic and the radio are separate classes so the logic can be tested: `WindowsRadio` reports `RadioEvent`s (found, connected, notified, ended...) and `Toy.HandleEvent` takes them. `DemoRadio` reports the same events for a pretend toy. `MainViewModel` is in Tuner.Core, where Issun keeps its view models beside the window, for the same reason.
 
@@ -98,7 +109,7 @@ On Windows the logic and the radio are separate classes so the logic can be test
 1. Change `checks/model`, and its tests in `checks/tests/test_model.py`. Add or change a session in `checks/sessions.py` if behaviour over time changed. `python -m unittest discover -s checks -t .`
 2. `python checks/generate_parity.py` rewrites `ParityData.cs`. On Windows it writes LF line endings where git checks the file out with CRLF, so `git status` lists the file as modified even when `git diff` is empty. `git add` or `git restore` clears that.
 3. Change `windows/src/Tuner.Core` until `dotnet test windows/Tuner.sln` passes again. A failing parity test names the session and the line where the C# and the model part ways.
-4. Make the same change in `ios/App`. Nothing can run the Swift's logic, so this is by reading the two side by side; the files are laid out alike for it. `python checks/parse_swift.py ios/App` then checks its syntax.
+4. Make the same change in `ios/App`. Nothing can run the Swift's logic, so this is by reading the two side by side. The files are laid out alike for it. `python checks/parse_swift.py ios` then checks the syntax of all the Swift.
 5. `python checks/parity.py` compares every table and timing across the three.
 
 If `checks/sessions.py`'s `play` changes, `SessionRunner.cs` is the same function in C# and changes with it.
@@ -153,6 +164,7 @@ The Windows app:
 - The toy-logic changes of 5 Dec 2026, on the toy itself ("The protocol, as verified"), and the recheck's fixes of the same evening (HISTORY.md).
 - How long Windows takes to notice a toy that goes without saying `POWEROFF`, as one whose battery runs out would. The log's `[radio]` lines say when Windows reports each change.
 - Copy and Esc in the Windows app.
+- The Windows window rebuilt on 6 Dec 2026: Narrator's announcements and headings, the keyboard in the log box, and focus moving to the log's header when the toy goes.
 - Anything on the iPhone.
 
 ## Rules
@@ -166,10 +178,11 @@ The Windows app:
 - Windows: anything put on the wire or parsed uses the invariant culture.
 - Windows: **everything the app does goes in the log file**, in every build and in the demo. Each run starts with a header (version, build, commit, time zone, options). After it come every line of the toy's log, what the window showed, what was asked of it and which buttons were pressed (`[window]`), what the app did (`[app]`), and every error with where it was thrown (`[error]`). **A new thing the app does gets a line.** Anything in the app can call `App.Log`. How it is put together:
   - `Platform/LogFile.cs` writes on a thread of its own, so the window's thread never waits for the disk. It opens the file for appending only, so two copies of Tuner can share it, and it moves the file to `tuner.log.old` past 5 MB.
-  - `Tuner.Core` has no code for the file. `App` copies the toy's new lines across whenever the view model reports that the log changed, and before each line of its own (`App.Note`, `App.Fault`), which keeps the file in the order things happened. An event on `ToyLog` would be simpler, and is the thing to do when Core is next changed.
-  - `WindowsRadio` hands every exception it catches to `App.Fault`, because its events have only the exception's message. Its `note` lines (`[radio]`) say when Windows reports each change to a connection, and when each release started and finished. A release that runs out of time is an `[error]` that says which step it was on.
+  - `Tuner.Core` has no code for the file. `App` writes each of the toy's lines to the file as `ToyLog.Added` reports it. The file keeps the order things happened in.
+  - `WindowsRadio` hands every exception it catches to a callback, which `App` points at `Log.Error`, because its events have only the exception's message. Its `note` lines (`[radio]`) say when Windows reports each change to a connection, and when each release started and finished. A release that runs out of time is an `[error]` that says which step it was on.
   - Stop, Turn toy off and Copy go through `MainView`'s own code, which **acts on the press first and writes the line after**. Keep that order, so that nothing stands between Stop and the stop.
-- Interface text is plain and names nothing explicit; the app's name is deliberately bland. Both apps' wording was checked against the rulebook on 5 Dec 2026 ("Interface text", below). Neither screen has had a look audit, and the window borrows Issun's styles without Issun's measurements.
+- iPhone: **everything the app does goes in `tuner.log`** too (`LogFile.swift`, since 6 Dec 2026). The file is in the app's Documents folder, and the Files app shows it under On My iPhone. Each run starts with a header (version, build, time zone, iOS version, options). After it come every line of the toy's log, what the screen showed and which buttons were pressed (`[screen]`, with the Windows app's names and values), and what the app did (`[app]`). It writes on a queue of its own and synchronizes the file at most once a second. Buttons are acted on first and logged after, as on Windows. **A new thing the app does gets a line** here too.
+- Interface text is plain and names nothing explicit. The app's name is bland on purpose. Both apps' wording was checked against the rulebook on 5 Dec 2026 ("Interface text", below). Neither screen has had a look audit of its own. Since 6 Dec 2026 the Windows window has Issun's layout, with the fixes from Issun's look audit of 27 Nov 2026 (`MainView.xaml` says which).
 - `README.md` is the name only. `SETUP.md` is the guide, rewritten on 5 Dec 2026 by the writing rules. Since 5 Dec 2026 both are Claude's to write ("Public-facing text" in the global CLAUDE.md). Creating a repository and making it public stay the owner's call ("Working with the owner"). When the state changes, `SETUP.md`'s status paragraph changes with the table above.
 
 ## Interface text
@@ -180,10 +193,14 @@ Microsoft's rules apply to the Windows app and Apple's to the iPhone app (the de
 - The log says "Turned off" when the toy says it is turning off, a status line in the form of "Disconnected" and "Searching", in both apps.
 - The log's lines are a record for finding faults, and the parity checks keep their words the same in the model, the C# and the Swift. So they follow the writing rules alone, as a command-line tool's messages do, and not either platform's rules: straight apostrophes on the iPhone too. The words around the log, such as its empty state, are interface text.
 - The log's empty state is "Nothing yet", with no period, because it isn't a sentence.
+- On Windows, Copy's result shows beside it for 3 seconds: "Copied" or "Couldn't copy. Try again." Microsoft doesn't give a rule for a success message, so these are Issun's words, with a period where Issun has a dash.
+- On Windows, the Log row's description is "What was sent and received", and the About card is the app's name with the version beside it, as in Issun. Narrator reads the value of the Cycle slider as a bare number. The help text on the slider starts "Each cycle takes this many seconds." and goes on with the caption's sentence.
 - The switch that gives both motors one level is "Linked motors" on Windows and "Linked Motors" on the iPhone. Microsoft asks for one or two words for a toggle's label, preferably nouns.
 - On the iPhone, switch rows and buttons are title-style ("Linked Motors", "Turn Toy Off"), as the rows in Apple's Settings are, because Apple gives no rule for a settings row's label. Status titles and details are sentence-style.
 - The Bluetooth purpose string says "The app", as Apple's own example does, so a rename doesn't touch it.
-- Left as they are, with the reason. On the iPhone, "Allow Bluetooth for this app in Settings." would be a button that opens Settings, because Apple says to give a direct link or button rather than directions. The log sheet's "Done" would be Apple's standard close symbol, because the sheet saves nothing. Both change a screen nobody has compiled or seen, so they wait for its look audit. On Windows, the denied-Bluetooth detail sends people to Privacy & security without naming a switch, because nobody has checked which switch Windows means.
+- On the iPhone, denied Bluetooth has an "Open Settings" button, which opens the app's own page in Settings, because Apple says to give a button rather than directions. The log sheet closes with Apple's close button on iOS 26 and later, and with "Done" before that, because the sheet saves nothing.
+- On the iPhone, VoiceOver reads each slider once, as its title and value. A level's value is the number shown. VoiceOver reads the value of the Cycle slider with the unit in full: "1 second", "2.5 seconds".
+- Left as it is, with the reason. On Windows, the denied-Bluetooth detail sends people to Privacy & security without naming a switch, because nobody has checked which switch Windows means.
 
 ## Working with the owner
 
@@ -199,8 +216,6 @@ The owner wants Claude to do the work: run the commands, commit, verify with a r
 
 ## Not built
 
-- `--screenshot`, as above.
-- A log on disk in the iPhone app. The Windows app has one. `Toy.swift` keeps its 200 lines in memory only.
 - A tray icon, single-instance lock, self-install, an icon of any kind, a release step in either workflow. Issun has all of these to copy from.
 - Remembering the last toy and reconnecting without a scan (`retrievePeripherals` on the iPhone; on Windows, a toy that Windows itself is still connected to doesn't advertise and so is never found).
 - Patterns that keep running after the phone locks. The toy has built-in ones (`Preset:N;`, 0 stops) that run without the app.
@@ -215,12 +230,12 @@ The global CLAUDE.md's "Rechecks against new rules" lists the rules. Each line g
 - One line per paragraph, 18 Nov 2026: checked 5 Dec 2026.
 - The `commit-msg` hook with vale-ai-tells, 26 Nov 2026: checked 5 Dec 2026. The hook is in `.git/hooks`.
 - Public-facing text is Claude's to write, 5 Dec 2026: checked 5 Dec 2026. SETUP.md was rewritten, and README.md is the name only.
-- Interface text, and the rulebook it points to, 5 Dec 2026: checked 5 Dec 2026, in both apps, and the owner said yes to the changes on 6 Dec 2026. Left: three lines wait for the look audits ("Interface text").
+- Interface text, and the rulebook it points to, 5 Dec 2026: checked 5 Dec 2026, in both apps, and the owner said yes to the changes on 6 Dec 2026. Left: one line on Windows, which waits for a check of which switch Windows means ("Interface text").
 - Code gets a check too, 26 Nov 2026: checked 5 Dec 2026. `/simplify` ran over the recheck's fixes.
-- The review skills, 26 Nov 2026: checked 5 Dec 2026, with SwiftUI Pro and Swift Concurrency Pro over `ios/App` and Microsoft's WinUI review over `windows/src`. Left: what they found on screen waits for the owner's yes. Stopping the toy at sign-out, shutdown and sleep is under "Not built".
+- The review skills, 26 Nov 2026: checked 5 Dec 2026, with SwiftUI Pro and Swift Concurrency Pro over `ios/App` and Microsoft's WinUI review over `windows/src`. What they found on screen was built on 6 Dec 2026, after the owner's yes. Left: stopping the toy at sign-out, shutdown and sleep, under "Not built".
 - A project's CLAUDE.md is the present; HISTORY.md is the past, 15 Nov 2026: checked 5 Dec 2026.
-- Log everything during development, 15 Nov 2026: checked 5 Dec 2026. Left: the iPhone app has no log file ("Not built"). Getting one off the phone needs a button or a folder in the Files app, which a person sees, so it waits for the owner's yes.
-- Keep every project level, 26 Nov 2026: checked 5 Dec 2026, against Issun. Left: three fixes for Issun, Copy's clipboard options, heading levels on its two heading styles and MonoBlock's named font size, wait for a session in Issun, because a change there starts Issun's own recheck.
-- Follow existing design standards, 28 Nov 2026: not checked. Neither screen has had a look audit. The Windows window needs `--screenshot` first, and the iPhone app needs a Mac to build it. The reviews' layout findings wait for the audits.
-- Flags instead of values, 24 Sept 2026: checked 5 Dec 2026. MonoBlock's font size is `CaptionTextBlockFontSize` now. Left: Stop's colours and the spacing numbers in both screens wait for the owner's yes and the look audits.
+- Log everything during development, 15 Nov 2026: checked 5 Dec 2026. Since 6 Dec 2026 the iPhone app writes a log file too, which the Files app shows.
+- Keep every project level, 26 Nov 2026: checked 5 Dec 2026, against Issun. Left: four fixes for Issun. They wait for a session there, because a change in Issun starts its own recheck. They are Copy's clipboard options, heading levels on its two heading styles, MonoBlock's named font size, and the comment on `LogTail.TrimSlack`, whose reason is wrong, because an append rewrites the whole log box too.
+- Follow existing design standards, 28 Nov 2026: partly checked. The reviews of 5 Dec 2026 compared the Windows window with Issun's audited layout and WinUI's own controls, and the owner said yes to the fixes, built on 6 Dec 2026. Left: a look audit of each screen against the platform's own apps. `--screenshot` makes that possible on Windows now, and the Screens workflow will on the iPhone once the repository is on GitHub.
+- Flags instead of values, 24 Sept 2026: checked 5 Dec 2026. The log's font size is `CaptionTextBlockFontSize`, and since 6 Dec 2026 Stop is WinUI's accent button, with no colours of its own. Left: the spacing numbers in both screens wait for the look audits. The Windows window's are Issun's, with Issun's sources.
 - Artifacts look like iOS pages, 26 Nov 2026: doesn't apply. Tuner has no artifacts.

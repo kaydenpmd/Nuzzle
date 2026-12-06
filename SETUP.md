@@ -4,7 +4,7 @@ Tuner is a small remote for a Lovense toy, with an iPhone app and a Windows app.
 
 It is written for the Edge 2, which has two motors. One-motor Lovense toys such as the Hush may work too, with one slider.
 
-**Status on 5 Dec 2026.** The Windows app builds, and the owner has run it against their Edge 2. Both of those runs froze the window just after the toy turned off. Neither the fix for that nor any change since has run against the toy yet. The iPhone app has never been compiled or run. `CLAUDE.md` says what is checked and what isn't.
+**Status on 6 Dec 2026.** The Windows app builds, and the owner has run it against their Edge 2. Both of those runs froze the window just after the toy turned off. Neither the fix for that nor any change since has run against the toy yet, the window rebuilt on 6 Dec 2026 included. The iPhone app has never been compiled or run. `CLAUDE.md` says what is checked and what isn't.
 
 ## Features
 
@@ -27,6 +27,8 @@ dotnet run --project windows/src/Tuner
 
 The first command builds everything. The second builds Tuner.Core and its tests and runs the tests, but doesn't build the window. The third opens the window against a pretend toy and doesn't use Bluetooth. Add `--demo-toy hush` for a one-motor toy. The fourth looks for a real toy. Turn the toy on, and the app finds it within a few seconds.
 
+`--theme light` or `--theme dark` overrides Windows' own mode. `--screenshot shot.png` draws the window with the pretend toy into a picture and never shows it on screen. `CLAUDE.md` lists its other options.
+
 A push to `main` that changes anything under `windows/` runs the **Build the Windows app** workflow, which leaves one self-contained `.exe` in the run's Artifacts. The `.exe` isn't code-signed, so SmartScreen warns the first time it runs. Select **More info**, then **Run anyway**.
 
 The Windows app writes everything it does to `%LOCALAPPDATA%\Tuner\tuner.log`, in every build and in the demo.
@@ -47,20 +49,26 @@ The iPhone app builds the way Ammy does, with no Mac.
 3. Install the `.ipa` with SideStore.
 4. Open the app and allow Bluetooth when it asks. Turn the toy on.
 
+The iPhone app writes everything it does to `tuner.log`, which the Files app shows under **On My iPhone**, in the app's folder.
+
+The **Screens** workflow builds the app and photographs its screen in iOS simulators, an iPhone SE and an iPhone 17e, in dark mode and in light. A simulator has no Bluetooth, so most of its pictures are of a pretend toy, which the app shows when it's opened with `-demo`. The workflow runs only when someone starts it from the Actions tab or with `gh workflow run screens.yml`, and the pictures are in the run's Artifacts.
+
 ## Build costs
 
-All three workflows are free on a public repository. On a private one they come out of the monthly Actions allowance, at different rates. Linux minutes, which the checks use, cost the least. Windows minutes cost more, and macOS minutes, which the iPhone build uses, cost the most. Check the plan before making the repository private. Each build runs only when its own folder changed.
+All four workflows are free on a public repository. On a private one they come out of the monthly Actions allowance, at different rates. Linux minutes, which the checks use, cost the least. Windows minutes cost more, and macOS minutes, which the iPhone build and the Screens workflow use, cost the most. Check the plan before making the repository private. Each build runs only when its own folder changed, and the Screens workflow only when someone starts it.
 
 ## Before the first install: the name
 
 "Tuner" is a placeholder, chosen so that it doesn't say what the app is for on a Home Screen or a taskbar. Rename it before the first iPhone install if you want to, because iOS treats a changed bundle ID as a different app.
 
-The iPhone app's name is in four places, all in `ios/project.yml`:
+The iPhone app's name is in these places:
 
-- `name:` on the first line
+- `name:` on the first line of `ios/project.yml`
 - the target key under `targets:`, which must match `name:` and be one word
+- the UI tests' `target:` under `dependencies:`, and their `TEST_TARGET_NAME`, which both match the target key
 - `CFBundleDisplayName`, which the Home Screen shows and which can have spaces
 - `PRODUCT_BUNDLE_IDENTIFIER`
+- the log's file name and first line, in `ios/App/LogFile.swift`
 
 The Windows app's name, where a person sees it:
 
@@ -70,8 +78,9 @@ The Windows app's name, where a person sees it:
 - `<Product>` in `windows/Directory.Build.props`
 - the `.exe`'s own name, which is `<AssemblyName>` in `windows/src/Tuner/Tuner.csproj` and the two places where `build-windows.yml` says `Tuner`, `publish/Tuner.exe` and `NAME=`
 - the log's folder and file, in `windows/src/Tuner/Platform/LogFile.cs`
+- the first line of the toy's log, in `windows/src/Tuner.Core/TunerInfo.cs`
 
-The folder names, the namespaces and `TunerInfo` can stay as they are, because nobody sees them.
+The folder names, the namespaces and the name `TunerInfo` can stay as they are, because nobody sees them.
 
 ## Stopping it
 
@@ -96,7 +105,7 @@ Lovense toys take plain-text commands over Bluetooth LE. The app writes a comman
 
 ## If it doesn't work
 
-Open the log and read, share or copy what it says. On the iPhone it's behind the **Log** button. On Windows it's the **Log** section of the window, and the file `%LOCALAPPDATA%\Tuner\tuner.log` has the same lines and more. The lines to look for, in order: `Found LVS-…`, `Connected`, `Services: …`, `Using service …`, `→ DeviceType;`, `← P:…`.
+Open the log and read, share or copy what it says. On the iPhone it's behind the **Log** button, and the file `tuner.log` in the Files app has the same lines and more. On Windows it's the **Log** section of the window, and the file `%LOCALAPPDATA%\Tuner\tuner.log` has the same lines and more. The lines to look for, in order: `Found LVS-…`, `Connected`, `Services: …`, `Using service …`, `→ DeviceType;`, `← P:…`.
 
 - **Stuck on "Looking for a toy".** The toy is off, out of range, or connected to something else, such as the Lovense app on a phone.
 - **"No Bluetooth on this PC".** The PC has no Bluetooth that can connect to Bluetooth LE devices. A Bluetooth 4.0 or newer USB adapter fixes that.
