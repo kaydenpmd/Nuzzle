@@ -7,6 +7,9 @@ import Foundation
 /// quit unexpectedly. The Windows app's Platform/LogFile.cs keeps the same
 /// log on the PC.
 ///
+/// Ammy's Ammy/LogFile.swift and Albums' Shared/LogFile.swift are copies of
+/// this file, kept in step by hand. A fix to one goes to the others.
+///
 /// A line is stamped on the thread that writes it and goes to the file on a
 /// serial queue of its own, so the main thread never waits for the disk. Each
 /// line goes to the file as it comes, which keeps it if the app crashes. The
@@ -90,13 +93,14 @@ enum LogFile {
     /// Opens the file to add to, moving a full one aside first.
     private static func openFile() throws -> FileHandle {
         let manager = FileManager.default
-        let size = (try? manager.attributesOfItem(atPath: url.path))?[.size] as? NSNumber
+        let path = url.path(percentEncoded: false)
+        let size = (try? manager.attributesOfItem(atPath: path))?[.size] as? NSNumber
         if let size, size.uint64Value > maxBytes {
             try? manager.removeItem(at: oldURL)
             try? manager.moveItem(at: url, to: oldURL)
         }
-        if !manager.fileExists(atPath: url.path) {
-            manager.createFile(atPath: url.path, contents: nil)
+        if !manager.fileExists(atPath: path) {
+            manager.createFile(atPath: path, contents: nil)
         }
         let handle = try FileHandle(forWritingTo: url)
         try handle.seekToEnd()
