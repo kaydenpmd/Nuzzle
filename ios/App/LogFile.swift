@@ -87,6 +87,12 @@ enum LogFile {
         queue.asyncAfter(deadline: .now() + 1) {
             syncPending = false
             try? file?.synchronize()
+            // If the file was deleted or moved while open, as the Files app
+            // can do, later lines would go where nobody can read them.
+            // Closing it here makes the next line create the file again.
+            if file != nil, !FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
+                closeFile()
+            }
         }
     }
 
