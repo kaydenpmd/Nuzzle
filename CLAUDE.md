@@ -217,6 +217,7 @@ The owner wants Claude to do the work: run the commands, commit, verify with a r
 ## Not built
 
 - A tray icon, single-instance lock, self-install, an icon of any kind, a release step in either workflow. Issun has all of these to copy from.
+- A place in Kayden's Source, the owner's AltStore and SideStore source, beside Ammy and Albums. The owner asked for the iPhone app there on 6 Dec 2026, then chose to wait for its real name ("Wait on publishing"), because iOS treats a changed bundle ID as a different app. With a name, it goes in as an alpha, version 0.1, because it has never been compiled. It needs what kaydenpmd/apps' `PUBLISHING.md` lists under "Adding an app", an icon, and a run of the Screens workflow before the first release.
 - Remembering the last toy and reconnecting without a scan (`retrievePeripherals` on the iPhone; on Windows, a toy that Windows itself is still connected to doesn't advertise and so is never found).
 - Patterns that keep running after the phone locks. The toy has built-in ones (`Preset:N;`, 0 stops) that run without the app.
 - Using the phone as the remote for a toy the PC is connected to. It would need a way in from the phone, which the no-network rule is there to stop short of; the owner's call, not a default.

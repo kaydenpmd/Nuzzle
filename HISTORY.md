@@ -145,3 +145,11 @@ The owner answered the list of waiting changes with "apply and build everything!
   - With `-demo` the app shows a ready pretend Edge and doesn't use Bluetooth. `ios/TunerUITests` and `.github/workflows/screens.yml` photograph the screen in iOS 27 simulators, with and without `-demo`, in dark mode and in light. They are the Barq mock-up's, cut down. Neither has run, because the repository isn't on GitHub.
   - From the review here: `LevelSlider`'s value has a property of its own, because tree-sitter can't confirm how Swift reads a line that starts with `(`. `parse_swift.py` looks in subfolders now, so `parse_swift.py ios` covers the UI tests too, and a folder with no Swift fails where it passed.
 - **Tests.** The C# has 61 tests, 6 more. The arguments have four of them, and the log box's 5 times a second and Copy's 3 seconds have one each. The model has 59 tests and 35 sessions, the same as before. `dotnet build` gives 0 errors and 0 warnings. The sandbox build and its tests pass, and the stub check finds the 104 types and 241 members it compares the same as the real ones. `parity.py` finds the three in step, and all 7 Swift files parse. The owner hasn't run the new window, none of it has run against the toy, and the Swift is still uncompiled.
+
+## 6 Dec 2026, early morning: Kayden's Source, waiting for a name
+
+The owner asked: "i want you to fully publish the ios version of tuner (as a beta (or even alpha? you decide what label) on my altstore source, same as my other two ios apps". The label was Claude's to choose, and alpha fits an app that has never been compiled: version 0.1, with "alpha" in its listing.
+
+Claude asked about the name first. Publishing puts the name in front of everyone who installs the app, and iOS treats a changed bundle ID as a different app, while "Tuner" is a placeholder. The owner chose "Wait on publishing". Claude also asked to give Tuner's CI a deploy key on Ammy's repository, where the source was. The owner answered: "decenter from ammy's repository. give everything its own copy of whatever this thing is or make a repo just for it". Then they chose a private repository for the source. The source and its site went to kaydenpmd/apps, whose `HISTORY.md` has the move.
+
+Nothing in Tuner changed but these notes. CLAUDE.md's "Not built" says what Tuner needs once it has its name.
