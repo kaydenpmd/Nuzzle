@@ -46,7 +46,7 @@ The iPhone app builds the way Ammy does, with no Mac.
 
 1. Push to a GitHub repository, on the `main` branch.
 2. The **Build unsigned IPA** workflow runs on every push that changes anything under `ios/`. Open the run in the Actions tab and download the `.ipa` from its Artifacts.
-3. Install the `.ipa` with SideStore.
+3. Install the `.ipa` with AltStore, SideStore or any other way to sideload an app.
 4. Open the app and allow Bluetooth when it asks. Turn the toy on.
 
 The iPhone app writes everything it does to `tuner.log`, which the Files app shows under **On My iPhone**, in the app's folder.

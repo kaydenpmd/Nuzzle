@@ -8,7 +8,7 @@ Tuner is a personal remote for a Lovense toy, written for the owner's Edge 2. It
 
 It is one app on two platforms, each with its own native screen:
 
-- **iPhone** (`ios/`): SwiftUI and Core Bluetooth. Built the way Ammy is: XcodeGen, GitHub Actions on a macOS runner, unsigned IPA, SideStore.
+- **iPhone** (`ios/`): SwiftUI and Core Bluetooth. Built the way Ammy is: XcodeGen, GitHub Actions on a macOS runner, an unsigned IPA, and AltStore, SideStore or another way to sideload it.
 - **Windows** (`windows/`): C#, WinUI 3 and Windows' own Bluetooth API. Set up the way Issun is: .NET 9, Windows App SDK 2.6.5 and the same toolkit, a Core library with xUnit tests, one self-contained single-file `.exe`.
 
 There is no shared compiled code. The shared part is a few hundred lines (protocol, patterns, what to send when), written once in Swift and once in C#, and held together by the checks in `checks/`. See "Keeping the two apps in step".

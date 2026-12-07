@@ -153,3 +153,7 @@ The owner asked: "i want you to fully publish the ios version of tuner (as a bet
 Claude asked about the name first. Publishing puts the name in front of everyone who installs the app, and iOS treats a changed bundle ID as a different app, while "Tuner" is a placeholder. The owner chose "Wait on publishing". Claude also asked to give Tuner's CI a deploy key on Ammy's repository, where the source was. The owner answered: "decenter from ammy's repository. give everything its own copy of whatever this thing is or make a repo just for it". Then they chose a private repository for the source. The source and its site went to kaydenpmd/apps, whose `HISTORY.md` has the move.
 
 Nothing in Tuner changed but these notes. CLAUDE.md's "Not built" says what Tuner needs once it has its name.
+
+## 7 Dec 2026: AltStore beside SideStore
+
+During the recheck of Ammy and Albums, the owner corrected a proposal that named SideStore alone: "don't name just sidestore. altstore and other sideloading methods exist too. in fact most people are probably using altstore currently". SETUP.md's install step named SideStore alone too. It now names AltStore, SideStore and any other way to sideload an app, and so does CLAUDE.md's line on how the iPhone app is built.
