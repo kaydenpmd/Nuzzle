@@ -231,7 +231,7 @@ The global CLAUDE.md's "Rechecks against new rules" lists the rules. Each line g
 - One line per paragraph, 18 Nov 2026: checked 5 Dec 2026.
 - The `commit-msg` hook with vale-ai-tells, 26 Nov 2026: checked 5 Dec 2026. The hook is in `.git/hooks`.
 - Public-facing text is Claude's to write, 5 Dec 2026: checked 5 Dec 2026. SETUP.md was rewritten, and README.md is the name only.
-- Interface text, and the rulebook it points to, 5 Dec 2026: checked 5 Dec 2026, in both apps, and the owner said yes to the changes on 6 Dec 2026. Left: one line on Windows, which waits for a check of which switch Windows means ("Interface text").
+- Interface text, and the rulebook it points to, 7 Dec 2026: checked 5 Dec 2026, in both apps, and the owner said yes to the changes on 6 Dec 2026. Checked again on 7 Dec 2026 against "Ways to install", the rule the rulebook gained that day. It applies here only to SETUP.md, which names AltStore too. Left: one line on Windows, which waits for a check of which switch Windows means ("Interface text").
 - Code gets a check too, 26 Nov 2026: checked 5 Dec 2026. `/simplify` ran over the recheck's fixes.
 - The review skills, 26 Nov 2026: checked 5 Dec 2026, with SwiftUI Pro and Swift Concurrency Pro over `ios/App` and Microsoft's WinUI review over `windows/src`. What they found on screen was built on 6 Dec 2026, after the owner's yes. Left: stopping the toy at sign-out, shutdown and sleep, under "Not built".
 - A project's CLAUDE.md is the present; HISTORY.md is the past, 15 Nov 2026: checked 5 Dec 2026.

@@ -156,4 +156,4 @@ Nothing in Tuner changed but these notes. CLAUDE.md's "Not built" says what Tune
 
 ## 7 Dec 2026: AltStore beside SideStore
 
-During the recheck of Ammy and Albums, the owner corrected a proposal that named SideStore alone: "don't name just sidestore. altstore and other sideloading methods exist too. in fact most people are probably using altstore currently". SETUP.md's install step named SideStore alone too. It now names AltStore, SideStore and any other way to sideload an app, and so does CLAUDE.md's line on how the iPhone app is built.
+During the recheck of Ammy and Albums, the owner corrected a proposal that named SideStore alone: "don't name just sidestore. altstore and other sideloading methods exist too. in fact most people are probably using altstore currently". SETUP.md's install step named SideStore alone too. It now names AltStore, SideStore and any other way to sideload an app, and so does CLAUDE.md's line on how the iPhone app is built. The same correction gave the design library's interface-text rulebook a rule, "Ways to install", so the rulebook's version moved to 7 Dec 2026, and CLAUDE.md's "Checked against" records the check against it.
