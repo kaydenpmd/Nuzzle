@@ -9,7 +9,7 @@ any of the three differ, or if it can no longer find one where it expects to.
 When that happens after an edit, the edit was made in one place and not the
 others. CLAUDE.md, "Keeping the two apps in step".
 
-It compares facts, not behaviour. Behaviour is what the model's tests and the
+It compares facts, not behavior. Behavior is what the model's tests and the
 C# parity tests are for. Needs nothing but Python 3.10 or later.
 """
 import pathlib
@@ -19,7 +19,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from checks.model import lovense  # noqa: E402
+from checks.model import features, lovense  # noqa: E402
 from checks.model.toy import Toy, ToyLog  # noqa: E402
 from checks.model.vibe_pattern import VibePattern  # noqa: E402
 
@@ -60,6 +60,15 @@ def compare(what: str, swift, csharp, model) -> None:
         problems.append(f"{what} differs:\n      Swift  {swift!r}\n      C#     {csharp!r}\n      model  {model!r}")
 
 
+def compare_one(what: str, where: str, code, model) -> None:
+    """For what each app has its own of, such as its titles: one app's value
+    against the model's."""
+    if code == model:
+        print(f"  same   {what}: {model!r}")
+    else:
+        problems.append(f"{what} differs:\n      {where:<6} {code!r}\n      model  {model!r}")
+
+
 def main() -> int:
     s_lovense = read("ios/App/Lovense.swift")
     s_pattern = read("ios/App/VibePattern.swift")
@@ -69,6 +78,9 @@ def main() -> int:
     c_toy = read("windows/src/Tuner.Core/Toy.cs")
     c_log = read("windows/src/Tuner.Core/ToyLog.cs")
     c_radio = read("windows/src/Tuner/Bluetooth/WindowsRadio.cs")
+    s_features = read("ios/App/Features.swift")
+    c_features = read("windows/src/Tuner.Core/Features.cs")
+    c_demo = read("windows/src/Tuner.Core/DemoRadio.cs")
 
     print("Lovense")
     compare("name prefixes",
@@ -121,6 +133,60 @@ def main() -> int:
             re.findall(r'VibePattern\.\w+ => "(\w+)"', c_pattern),
             [pattern.title for pattern in VibePattern])
 
+    print("Features")
+    for swift, csharp, value in [
+        ("switchKinds", "SwitchKinds", features.SWITCH_KINDS),
+        ("strokeKinds", "StrokeKinds", features.STROKE_KINDS),
+    ]:
+        compare(csharp,
+                strings(find(s_features, rf"static let {swift}\s*=\s*\[(.*?)\]", swift, "Features.swift")),
+                strings(find(c_features, rf"{csharp}\s*=\s*\[(.*?)\]", csharp, "Features.cs")),
+                value)
+    for swift, csharp, value in [
+        ("mostSteps", "MostSteps", features.MOST_STEPS),
+        ("mostSpeed", "MostSpeed", features.MOST_SPEED),
+        ("speedStep", "SpeedStep", features.SPEED_STEP),
+    ]:
+        compare(csharp,
+                number(find(s_features, rf"static let {swift}\s*=\s*(\d+)", swift, "Features.swift")),
+                number(find(c_features, rf"const int {csharp}\s*=\s*(\d+)", csharp, "Features.cs")),
+                value)
+    for swift, csharp, value in [
+        ("percent", "Percent", features.PERCENT),
+        ("celsius", "Celsius", features.CELSIUS),
+        ("perMinute", "PerMinute", features.PER_MINUTE),
+    ]:
+        compare(f"the unit {csharp}",
+                find(s_features, rf'static let {swift}\s*=\s*"([^"]*)"', swift, "Features.swift"),
+                find(c_features, rf'const string {csharp}\s*=\s*"([^"]*)"', csharp, "Features.cs"),
+                value)
+    swift_titles = strings(find(s_features, r"titles:\s*KeyValuePairs<String,\s*String>\s*=\s*\[(.*?)\n    \]", "titles", "Features.swift"))
+    csharp_titles = strings(find(c_features, r"Titles = new Dictionary<string, string>\s*\{(.*?)\n    \};", "Titles", "Features.cs"))
+    compare("the kinds that get a control, in order", swift_titles[0::2], csharp_titles[0::2], list(features.TITLES))
+    compare_one("the Windows app's titles", "C#", csharp_titles[1::2], [titles[0] for titles in features.TITLES.values()])
+    compare_one("the iPhone app's titles", "Swift", swift_titles[1::2], [titles[1] for titles in features.TITLES.values()])
+    for swift, csharp, titles in [
+        ("linkedTitle", "LinkedTitle", features.LINKED_TITLES),
+        ("reverseTitle", "ReverseTitle", features.REVERSE_TITLES),
+        ("speedTitle", "SpeedTitle", features.SPEED_TITLES),
+        ("topTitle", "TopTitle", features.TOP_TITLES),
+        ("bottomTitle", "BottomTitle", features.BOTTOM_TITLES),
+    ]:
+        compare_one(csharp, "C#", find(c_features, rf'const string {csharp}\s*=\s*"([^"]*)"', csharp, "Features.cs"), titles[0])
+        compare_one(swift, "Swift", find(s_features, rf'static let {swift}\s*=\s*"([^"]*)"', swift, "Features.swift"), titles[1])
+
+    print("The demos' pretend toys")
+    swift_pretend = strings(find(s_toy, r"pretendToys:\s*KeyValuePairs<[^=]*=\s*\[(.*?)\n    \]", "pretendToys", "Toy.swift"))
+    csharp_pretend = re.findall(r'\[DemoToy\.(\w+)\] = \("([^"]*)", "([^"]*)"\)', find(c_demo, r"Pretend = new Dictionary<[^>]*>\s*\{(.*?)\n    \};", "Pretend", "DemoRadio.cs") or "")
+    compare("toys, names and features, in order",
+            [tuple(swift_pretend[i:i + 3]) for i in range(0, len(swift_pretend), 3)],
+            [(key.lower(), name, spec) for key, name, spec in csharp_pretend],
+            [(key, name, spec) for key, (name, spec) in features.PRETEND.items()])
+    compare("their battery",
+            number(find(s_toy, r"static let pretendBattery\s*=\s*(\d+)", "pretendBattery", "Toy.swift")),
+            number(find(c_demo, r"const int PretendBattery\s*=\s*(\d+)", "PretendBattery", "DemoRadio.cs")),
+            features.PRETEND_BATTERY)
+
     print("Toy")
     compare("seconds between pumps",
             number(find(s_toy, r"let pumping = Timer\(timeInterval:\s*([\d.]+)", "the pump timer", "Toy.swift")),
@@ -151,22 +217,12 @@ def main() -> int:
             number(find(c_log, r"const int Limit\s*=\s*(\d+)", "Limit", "ToyLog.cs")),
             ToyLog.LIMIT)
 
-    # These two have no model: one is Bluetooth's, one is the build's.
+    # This one has no model: it is Bluetooth's. The two apps' versions differ
+    # since the iPhone app went out as an alpha, 0.1, so they aren't compared.
     print("Outside the model")
     swift_timeout = number(find(s_toy, r"\.now\(\) \+ (\d+)\) \{ \[weak self\] in\s*guard let self, self\.session == session, self\.link != \.ready", "the connect timeout", "Toy.swift"))
     csharp_timeout = number(find(c_radio, r"ConnectTimeout\s*=\s*TimeSpan\.FromSeconds\((\d+)\)", "ConnectTimeout", "WindowsRadio.cs"))
     compare("seconds a toy gets to connect", swift_timeout, csharp_timeout, swift_timeout)
-    swift_version = find(read("ios/project.yml"), r'MARKETING_VERSION:\s*"([^"]+)"', "MARKETING_VERSION", "ios/project.yml")
-    csharp_version = find(read("windows/Directory.Build.props"), r"<VersionPrefix>([^<]+)</VersionPrefix>", "VersionPrefix", "windows/Directory.Build.props")
-
-    def padded(version: str | None) -> str | None:
-        """ "1.0" and "1.0.0" are the same version: .NET wants three parts, Xcode is happy with two."""
-        if version is None:
-            return None
-        parts = version.split(".")
-        return ".".join(parts + ["0"] * (3 - len(parts)))
-
-    compare("version", padded(swift_version), padded(csharp_version), padded(swift_version))
 
     if problems:
         print(f"\n{len(problems)} problem(s):")

@@ -5,7 +5,7 @@ using System.Text;
 
 namespace Tuner.Core;
 
-/// <summary>The same base Issun's view models have (its ViewModels/Observable.cs).</summary>
+/// <summary>The same base Issun's view models have (its ViewModels/Observable.cs), with PutBack, which Issun's hasn't.</summary>
 public abstract class Observable : INotifyPropertyChanged
 {
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -21,6 +21,17 @@ public abstract class Observable : INotifyPropertyChanged
 
     protected void Raise([CallerMemberName] string? name = null) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+
+    /// <summary>
+    /// When what the window asked for isn't what it got (a slider moved with
+    /// no toy to move, a value out of range), the control is told to read its
+    /// property again, or it would go on showing what was asked for.
+    /// </summary>
+    protected void PutBack(bool refused, [CallerMemberName] string? name = null)
+    {
+        if (refused)
+            Raise(name);
+    }
 }
 
 /// <summary>
@@ -83,13 +94,13 @@ public sealed class MainViewModel : Observable
     private string _statusDetail = "";
     private bool _hasStatusDetail;
     private bool _isReady;
-    private bool _hasTwoMotors;
-    private string _firstMotorTitle = "Level";
-    private double _level1;
-    private double _level2;
-    private string _level1Text = "0";
-    private string _level2Text = "0";
-    private bool _linked = true;
+    private bool _canTurnOff;
+    private IReadOnlyList<Control> _controlsShown = [];
+    private IReadOnlyList<ControlViewModel> _intensity = [];
+    private IReadOnlyList<ControlViewModel> _stroke = [];
+    private bool _hasIntensity;
+    private bool _hasStroke;
+    private bool _hasPatterns;
     private int _patternIndex;
     private bool _isPatterned;
     private double _period = 2.0;
@@ -125,20 +136,28 @@ public sealed class MainViewModel : Observable
     /// <summary>The sliders, the patterns and Stop are only there for a toy that is ready.</summary>
     public bool IsReady { get => _isReady; private set => Set(ref _isReady, value); }
 
-    public bool HasTwoMotors { get => _hasTwoMotors; private set => Set(ref _hasTwoMotors, value); }
+    /// <summary>Turn toy off is only there for a toy that can be told to turn off, which means a Lovense toy.</summary>
+    public bool CanTurnOff { get => _canTurnOff; private set => Set(ref _canTurnOff, value); }
+
+    /// <summary>Every control, the Intensity section's and then the Stroke section's, in the toy's order. A new list whenever the toy's features change.</summary>
+    public IReadOnlyList<ControlViewModel> Controls { get; private set; } = [];
 
     /// <summary>
-    /// "Motor 1" on a two-motor toy, "Level" on a one-motor one. Which motor
-    /// is which on the Edge 2 hasn't been checked against a real toy: run one
-    /// slider at a time, feel which end moves, and rename these.
+    /// The Intensity section's sliders and switches: one for each part the toy
+    /// keeps at a level, in the order <see cref="Features.Controls"/> gives
+    /// them. A new list whenever the toy's features change.
     /// </summary>
-    public string FirstMotorTitle { get => _firstMotorTitle; private set => Set(ref _firstMotorTitle, value); }
+    public IReadOnlyList<ControlViewModel> Intensity { get => _intensity; private set => Set(ref _intensity, value); }
 
-    public string SecondMotorTitle => "Motor 2";
+    /// <summary>The Stroke section's three sliders, for a toy that strokes.</summary>
+    public IReadOnlyList<ControlViewModel> Stroke { get => _stroke; private set => Set(ref _stroke, value); }
 
-    public string Level1Text { get => _level1Text; private set => Set(ref _level1Text, value); }
+    public bool HasIntensity { get => _hasIntensity; private set => Set(ref _hasIntensity, value); }
 
-    public string Level2Text { get => _level2Text; private set => Set(ref _level2Text, value); }
+    public bool HasStroke { get => _hasStroke; private set => Set(ref _hasStroke, value); }
+
+    /// <summary>Patterns move the vibration motors, so they are only there for a toy that has one.</summary>
+    public bool HasPatterns { get => _hasPatterns; private set => Set(ref _hasPatterns, value); }
 
     public IReadOnlyList<string> PatternTitles { get; }
 
@@ -170,30 +189,7 @@ public sealed class MainViewModel : Observable
 
     public string Version => TunerInfo.Display;
 
-    // -- What the window can change
-
-    /// <summary>A slider's value. Sliders work in doubles; the toy takes whole levels.</summary>
-    public double Level1
-    {
-        get => _level1;
-        set => SetLevel(value, 0);
-    }
-
-    public double Level2
-    {
-        get => _level2;
-        set => SetLevel(value, 1);
-    }
-
-    public bool Linked
-    {
-        get => _linked;
-        set
-        {
-            _toy.Linked = value;
-            Refresh();
-        }
-    }
+    // -- What the window can change. Each control changes its own part of the toy (ControlViewModel).
 
     public int PatternIndex
     {
@@ -259,25 +255,6 @@ public sealed class MainViewModel : Observable
     {
         _toy.Tick();
         Refresh();
-    }
-
-    private void SetLevel(double value, int motor, [CallerMemberName] string? name = null)
-    {
-        if (!double.IsNaN(value))
-            _toy.SetLevel((int)Math.Round(value, MidpointRounding.AwayFromZero), motor);
-        Refresh();
-        PutBack(value != (motor == 0 ? _level1 : _level2), name);
-    }
-
-    /// <summary>
-    /// When what the window asked for isn't what it got (a slider moved with
-    /// no toy to move, a value out of range), the control is told to read its
-    /// property again, or it would go on showing what was asked for.
-    /// </summary>
-    private void PutBack(bool refused, [CallerMemberName] string? name = null)
-    {
-        if (refused)
-            Raise(name);
     }
 
     private void OnRadioEvent(RadioEvent radioEvent)
@@ -358,14 +335,26 @@ public sealed class MainViewModel : Observable
         HasStatusDetail = detail.Length > 0;
 
         IsReady = ready;
-        HasTwoMotors = ready && _toy.MotorCount > 1;
-        FirstMotorTitle = _toy.MotorCount > 1 ? "Motor 1" : "Level";
+        CanTurnOff = _toy.CanPowerOff;
 
-        Set(ref _level1, _toy.Base[0], nameof(Level1));
-        Set(ref _level2, _toy.Base[1], nameof(Level2));
-        Level1Text = _toy.Base[0].ToString(CultureInfo.InvariantCulture);
-        Level2Text = _toy.Base[1].ToString(CultureInfo.InvariantCulture);
-        Set(ref _linked, _toy.Linked, nameof(Linked));
+        // A toy with other features gets its controls made again. After
+        // IsReady, so that the window has moved focus off a control that goes
+        // with a lost toy before the control is taken away.
+        if (!ReferenceEquals(_controlsShown, _toy.Controls))
+        {
+            _controlsShown = _toy.Controls;
+            Controls = [.. _controlsShown.Select(control => new ControlViewModel(control, _toy, Refresh))];
+            Intensity = [.. Controls.Where(control => !control.Control.IsStroke)];
+            Stroke = [.. Controls.Where(control => control.Control.IsStroke)];
+        }
+        else
+        {
+            foreach (var control in Controls)
+                control.Refresh();
+        }
+        HasIntensity = ready && Intensity.Count > 0;
+        HasStroke = ready && Stroke.Count > 0;
+        HasPatterns = ready && _toy.HasPatterns;
 
         Set(ref _patternIndex, Array.IndexOf(VibePatterns.All, _toy.Pattern), nameof(PatternIndex));
         IsPatterned = _toy.Pattern != VibePattern.Steady;

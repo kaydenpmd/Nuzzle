@@ -13,7 +13,9 @@ import math
 import unittest
 
 from checks import buttplug_cases
+from checks.model import features as parts
 from checks.model import lovense
+from checks.model.features import Feature
 from checks.model.toy import Link, Outbox, Toy, motor_of, short_uuid
 from checks.model.vibe_pattern import VibePattern
 
@@ -23,6 +25,11 @@ SERVICES = [
     "0000180a-0000-1000-8000-00805f9b34fb",
     EDGE_SERVICE,
 ]
+
+
+def motors(toy: Toy) -> int:
+    """How many vibration motors the toy has, as far as it knows."""
+    return sum(1 for feature in toy.features if feature.kind == "vibrate")
 
 
 class ManualClock:
@@ -51,8 +58,11 @@ class Rig:
         self.clock = ManualClock()
         self.written: list[tuple[int, str]] = []
         self.disconnected: list[int] = []
+        #: What a described toy was sent: (connection, feature, value, milliseconds).
+        self.outputs: list[tuple[int, int, int, int]] = []
         self.toy = Toy(lambda conn, data: self.written.append((conn, data.decode())), self.clock,
-                       disconnect=self.disconnected.append)
+                       disconnect=self.disconnected.append,
+                       output=lambda *sent: self.outputs.append(sent))
 
     def take(self) -> list[str]:
         commands = [command for _, command in self.written]
@@ -175,7 +185,7 @@ class LovenseTests(unittest.TestCase):
         # A Status reply looks like a tiny battery reading. The apps never
         # send Status, so they never get one.
         self.assertEqual(lovense.parse("2").kind, "battery")
-        # What the owner's Edge 2 said on 29 Nov 2026.
+        # What the Edge 2 said on Nov 29, 2026.
         self.assertEqual(lovense.parse("POWEROFF").kind, "powerOff")
         self.assertEqual(lovense.parse("poweroff").kind, "other")
         self.assertEqual(lovense.parse("Vibrate1:3").kind, "other")
@@ -226,7 +236,7 @@ class VibePatternTests(unittest.TestCase):
         self.assertEqual(VibePattern.level(0, 1), 0)
         self.assertEqual(VibePattern.level(20, 1), 20)
         self.assertEqual(VibePattern.level(20, 0), 0)
-        self.assertEqual(VibePattern.level(25, 1), 20)
+        self.assertEqual(VibePattern.level(255, 1), 255, "any motor's range, not only Lovense's")
 
     def test_strengths_and_levels_stay_in_range(self):
         for pattern in VibePattern:
@@ -293,7 +303,7 @@ class ToyTests(unittest.TestCase):
     def test_starts_out_searching_with_nothing_to_say(self):
         rig = Rig()
         self.assertIs(rig.toy.link, Link.SEARCHING)
-        self.assertEqual(rig.toy.base, [0, 0])
+        self.assertEqual(rig.toy.base, [])
         self.assertFalse(rig.toy.send("Battery;"))
         rig.step(1)
         self.assertEqual(rig.take(), [])
@@ -319,7 +329,9 @@ class ToyTests(unittest.TestCase):
         rig.toy.handle_event(("notified", 1, b"P:36:0082059AD3BD;"))
         toy = rig.toy
         self.assertIs(toy.link, Link.READY)
-        self.assertEqual((toy.model, toy.firmware, toy.motor_count), ("P", "36", 2))
+        self.assertEqual((toy.model, toy.firmware, motors(toy)), ("P", "36", 2))
+        self.assertEqual(toy.features, lovense.features("P"))
+        self.assertTrue(toy.can_power_off)
         self.assertEqual(toy.display_name, "Lovense Edge")
         self.assertEqual(rig.take(), ["Battery;"])
         # The first pump puts both motors at a known zero.
@@ -342,7 +354,7 @@ class ToyTests(unittest.TestCase):
                 break
         self.assertEqual([round(t - start, 2) for t in asked_at], [0, 0.5, 1.0, 1.5, 2.0])
         self.assertEqual(round(rig.clock.now - start, 2), 2.5)
-        self.assertEqual((rig.toy.model, rig.toy.motor_count), ("P", 2))
+        self.assertEqual((rig.toy.model, motors(rig.toy)), ("P", 2))
         self.assertTrue(any("No DeviceType answer. Treating it as model P" in line for line in rig.toy.log.lines))
 
     def test_a_silent_toy_with_an_unknown_name_gets_one_slider(self):
@@ -350,11 +362,11 @@ class ToyTests(unittest.TestCase):
         rig.connect("LVS-DoesntMatter")
         rig.run(2.5)
         self.assertIs(rig.toy.link, Link.READY)
-        self.assertEqual((rig.toy.model, rig.toy.motor_count), ("", 1))
+        self.assertEqual((rig.toy.model, motors(rig.toy)), ("", 1))
         self.assertEqual(rig.toy.display_name, "LVS-DoesntMatter")
         self.assertTrue(any("Treating it as a one-motor toy" in line for line in rig.toy.log.lines))
         rig.take()
-        rig.toy.set_level(9, 1)
+        rig.toy.set_level(9, 0)
         rig.step(0.1)
         self.assertEqual(rig.take(), ["Vibrate:9;"])
 
@@ -365,11 +377,13 @@ class ToyTests(unittest.TestCase):
         rig.toy.set_level(6, 0)
         rig.step(0.1)
         self.assertEqual(rig.take()[-1], "Vibrate:6;")
-        # It turns out to be an Edge. Both motors are sent again, by name.
+        # It turns out to be an Edge. Its two motors start again from zero,
+        # sent by name.
         rig.toy.handle_event(("notified", 1, b"P:36:0082059AD3BD;"))
-        self.assertEqual(rig.toy.motor_count, 2)
+        self.assertEqual(motors(rig.toy), 2)
+        self.assertEqual(rig.toy.base, [0, 0, 0])
         rig.step(0.1)
-        self.assertEqual(rig.take(), ["Vibrate1:6;", "Vibrate2:6;"])
+        self.assertEqual(rig.take(), ["Vibrate1:0;", "Vibrate2:0;"])
 
     def test_listening_trouble_is_logged_and_not_fatal(self):
         rig = Rig()
@@ -406,16 +420,16 @@ class ToyTests(unittest.TestCase):
         rig.ready()
         self.assertTrue(rig.toy.linked)
         rig.toy.set_level(14, 1)
-        self.assertEqual(rig.toy.base, [14, 14])
+        self.assertEqual(rig.toy.base, [14, 14, 0])
         rig.step(0.1)
         self.assertEqual(rig.take(), ["Vibrate1:14;", "Vibrate2:14;"])
         rig.toy.linked = False
         rig.toy.set_level(3, 0)
-        self.assertEqual(rig.toy.base, [3, 14])
+        self.assertEqual(rig.toy.base, [3, 14, 0])
         rig.toy.set_level(4, 2)
-        self.assertEqual(rig.toy.base, [3, 14], "there is no third motor")
+        self.assertEqual(rig.toy.base, [3, 14, 0], "the third feature is the battery")
         rig.toy.set_level(99, 1)
-        self.assertEqual(rig.toy.base, [3, 20])
+        self.assertEqual(rig.toy.base, [3, 20, 0])
 
     def test_a_one_motor_toy_uses_one_command(self):
         rig = Rig()
@@ -423,7 +437,7 @@ class ToyTests(unittest.TestCase):
         self.assertEqual(rig.toy.display_name, "Lovense Hush")
         rig.toy.linked = False
         rig.toy.set_level(8, 0)
-        self.assertEqual(rig.toy.base, [8, 8])
+        self.assertEqual(rig.toy.base, [8, 0])
         rig.step(0.1)
         self.assertEqual(rig.take(), ["Vibrate:8;"])
 
@@ -435,7 +449,7 @@ class ToyTests(unittest.TestCase):
         rig.take()
         rig.toy.stop()
         self.assertEqual(rig.take(), ["Vibrate1:0;", "Vibrate2:0;"], "no waiting for the next pump")
-        self.assertEqual(rig.toy.base, [0, 0])
+        self.assertEqual(rig.toy.base, [0, 0, 0])
         self.assertFalse(rig.toy.is_running)
         rig.toy.stop()
         self.assertEqual(rig.take(), [], "already at zero")
@@ -549,7 +563,8 @@ class ToyTests(unittest.TestCase):
         rig.toy.handle_event(("ended", 1, "Disconnected"))
         toy = rig.toy
         self.assertIs(toy.link, Link.SEARCHING)
-        self.assertEqual(toy.base, [0, 0])
+        self.assertEqual(toy.base, [])
+        self.assertEqual(toy.features, [])
         self.assertEqual((toy.model, toy.firmware, toy.bluetooth_name, toy.battery), ("", "", "", None))
         self.assertIn("Disconnected", toy.log.lines[-1])
         rig.run(2)
@@ -573,17 +588,17 @@ class ToyTests(unittest.TestCase):
     def test_a_slider_moved_with_no_toy_changes_nothing(self):
         rig = Rig()
         rig.toy.set_level(9, 0)
-        self.assertEqual(rig.toy.base, [0, 0])
+        self.assertEqual(rig.toy.base, [])
         rig.connect()
         rig.toy.set_level(9, 0)
-        self.assertEqual(rig.toy.base, [0, 0], "not until the toy is ready")
+        self.assertEqual(rig.toy.base, [], "not until the toy is ready")
         rig.toy.handle_event(("notified", 1, b"P:36:0082059AD3BD;"))
         rig.toy.set_level(9, 0)
-        self.assertEqual(rig.toy.base, [9, 9])
+        self.assertEqual(rig.toy.base, [9, 9, 0])
         # The connection drops while a slider is still being dragged.
         rig.toy.handle_event(("ended", 1, "Disconnected"))
         rig.toy.set_level(12, 0)
-        self.assertEqual(rig.toy.base, [0, 0])
+        self.assertEqual(rig.toy.base, [])
         self.assertFalse(rig.toy.is_running)
         rig.take()
         rig.connect(conn=2)
@@ -625,7 +640,7 @@ class ToyTests(unittest.TestCase):
             rig.toy.handle_event(("unavailable", reason, "Bluetooth didn't answer"))
             self.assertIs(rig.toy.link, link, reason)
             self.assertEqual(rig.toy.problem, problem, reason)
-            self.assertEqual(rig.toy.base, [0, 0], reason)
+            self.assertEqual(rig.toy.base, [], reason)
             self.assertEqual(rig.toy.bluetooth_name, "", reason)
             rig.toy.handle_event(("scanning",))
             self.assertIs(rig.toy.link, Link.SEARCHING)
@@ -664,7 +679,7 @@ class ToyTests(unittest.TestCase):
         rig.toy.handle_event(("notified", 1, b"POWEROFF;"))
         toy = rig.toy
         self.assertIs(toy.link, Link.SEARCHING)
-        self.assertEqual(toy.base, [0, 0])
+        self.assertEqual(toy.base, [])
         self.assertEqual(toy.bluetooth_name, "")
         self.assertEqual(rig.disconnected, [1], "the radio is told to let the connection go")
         self.assertEqual(rig.said()[-2:], ["← POWEROFF", "Turned off"])
@@ -755,6 +770,171 @@ class ToyTests(unittest.TestCase):
         self.assertEqual(short_uuid("6e400001-b5a3-f393-e0a9-e50e24dcca9e"), "6E400001-B5A3-F393-E0A9-E50E24DCCA9E")
         self.assertEqual(short_uuid("12345678-0000-1000-8000-00805f9b34fb"), "12345678-0000-1000-8000-00805F9B34FB")
         self.assertEqual(short_uuid("fff0"), "FFF0")
+
+
+class FeatureTests(unittest.TestCase):
+    """The rules that turn what a toy can do into the controls on screen."""
+
+    def roles(self, spec: str) -> list[tuple[str, int, str]]:
+        return [(c.role, c.feature, c.title) for c in parts.controls(parts.parse(spec))]
+
+    def test_the_edge_has_linked_motors_and_two_vibrations(self):
+        self.assertEqual(self.roles(parts.spec(lovense.features("P"))), [
+            ("linked", -1, "Linked motors"), ("level", 0, "Vibration 1"), ("level", 1, "Vibration 2"),
+        ])
+
+    def test_a_one_motor_toy_has_one_vibration(self):
+        self.assertEqual(self.roles(parts.spec(lovense.features("Z"))), [("level", 0, "Vibration")])
+
+    def test_a_rotation_that_turns_either_way_has_reverse_under_it(self):
+        self.assertEqual(self.roles(parts.PRETEND["nora"][1]), [
+            ("level", 0, "Vibration"), ("level", 1, "Rotation"), ("reverse", 1, "Reverse rotation"),
+        ])
+        self.assertEqual(self.roles("rotate:0:255"), [("level", 0, "Rotation")])
+
+    def test_numbers_count_within_a_kind(self):
+        self.assertEqual(self.roles("rotate:-20:20,vibrate:0:20,rotate:-20:20"), [
+            ("level", 0, "Rotation 1"), ("reverse", 0, "Reverse rotation 1"), ("level", 1, "Vibration"),
+            ("level", 2, "Rotation 2"), ("reverse", 2, "Reverse rotation 2"),
+        ])
+
+    def test_switches_for_heat_light_and_spray_that_are_on_or_off(self):
+        self.assertEqual(self.roles("temperature:0:1,led:0:1,spray:0:1,constrict:0:1"), [
+            ("switch", 0, "Heat"), ("switch", 1, "Light"), ("switch", 2, "Spray"), ("level", 3, "Air pump"),
+        ])
+
+    def test_a_stroker_gets_the_stroke_section_in_place_of_its_oscillation(self):
+        self.assertEqual(self.roles(parts.PRETEND["keon"][1]), [
+            ("speed", 0, "Speed"), ("top", 0, "Top"), ("bottom", 0, "Bottom"),
+        ])
+        # The Solace Pro and the OSSM take either a position or a speed.
+        self.assertEqual(self.roles("hw_position_with_duration:0:100,oscillate:0:20,battery:0:100"), [
+            ("speed", 0, "Speed"), ("top", 0, "Top"), ("bottom", 0, "Bottom"),
+        ])
+        # The Umove Device drives its stroke by its timed position.
+        self.assertEqual(self.roles("vibrate:0:10000,hw_position_with_duration:0:632,position:0:632,temperature:37:42"), [
+            ("level", 0, "Vibration"), ("level", 3, "Heat"), ("speed", 1, "Speed"), ("top", 1, "Top"), ("bottom", 1, "Bottom"),
+        ])
+        self.assertEqual(self.roles("position:0:1000"), [("speed", 0, "Speed"), ("top", 0, "Top"), ("bottom", 0, "Bottom")])
+
+    def test_readings_and_unknown_kinds_get_no_control(self):
+        self.assertEqual(self.roles("battery:0:100,pressure:0:2000,unknown:0:5"), [])
+        self.assertEqual(self.roles(""), [])
+
+    def test_iphone_titles_are_title_style(self):
+        found = parts.controls(parts.parse("vibrate:0:20,vibrate:0:20,constrict:0:3,rotate:-20:20"))
+        self.assertEqual([c.ios_title for c in found],
+                         ["Linked Motors", "Vibration 1", "Vibration 2", "Air Pump", "Rotation", "Reverse Rotation"])
+
+    def test_steps_values_and_what_the_slider_shows(self):
+        edge = Feature("vibrate", 0, 20)
+        wide = Feature("vibrate", 0, 255)
+        nora = Feature("rotate", -20, 20)
+        heat = Feature("temperature", 37, 42)
+        self.assertEqual([parts.steps(f) for f in (edge, wide, nora, heat)], [20, 100, 20, 5])
+        self.assertEqual(parts.value(edge, 12), 12)
+        self.assertEqual(parts.value(edge, 25), 20, "never past the toy's range")
+        self.assertEqual(parts.value(wide, 50), 128, "127.5, a half, goes up")
+        self.assertEqual(parts.value(wide, 100), 255)
+        self.assertEqual(parts.value(nora, 8, True), -8)
+        self.assertEqual(parts.value(heat, 0), 37)
+        self.assertEqual(parts.value(heat, 3), 40)
+        self.assertEqual(parts.percent_value(Feature("hw_position_with_duration", 0, 99), 90), 89)
+        self.assertEqual(parts.percent_value(Feature("hw_position_with_duration", 0, 99), 50), 50)
+        level, = parts.controls([edge])
+        percent, = parts.controls([wide])
+        degrees, = parts.controls([heat])
+        speed = parts.controls([Feature("position", 0, 100)])[0]
+        self.assertEqual([parts.text(level, 12), parts.text(percent, 45), parts.text(speed, 60)],
+                         ["12", "45%", "60 per minute"])
+        self.assertEqual([parts.text(degrees, 3), parts.text(degrees, 3, ios=True)], ["40 °C", "40° C"])
+
+    def test_spec_reads_back(self):
+        for _, spec in parts.PRETEND.values():
+            self.assertEqual(parts.spec(parts.parse(spec)), spec)
+
+
+class DescribedToyTests(unittest.TestCase):
+    """A toy that comes with its own features, as the demos' pretend toys do."""
+
+    def rig(self, key: str) -> Rig:
+        rig = Rig()
+        name, spec = parts.PRETEND[key]
+        rig.toy.handle_event(("scanning",))
+        rig.toy.handle_event(("found", 1, name))
+        rig.toy.handle_event(("described", 1, name, parts.parse(spec)))
+        rig.step(0.1)
+        rig.outputs.clear()
+        return rig
+
+    def test_ready_on_its_features_with_no_lovense_bytes(self):
+        rig = self.rig("nora")
+        toy = rig.toy
+        self.assertIs(toy.link, Link.READY)
+        self.assertEqual(toy.display_name, "Lovense Nora")
+        self.assertFalse(toy.can_power_off)
+        self.assertEqual(rig.written, [], "nothing is asked of it in Lovense's words")
+        toy.power_off()
+        self.assertEqual(rig.written, [])
+
+    def test_levels_go_out_as_numbers_on_the_pump(self):
+        rig = self.rig("nora")
+        rig.toy.set_level(8, 1)
+        rig.toy.set_reversed(True, 1)
+        self.assertEqual(rig.outputs, [])
+        rig.step(0.1)
+        self.assertEqual(rig.outputs, [(1, 1, -8, 0)])
+
+    def test_each_control_reads_and_moves_its_own_part(self):
+        toy = self.rig("vibsiren").toy
+        linked, first, _, _, heat = toy.controls
+        toy.set_position(linked, 0)
+        toy.set_position(first, 60)
+        toy.set_position(heat, 1)
+        self.assertEqual([toy.position(control) for control in toy.controls], [0, 60, 0, 0, 1])
+        self.assertEqual(toy.base, [60, 0, 0, 1])
+        self.assertTrue(toy.has_patterns)
+        nora = self.rig("nora").toy
+        _, _, reverse = nora.controls
+        nora.set_position(reverse, 1)
+        self.assertEqual((nora.position(reverse), nora.reversed), (1, [False, True, False]))
+        keon = self.rig("keon").toy
+        speed, top, bottom = keon.controls
+        keon.set_position(speed, 60)
+        keon.set_position(top, 90)
+        keon.set_position(bottom, 10)
+        self.assertEqual([keon.position(control) for control in keon.controls], [60, 90, 10])
+        self.assertFalse(keon.has_patterns, "patterns move vibration motors only")
+
+    def test_stop_ends_everything_at_once(self):
+        rig = self.rig("vibsiren")
+        rig.toy.set_level(60, 0)
+        rig.toy.set_level(1, 3)
+        rig.step(0.1)
+        rig.outputs.clear()
+        rig.toy.stop()
+        self.assertEqual(rig.outputs, [(1, 0, 0, 0), (1, 1, 0, 0), (1, 3, 0, 0)])
+        self.assertFalse(rig.toy.is_running)
+
+    def test_strokes_turn_at_top_and_bottom_and_stop_with_stop(self):
+        rig = self.rig("keon")
+        rig.toy.set_top(80)
+        rig.toy.set_bottom(20)
+        rig.toy.set_speed(60)
+        self.assertTrue(rig.toy.is_running)
+        rig.run(1)
+        self.assertEqual(rig.outputs, [(1, 0, 79, 500), (1, 0, 20, 500)], "to Top first, half a second each way")
+        rig.toy.stop()
+        rig.run(2)
+        self.assertEqual(len(rig.outputs), 2, "no move after Stop")
+        self.assertFalse(rig.toy.is_running)
+
+    def test_losing_it_forgets_its_features(self):
+        rig = self.rig("keon")
+        rig.toy.set_speed(60)
+        rig.toy.handle_event(("ended", 1, "Disconnected"))
+        self.assertEqual((rig.toy.features, rig.toy.speed, rig.toy.name), ([], 0, ""))
+        self.assertFalse(rig.toy.can_power_off)
 
 
 class OutboxTests(unittest.TestCase):

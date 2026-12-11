@@ -2,15 +2,16 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:tk="using:CommunityToolkit.WinUI.Controls"
+             xmlns:core="using:Tuner.Core"
              xmlns:v="using:Tuner.Views"
              x:DefaultBindMode="OneWay"
              IsTabStop="False">
 
     <!-- The whole window, top to bottom: the page's name, what the toy is
-         doing, and, once a toy is ready, its sliders and its patterns. Then
-         the log and About, with Stop under the page. ContentView.swift's
-         screen, laid out as Issun's window is: a Windows Settings page, with
-         the fixes from Issun's look audit of 27 Nov 2026
+         doing, and, once a toy is ready, the controls for what it can do and
+         its patterns. Then the log and About, with Stop under the page.
+         ContentView.swift's screen, laid out as Issun's window is: a Windows
+         Settings page, with the fixes from Issun's look audit of Nov 27, 2026
          (design-research\audits\issun-2026-11-27).
 
          Tuner itself hasn't had a look audit. Its margins and styles are
@@ -18,6 +19,51 @@
 
          Stop is outside the ScrollViewer so that it never scrolls out of
          reach. -->
+    <UserControl.Resources>
+        <!-- One of the toy's controls, as Features.Controls lays them out
+             (ControlViewModel). A switch is a SettingsCard with a
+             ToggleSwitch, as Linked motors was before. A level is a card with
+             its title, its value at the right and a slider under them, as the
+             motors' sliders were. Each control is one or the other, so the
+             other card is collapsed.
+
+             Screen readers skip the value beside the title, because the
+             slider says its own value. A slider whose number counts something
+             other than a percentage says what in its help text. Maximum is
+             set before Value, so that a value is never cut down to the
+             slider's own maximum of 100 on its way in. -->
+        <DataTemplate x:Key="ControlTemplate" x:DataType="core:ControlViewModel">
+            <Grid>
+                <tk:SettingsCard Header="{x:Bind Title, Mode=OneTime}"
+                                 Style="{StaticResource Row}"
+                                 Visibility="{x:Bind IsSwitch, Mode=OneTime}">
+                    <ToggleSwitch IsOn="{x:Bind IsOn, Mode=TwoWay}"
+                                  AutomationProperties.Name="{x:Bind Title, Mode=OneTime}" />
+                </tk:SettingsCard>
+                <Border Style="{StaticResource Card}" Visibility="{x:Bind IsSlider, Mode=OneTime}">
+                    <StackPanel>
+                        <Grid>
+                            <TextBlock Text="{x:Bind Title, Mode=OneTime}" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="{x:Bind ValueText, Mode=OneWay}"
+                                       Style="{StaticResource Caption}"
+                                       HorizontalAlignment="Right"
+                                       VerticalAlignment="Center"
+                                       AutomationProperties.AccessibilityView="Raw" />
+                        </Grid>
+                        <Slider Minimum="0"
+                                Maximum="{x:Bind Maximum, Mode=OneTime}"
+                                StepFrequency="{x:Bind StepFrequency, Mode=OneTime}"
+                                SmallChange="{x:Bind StepFrequency, Mode=OneTime}"
+                                LargeChange="{x:Bind LargeChange, Mode=OneTime}"
+                                Value="{x:Bind Value, Mode=TwoWay}"
+                                AutomationProperties.Name="{x:Bind Title, Mode=OneTime}"
+                                AutomationProperties.HelpText="{x:Bind HelpText, Mode=OneTime}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
@@ -37,7 +83,7 @@
             <!-- MaxWidth 1000: the width Windows Settings gives its content,
                  measured for Issun (design-research\microsoft\
                  windows11-settings-content-width). No theme resource gives a
-                 page's width, so it is typed. The Grid only centres the
+                 page's width, so it is typed. The Grid only centers the
                  column. Issun's MainView.xaml says why that needs a Grid. -->
             <Grid>
             <StackPanel Margin="24,13,24,24" MaxWidth="1000">
@@ -52,7 +98,9 @@
                      warning icon goes before the detail, as Issun marks a
                      warning (M9), 14 epx before the words. Turn toy off is
                      the card's button, as Rename this PC is on the first card
-                     of Settings' System > About page.
+                     of Settings' System > About page. It is there only for a
+                     toy that can be told to turn off, which means a Lovense
+                     toy.
 
                      The title is read out when it changes, wherever focus is.
                      The detail isn't, so that each new battery reading isn't
@@ -85,7 +133,7 @@
                     <Button x:Name="PowerOffButton"
                             Content="Turn toy off"
                             Click="OnPowerOff"
-                            Visibility="{x:Bind ViewModel.IsReady}" />
+                            Visibility="{x:Bind ViewModel.CanTurnOff}" />
                 </tk:SettingsCard>
 
                 <!-- Everything from here to the log is only there for a toy
@@ -93,84 +141,64 @@
                 <StackPanel x:Name="ReadyPanel" Visibility="{x:Bind ViewModel.IsReady}">
 
                     <!-- ───────────── Intensity ───────────── -->
-                    <TextBlock Text="Intensity" Style="{StaticResource SectionHeader}" />
+                    <!-- A control for each part of the toy that is kept at a
+                         level, in the order Features.Controls gives them,
+                         with Linked motors first for two or more vibration
+                         motors. An ItemsRepeater, because it adds nothing of
+                         its own between the cards, for the eye or for
+                         Narrator. -->
+                    <StackPanel Visibility="{x:Bind ViewModel.HasIntensity}">
+                        <TextBlock Text="Intensity" Style="{StaticResource SectionHeader}" />
+                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.Intensity}"
+                                       ItemTemplate="{StaticResource ControlTemplate}" />
+                    </StackPanel>
 
-                    <tk:SettingsCard Header="Linked motors"
-                                     Style="{StaticResource Row}"
-                                     Visibility="{x:Bind ViewModel.HasTwoMotors}">
-                        <ToggleSwitch IsOn="{x:Bind ViewModel.Linked, Mode=TwoWay}"
-                                      AutomationProperties.Name="Linked motors" />
-                    </tk:SettingsCard>
-
-                    <!-- 20 is Lovense.MaxLevel. Screen readers skip the number
-                         beside each slider's name, because the slider says its
-                         own value. -->
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <Grid>
-                                <TextBlock Text="{x:Bind ViewModel.FirstMotorTitle}" Style="{StaticResource RowTitle}" />
-                                <TextBlock Text="{x:Bind ViewModel.Level1Text}"
-                                           Style="{StaticResource Caption}"
-                                           HorizontalAlignment="Right"
-                                           VerticalAlignment="Center"
-                                           AutomationProperties.AccessibilityView="Raw" />
-                            </Grid>
-                            <Slider Minimum="0" Maximum="20" StepFrequency="1" SmallChange="1" LargeChange="5"
-                                    Value="{x:Bind ViewModel.Level1, Mode=TwoWay}"
-                                    AutomationProperties.Name="{x:Bind ViewModel.FirstMotorTitle}" />
-                        </StackPanel>
-                    </Border>
-
-                    <Border Style="{StaticResource Card}" Visibility="{x:Bind ViewModel.HasTwoMotors}">
-                        <StackPanel>
-                            <Grid>
-                                <TextBlock Text="{x:Bind ViewModel.SecondMotorTitle, Mode=OneTime}" Style="{StaticResource RowTitle}" />
-                                <TextBlock Text="{x:Bind ViewModel.Level2Text}"
-                                           Style="{StaticResource Caption}"
-                                           HorizontalAlignment="Right"
-                                           VerticalAlignment="Center"
-                                           AutomationProperties.AccessibilityView="Raw" />
-                            </Grid>
-                            <Slider Minimum="0" Maximum="20" StepFrequency="1" SmallChange="1" LargeChange="5"
-                                    Value="{x:Bind ViewModel.Level2, Mode=TwoWay}"
-                                    AutomationProperties.Name="{x:Bind ViewModel.SecondMotorTitle, Mode=OneTime}" />
-                        </StackPanel>
-                    </Border>
+                    <!-- ───────────── Stroke ───────────── -->
+                    <!-- Speed, Top and Bottom, for a toy that strokes. -->
+                    <StackPanel Visibility="{x:Bind ViewModel.HasStroke}">
+                        <TextBlock Text="Stroke" Style="{StaticResource SectionHeader}" />
+                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.Stroke}"
+                                       ItemTemplate="{StaticResource ControlTemplate}" />
+                    </StackPanel>
 
                     <!-- ───────────── Pattern ───────────── -->
-                    <TextBlock Text="Pattern" Style="{StaticResource SectionHeader}" />
+                    <!-- Patterns move the vibration motors, so they are only
+                         there for a toy that vibrates. -->
+                    <StackPanel Visibility="{x:Bind ViewModel.HasPatterns}">
+                        <TextBlock Text="Pattern" Style="{StaticResource SectionHeader}" />
 
-                    <!-- Two columns: a RadioButton is at least 120 wide, and
-                         four of them don't fit the window. -->
-                    <Border Style="{StaticResource Card}">
-                        <RadioButtons ItemsSource="{x:Bind ViewModel.PatternTitles, Mode=OneTime}"
-                                      SelectedIndex="{x:Bind ViewModel.PatternIndex, Mode=TwoWay}"
-                                      MaxColumns="2"
-                                      AutomationProperties.Name="Pattern" />
-                    </Border>
+                        <!-- Two columns: a RadioButton is at least 120 wide, and
+                             four of them don't fit the window. -->
+                        <Border Style="{StaticResource Card}">
+                            <RadioButtons ItemsSource="{x:Bind ViewModel.PatternTitles, Mode=OneTime}"
+                                          SelectedIndex="{x:Bind ViewModel.PatternIndex, Mode=TwoWay}"
+                                          MaxColumns="2"
+                                          AutomationProperties.Name="Pattern" />
+                        </Border>
 
-                    <!-- 0.5 and 8 are MainViewModel.MinPeriod and MaxPeriod.
-                         The slider says its value as a bare number, so its
-                         help text says what the number is, and screen readers
-                         skip the "2.0 s" beside the name. -->
-                    <Border Style="{StaticResource Card}" Visibility="{x:Bind ViewModel.IsPatterned}">
-                        <StackPanel>
-                            <Grid>
-                                <TextBlock Text="Cycle" Style="{StaticResource RowTitle}" />
-                                <TextBlock Text="{x:Bind ViewModel.PeriodText}"
-                                           Style="{StaticResource Caption}"
-                                           HorizontalAlignment="Right"
-                                           VerticalAlignment="Center"
-                                           AutomationProperties.AccessibilityView="Raw" />
-                            </Grid>
-                            <Slider Minimum="0.5" Maximum="8" StepFrequency="0.5" SmallChange="0.5" LargeChange="1"
-                                    Value="{x:Bind ViewModel.Period, Mode=TwoWay}"
-                                    AutomationProperties.Name="Cycle"
-                                    AutomationProperties.HelpText="Each cycle takes this many seconds. This PC sends patterns to the toy 10 times a second, so they need this window open and the PC awake." />
-                            <TextBlock Text="This PC sends patterns to the toy 10 times a second, so they need this window open and the PC awake."
-                                       Style="{StaticResource Caption}" />
-                        </StackPanel>
-                    </Border>
+                        <!-- 0.5 and 8 are MainViewModel.MinPeriod and MaxPeriod.
+                             The slider says its value as a bare number, so its
+                             help text says what the number is, and screen readers
+                             skip the "2.0 s" beside the name. -->
+                        <Border Style="{StaticResource Card}" Visibility="{x:Bind ViewModel.IsPatterned}">
+                            <StackPanel>
+                                <Grid>
+                                    <TextBlock Text="Cycle" Style="{StaticResource RowTitle}" />
+                                    <TextBlock Text="{x:Bind ViewModel.PeriodText}"
+                                               Style="{StaticResource Caption}"
+                                               HorizontalAlignment="Right"
+                                               VerticalAlignment="Center"
+                                               AutomationProperties.AccessibilityView="Raw" />
+                                </Grid>
+                                <Slider Minimum="0.5" Maximum="8" StepFrequency="0.5" SmallChange="0.5" LargeChange="1"
+                                        Value="{x:Bind ViewModel.Period, Mode=TwoWay}"
+                                        AutomationProperties.Name="Cycle"
+                                        AutomationProperties.HelpText="Each cycle takes this many seconds. This PC sends patterns to the toy 10 times a second, so they need this window open and the PC awake." />
+                                <TextBlock Text="This PC sends patterns to the toy 10 times a second, so they need this window open and the PC awake."
+                                           Style="{StaticResource Caption}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
                 </StackPanel>
 
                 <!-- ───────────── Log ───────────── -->

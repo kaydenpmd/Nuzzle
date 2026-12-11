@@ -27,6 +27,13 @@ public class StartupOptionsTests
     }
 
     [Fact]
+    public void EveryPretendToyHasAName()
+    {
+        foreach (var toy in Enum.GetValues<DemoToy>())
+            Assert.Equal(toy, StartupOptions.Parse(["--demo", "--demo-toy", toy.ToString().ToLowerInvariant()]).DemoToy);
+    }
+
+    [Fact]
     public void AMistypedArgumentIsAProblem()
     {
         // Passed over, --screenshoot would open the window and start looking
@@ -40,7 +47,7 @@ public class StartupOptionsTests
     {
         Assert.Equal("--screenshot needs a value", Problems("--screenshot", "--demo"));
         Assert.Equal("--theme takes light, dark or system, not blue", Problems("--theme", "blue"));
-        Assert.Equal("--demo-toy takes edge or hush, not nora", Problems("--demo", "--demo-toy", "nora"));
+        Assert.Equal("--demo-toy takes edge, hush, nora, max, keon or vibsiren, not lush", Problems("--demo", "--demo-toy", "lush"));
         Assert.Equal("--demo-phase takes searching, ready or running, not later", Problems("--demo-phase", "later"));
     }
 }

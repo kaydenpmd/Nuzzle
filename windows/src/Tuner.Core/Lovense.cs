@@ -26,7 +26,7 @@ public readonly record struct Reply(ReplyKind Kind, string Model = "", string Fi
 /// ending in a semicolon to one characteristic ("TX") and the toy answers on
 /// another ("RX"). Nothing here is official. It comes from the Buttplug
 /// project's protocol notes (buttplug.io/stpihkal/protocols/lovense) and its
-/// device config, both checked on 28 Nov 2026. CLAUDE.md lists what was read.
+/// device config, both checked on Nov 28, 2026. CLAUDE.md lists what was read.
 ///
 /// This is ios/App/Lovense.swift in C#, name for name. checks/parity.py
 /// compares the tables in the two files and in the Python model.
@@ -96,6 +96,15 @@ public static class Lovense
     ];
 
     public static int MotorCount(string model) => Array.IndexOf(TwoMotorModels, model) >= 0 ? 2 : 1;
+
+    /// <summary>
+    /// What the app drives on a toy of this model: its vibration motors and
+    /// its battery, in the order Buttplug's config lists them. Buttplug gives
+    /// some models more, such as the Nora's rotation, which this app doesn't
+    /// send yet.
+    /// </summary>
+    public static IReadOnlyList<Feature> Features(string model) =>
+        [.. Enumerable.Repeat(new Feature("vibrate", 0, MaxLevel), MotorCount(model)), new Feature("battery", 0, 100)];
 
     /// <summary>"Edge" for "P". Null when the code isn't one this file knows.</summary>
     public static string? FriendlyName(string model)
@@ -173,15 +182,15 @@ public static class Lovense
             return new Reply(ReplyKind.Ok);
         if (text == "ERR")
             return new Reply(ReplyKind.Error);
-        // The owner's Edge 2 said this as it turned off, from its button and
-        // from PowerOff; alike (29 Nov 2026).
+        // The Edge 2 said this as it turned off, from its button and
+        // from PowerOff; alike (Nov 29, 2026).
         if (text == "POWEROFF")
             return new Reply(ReplyKind.PowerOff);
 
         // A model code is one or two letters, as all 36 are that Buttplug's
         // Lovense service UUIDs carry in their first two bytes ("P0" is P). So
         // "Vibrate:3", a one-motor toy's echo of its command, isn't one: the
-        // Edge 2 echoes its own (29 Nov 2026).
+        // Edge 2 echoes its own (Nov 29, 2026).
         var parts = text.Split(':');
         if (parts.Length >= 2 && parts[0].Length is 1 or 2 && AllOf(parts[0], char.IsLetter))
             return new Reply(ReplyKind.DeviceType, Model: parts[0], Firmware: parts[1]);

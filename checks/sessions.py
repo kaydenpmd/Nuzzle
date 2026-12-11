@@ -2,9 +2,10 @@
 
 A script is a list of lines: something the radio reports, something the
 person does, or time passing. Playing one gives a transcript: every write with
-its time and connection, every connection the toy tells the radio to let go
-("<time> <conn> disconnect"), the toy's state wherever the script asks for
-it, and the log at the end.
+its time and connection, every value sent to a described toy ("<time> <conn>
+output <feature> <value> <milliseconds>"), every connection the toy tells the
+radio to let go ("<time> <conn> disconnect"), the toy's state wherever the
+script asks for it, and the log at the end.
 
 checks/generate_parity.py writes each script and its transcript into the C#
 tests (ParityData.cs). The C# tests play the same scripts to the real Toy
@@ -22,9 +23,15 @@ Script lines:
     notified <conn> <text>                the toy says <text>
     write_failed <conn> <command> <error...>
     ended <conn> <text...>
+    described <conn> <spec> <name...>     a described toy is ready; features.spec says how to read <spec>
+    battery <conn> <level>                a described toy's battery
 
-    level <motor> <level>                 a slider is moved
-    linked on|off                         the switch that gives both motors one level
+    level <feature> <position>            a slider is moved, or a switch: 1 is on, 0 off
+    linked on|off                         the switch that gives the vibration motors one level
+    reverse <feature> on|off              the switch that turns a rotation the other way
+    speed <strokes per minute>
+    top <percent>
+    bottom <percent>
     pattern steady|pulse|wave|climb
     period <seconds>
     stop
@@ -39,6 +46,7 @@ Script lines:
 from __future__ import annotations
 
 from checks import buttplug_cases
+from checks.model import features as parts
 from checks.model import lovense
 from checks.model.toy import Toy
 from checks.model.vibe_pattern import VibePattern
@@ -73,15 +81,19 @@ def play(script: list[str]) -> list[str]:
     clock = ManualClock()
     transcript: list[str] = []
 
+    def elapsed() -> int:
+        return clock.milliseconds - round(START * 1000)
+
     def write(conn: int, data: bytes) -> None:
-        elapsed = clock.milliseconds - round(START * 1000)
-        transcript.append(f"{elapsed} {conn} {data.decode('utf-8')}")
+        transcript.append(f"{elapsed()} {conn} {data.decode('utf-8')}")
 
     def disconnect(conn: int) -> None:
-        elapsed = clock.milliseconds - round(START * 1000)
-        transcript.append(f"{elapsed} {conn} disconnect")
+        transcript.append(f"{elapsed()} {conn} disconnect")
 
-    toy = Toy(write, clock, disconnect=disconnect)
+    def output(conn: int, feature: int, value: int, milliseconds: int) -> None:
+        transcript.append(f"{elapsed()} {conn} output {feature} {value} {milliseconds}")
+
+    toy = Toy(write, clock, disconnect=disconnect, output=output)
 
     def step(seconds: float) -> None:
         clock.advance(seconds)
@@ -114,11 +126,27 @@ def play(script: list[str]) -> list[str]:
         elif op == "ended":
             conn, _, text = rest.partition(" ")
             toy.handle_event(("ended", int(conn), text))
+        elif op == "described":
+            conn, _, more = rest.partition(" ")
+            spec, _, name = more.partition(" ")
+            toy.handle_event(("described", int(conn), name, parts.parse(spec)))
+        elif op == "battery":
+            conn, _, level = rest.partition(" ")
+            toy.handle_event(("battery", int(conn), int(level)))
         elif op == "level":
-            motor, _, level = rest.partition(" ")
-            toy.set_level(int(level), int(motor))
+            feature, _, position = rest.partition(" ")
+            toy.set_level(int(position), int(feature))
         elif op == "linked":
             toy.linked = rest == "on"
+        elif op == "reverse":
+            feature, _, on = rest.partition(" ")
+            toy.set_reversed(on == "on", int(feature))
+        elif op == "speed":
+            toy.set_speed(int(rest))
+        elif op == "top":
+            toy.set_top(int(rest))
+        elif op == "bottom":
+            toy.set_bottom(int(rest))
         elif op == "pattern":
             toy.pattern = VibePattern(rest)
         elif op == "period":
@@ -147,10 +175,13 @@ def play(script: list[str]) -> list[str]:
 def state_line(toy: Toy) -> str:
     return (
         f"= link={toy.link.value} name={toy.bluetooth_name} model={toy.model} firmware={toy.firmware}"
-        f" battery={'-' if toy.battery is None else toy.battery} base={toy.base[0]},{toy.base[1]}"
-        f" motors={toy.motor_count} running={'yes' if toy.is_running else 'no'}"
-        f" linked={'yes' if toy.linked else 'no'} pattern={toy.pattern.value} period={toy.period:.1f}"
-        f" display={toy.display_name} problem={toy.problem}"
+        f" battery={'-' if toy.battery is None else toy.battery} features={parts.spec(toy.features)}"
+        f" base={','.join(str(level) for level in toy.base)}"
+        f" reversed={','.join(str(index) for index, on in enumerate(toy.reversed) if on)}"
+        f" running={'yes' if toy.is_running else 'no'} linked={'yes' if toy.linked else 'no'}"
+        f" speed={toy.speed} top={toy.top} bottom={toy.bottom}"
+        f" pattern={toy.pattern.value} period={toy.period:.1f}"
+        f" display={toy.display_name} turns_off={'yes' if toy.can_power_off else 'no'} problem={toy.problem}"
     )
 
 
@@ -160,6 +191,12 @@ def connect(conn: int = 1, name: str = "LVS-Edge36") -> list[str]:
 
 def ready(conn: int = 1, name: str = "LVS-Edge36", identity: str = EDGE) -> list[str]:
     return connect(conn, name) + [f"notified {conn} {identity}", "step 0.1"]
+
+
+def described(key: str) -> list[str]:
+    """One of the demos' pretend toys, found and ready, past its first pump."""
+    name, spec = parts.PRETEND[key]
+    return ["scanning", f"found 1 {name}", f"described 1 {spec} {name}", "step 0.1"]
 
 
 def from_buttplug(case: dict) -> list[str]:
@@ -259,7 +296,7 @@ SCRIPTS: dict[str, list[str]] = {
         "level 0 10", "step 0.1", "ended 1 Disconnected", "level 0 12", "level 1 7", "state", "scanning",
     ] + connect(2)[1:] + ["level 0 9", "state", f"notified 2 {EDGE}", "run 1", "state"],
 
-    # What the owner's Edge 2 did on 29 Nov 2026.
+    # What the Edge 2 did on Nov 29, 2026.
     "the toy turns itself off": ready() + [
         "level 0 8", "step 0.1", "notified 1 POWEROFF;", "state", "run 1", "ended 1 Disconnected", "state", "scanning",
     ] + connect(2)[1:] + [f"notified 2 {EDGE}", "run 1", "state"],
@@ -281,6 +318,61 @@ SCRIPTS: dict[str, list[str]] = {
 
     "a one-motor toy's echo isn't a model": ready(name="LVS-Hush11", identity=HUSH) + [
         "level 0 4", "step 0.1", "notified 1 Vibrate:4;;", "state", "step 0.1",
+    ],
+
+    # Toys that bring their own features: the demos' pretend ones, and
+    # Buttplug's toys later.
+    "a pretend nora: rotation turns either way, and a pattern moves the vibration only": described("nora") + [
+        "state", "level 0 10", "level 1 8", "step 0.1", "reverse 1 on", "step 0.1", "state",
+        "period 2.0", "pattern pulse", "run 1.2", "stop", "state", "run 0.5",
+    ],
+
+    "a pretend max: an air pump with 4 steps": described("max") + [
+        "level 1 5", "step 0.1", "level 1 2", "level 0 20", "period 1.0", "pattern climb", "run 1", "stop", "state",
+    ],
+
+    "a pretend keon strokes between top and bottom": described("keon") + [
+        f"battery 1 {parts.PRETEND_BATTERY}", "state", "top 90", "bottom 10", "speed 60", "run 2.2",
+        "speed 70", "run 1.6", "top 50", "run 1", "stop", "state", "run 1", "speed 120", "step 0.1", "state",
+    ],
+
+    "a pretend vibsiren: linked percentages, oscillation and a heat switch": described("vibsiren") + [
+        "level 0 50", "step 0.1", "state", "linked off", "level 1 100", "level 2 40", "level 3 1", "step 0.1",
+        "state", "period 3.0", "pattern wave", "run 1", "stop", "state", "step 0.1",
+    ],
+
+    "linked motors each go to the same share of their own range": [
+        "scanning", "found 1 Toy", "described 1 vibrate:0:100,vibrate:0:3 Toy", "step 0.1",
+        "level 0 50", "step 0.1", "level 1 1", "step 0.1", "state",
+    ],
+
+    "what a toy can't do changes nothing": described("max") + [
+        "level 2 5", "level 7 1", "level -1 1", "reverse 0 on", "reverse 1 on", "speed 60", "top 50", "bottom 20",
+        "step 0.1", "state",
+    ],
+
+    "top and bottom stay apart": described("keon") + [
+        "bottom 95", "state", "top 30", "bottom 30", "state", "top 0", "state", "bottom -5", "top 140", "state",
+    ],
+
+    "a stroker that is lost stops, and doesn't start again": described("keon") + [
+        "speed 60", "run 1.2", "ended 1 Disconnected", "state", "run 1", "scanning", "found 2 Kiiroo Keon",
+        f"described 2 {parts.PRETEND['keon'][1]} Kiiroo Keon", "run 1", "state",
+    ],
+
+    "a long stall while stroking starts the next move from now": described("keon") + [
+        "speed 30", "run 1.1", "step 600", "step 0.1", "run 1.1",
+    ],
+
+    "a described toy before and after it is ready": [
+        "scanning", "found 1 Kiiroo Keon", "level 0 5", "speed 60", "state",
+        f"described 1 {parts.PRETEND['keon'][1]} Kiiroo Keon", "described 1 vibrate:0:20 Other", "state",
+        "battery 1 0", "state", "battery 2 50", "battery 1 64", "state", "power_off", "run 0.5",
+    ],
+
+    "heat set in degrees": [
+        "scanning", "found 1 Toy", "described 1 temperature:37:42 Toy", "step 0.1", "state",
+        "level 0 3", "step 0.1", "stop", "state",
     ],
 
     "buttplug: edge": from_buttplug(buttplug_cases.CASES[0]),

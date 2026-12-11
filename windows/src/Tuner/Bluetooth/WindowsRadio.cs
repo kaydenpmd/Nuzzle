@@ -14,11 +14,11 @@ namespace Tuner.Bluetooth;
 /// finding a toy, connecting to it, carrying bytes both ways. On the iPhone
 /// this is Core Bluetooth's half of Toy.swift, the two delegate extensions.
 ///
-/// WRITTEN BLIND. This file compiled as it was written on 29 Nov 2026 and
+/// WRITTEN BLIND. This file compiled as it was written on Nov 29, 2026, and
 /// has never been near a toy; CLAUDE.md says what that means. The calls are
 /// the ones Buttplug and the Python library bleak make for the same job, in
 /// the same order (bleak's backends/winrt/scanner.py and client.py were read
-/// for it on 28 Nov 2026).
+/// for it on Nov 28, 2026).
 ///
 /// Everything here runs on the window's thread. It is created there, its
 /// async methods come back there after every await, and what Windows raises
@@ -59,7 +59,7 @@ public sealed class WindowsRadio : IRadio
     private static readonly TimeSpan CloseRetryDelay = TimeSpan.FromMilliseconds(100);
     /// <summary>
     /// How long the radio waits for Windows to take a connection back before
-    /// it looks for a toy again. On 29 Nov 2026 it took less than 0.2 seconds
+    /// it looks for a toy again. On Nov 29, 2026, it took less than 0.2 seconds
     /// each time it finished.
     /// </summary>
     private static readonly TimeSpan ReleaseTimeout = TimeSpan.FromSeconds(5);
@@ -110,6 +110,15 @@ public sealed class WindowsRadio : IRadio
             return;
         _outbox.Add(data);
         _wake.TrySetResult();
+    }
+
+    /// <summary>
+    /// Never called: this radio finds Lovense toys only, which <see cref="Toy"/>
+    /// drives with <see cref="Write"/>. It reports no
+    /// <see cref="RadioEvent.Described"/> toy, so no values come this way.
+    /// </summary>
+    public void Output(int conn, int feature, int value, int milliseconds)
+    {
     }
 
     public void Disconnect(int conn)
@@ -344,8 +353,8 @@ public sealed class WindowsRadio : IRadio
     /// Gives Windows back what a connection held, on the thread pool, and
     /// waits no longer than <see cref="ReleaseTimeout"/>. Closing Windows'
     /// Bluetooth objects can wait on Windows' Bluetooth service for good, and
-    /// on the window's thread that froze the window twice on 29 Nov 2026
-    /// (HISTORY.md, 4 Dec 2026).
+    /// on the window's thread that froze the window twice on Nov 29, 2026
+    /// (HISTORY.md, Dec 4, 2026).
     /// </summary>
     private async Task ReleaseAsync(Connection link)
     {
@@ -423,7 +432,7 @@ public sealed class WindowsRadio : IRadio
         // In every Lovense service TX is the writable characteristic and RX
         // the notifying one, so they are picked by what they can do and never
         // by UUID. If none of the services is a known Lovense one, all of
-        // them are looked inside: the write-and-notify pair is recognisable
+        // them are looked inside: the write-and-notify pair is recognizable
         // on its own.
         var known = services.Where(service => Lovense.IsLovenseService(service.Uuid.ToString())).ToList();
         GattDeviceService? chosen = null;
@@ -676,7 +685,7 @@ public sealed class WindowsRadio : IRadio
             // Microsoft's page for MaintainConnection: "If
             // GattSession.MaintainConnection is set to true, then the system
             // waits indefinitely for a connection, and it will connect when
-            // the device is available" (read on 4 Dec 2026). A toy Windows has
+            // the device is available" (read on Dec 4, 2026). A toy Windows has
             // reconnected doesn't advertise, so the radio would never find it
             // again while a session it hasn't closed still asks for that.
             if (Session is { } session)
@@ -698,7 +707,7 @@ public sealed class WindowsRadio : IRadio
             // GattDeviceService.Close() hangs forever, so we add a delay to
             // give the Windows Bluetooth stack some time to "settle" before
             // closing the services" (bleak 3.1.0, backends/winrt/client.py,
-            // read on 4 Dec 2026). When the device goes away instead, bleak
+            // read on Dec 4, 2026). When the device goes away instead, bleak
             // closes the device and the session at once and leaves the
             // services for that later disconnect(). Tuner has one way for both.
             _step = "waiting a tenth of a second before closing the services";

@@ -58,10 +58,11 @@ public static class VibePatterns
     }
 
     /// <summary>
-    /// The whole-number level to send for a slider at <paramref name="baseLevel"/>.
+    /// The whole-number value to send for a motor whose slider asks for
+    /// <paramref name="baseLevel"/>, under a pattern at <paramref name="strength"/>.
     /// Halves round away from zero, as Swift's <c>rounded()</c> does: a slider
     /// at 5 at half strength sends 3.
     /// </summary>
     public static int Level(int baseLevel, double strength) =>
-        Lovense.Clamp((int)Math.Round(baseLevel * strength, MidpointRounding.AwayFromZero));
+        (int)Math.Round(baseLevel * strength, MidpointRounding.AwayFromZero);
 }

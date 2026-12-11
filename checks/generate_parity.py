@@ -8,7 +8,7 @@ with the transcript the model gives. ParityTests.cs asks the C# the same
 questions and plays it the same sessions, so `dotnet test` says where the C#
 and the model disagree.
 
-Issun freezes relay.py's behaviour into its C# tests the same way
+Issun freezes relay.py's behavior into its C# tests the same way
 (tests/Issun.Core.Tests/*/generate_parity.py there).
 
 Run it after any change to checks/model or checks/sessions.py, and commit the
@@ -21,6 +21,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from checks import buttplug_cases, sessions  # noqa: E402
+from checks.model import features as model_parts  # noqa: E402
 from checks.model import lovense  # noqa: E402
 from checks.model import vibe_pattern as vibe_pattern_module  # noqa: E402
 from checks.model.toy import motor_of, short_uuid  # noqa: E402
@@ -180,6 +181,53 @@ def main() -> None:
     commands = ["Vibrate1:12;", "Vibrate2:0;", "Vibrate:5;", "Battery;", "DeviceType;", "PowerOff;", "", "Vibrate"]
     parts.append(table("MotorOf", "(string Command, string? Motor)", [(c, motor_of(c.encode())) for c in commands],
                        "Which motor a queued command sets, if it sets one."))
+
+    parts.append(table("LovenseFeatures", "(string Model, string Spec)",
+                       [(m, model_parts.spec(lovense.features(m))) for m in models],
+                       "What the app drives on each Lovense model, as features.spec writes it."))
+
+    specs = [model_parts.spec(lovense.features("P")), model_parts.spec(lovense.features("Z"))]
+    specs += [spec for _, spec in model_parts.PRETEND.values()]
+    specs += [
+        "", "battery:0:100,pressure:0:2000,unknown:0:5", "rotate:0:255", "rotate:-20:20,vibrate:0:20,rotate:-20:20",
+        "temperature:0:1,led:0:1,spray:0:1,constrict:0:1", "hw_position_with_duration:0:100,oscillate:0:20,battery:0:100",
+        "vibrate:0:10000,hw_position_with_duration:0:632,position:0:632,temperature:37:42", "position:0:1000",
+        "vibrate:0:100,vibrate:0:3", "vibrate:0:10,vibrate:0:10,vibrate:0:5", "temperature:0:50", "led:0:3",
+        "vibrate:0:101,oscillate:0:100,constrict:0:7,rotate:-100:100",
+    ]
+    rows = []
+    for spec in specs:
+        rows.append((spec, " | ".join(f'{c.role} {c.feature} "{c.title}" {c.steps} {c.step} {c.offset} "{c.unit}"'
+                                      for c in model_parts.controls(model_parts.parse(spec)))))
+    parts.append(table("Controls", "(string Spec, string Controls)", rows,
+                       "The controls each list of features gets, in order, each as role, feature, title, steps, step, offset and unit."))
+
+    rows = []
+    for spec in ["vibrate:0:20", "vibrate:0:255", "vibrate:0:10000", "vibrate:0:101", "rotate:-20:20", "rotate:-99:99",
+                 "temperature:37:42", "temperature:0:1", "constrict:0:3", "oscillate:0:100"]:
+        feature, = model_parts.parse(spec)
+        for position in [-3, 0, 1, 2, 7, 12, 19, 20, 21, 33, 50, 99, 100, 101]:
+            for reversed_ in [False, True]:
+                rows.append((spec, position, reversed_, model_parts.value(feature, position, reversed_)))
+    parts.append(table("Values", "(string Spec, int Position, bool Reversed, int Value)", rows,
+                       "What a part is sent for its slider or switch at a position."))
+
+    rows = []
+    for spec in ["hw_position_with_duration:0:99", "hw_position_with_duration:0:100", "hw_position_with_duration:0:632",
+                 "position:0:1000", "hw_position_with_duration:0:4"]:
+        feature, = model_parts.parse(spec)
+        for percent in [-5, 0, 1, 10, 33, 50, 67, 90, 99, 100, 120]:
+            rows.append((spec, percent, model_parts.percent_value(feature, percent)))
+    parts.append(table("PercentValues", "(string Spec, int Percent, int Value)", rows,
+                       "What a stroker is sent for a position given as a percentage."))
+
+    rows = []
+    for spec in ["vibrate:0:20", "vibrate:0:255", "temperature:37:42", "position:0:100"]:
+        control = model_parts.controls(model_parts.parse(spec))[0]
+        for position in [0, 3, 12, 45, 60, 100]:
+            rows.append((spec, position, model_parts.text(control, position)))
+    parts.append(table("Texts", "(string Spec, int Position, string Text)", rows,
+                       "A slider's value as the window shows it, for the first control of each list."))
 
     lines = ["    /// <summary>Whole sessions: a script (checks/sessions.py says how to read one) and the transcript the model gives.</summary>",
              "    public static readonly (string Name, string[] Script, string[] Transcript)[] Sessions =", "    ["]

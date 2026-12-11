@@ -4,7 +4,7 @@ Lovense toys speak plain text over Bluetooth LE: you write a short command
 ending in a semicolon to one characteristic ("TX") and the toy answers on
 another ("RX"). Nothing here is official. It comes from the Buttplug project's
 protocol notes (buttplug.io/stpihkal/protocols/lovense) and its device config,
-both checked on 28 Nov 2026. CLAUDE.md lists what was read.
+both checked on Nov 28, 2026. CLAUDE.md lists what was read.
 
 This is the model of ios/App/Lovense.swift and
 windows/src/Tuner.Core/Lovense.cs: the same names, the same tables, the same
@@ -15,6 +15,8 @@ tables in the three files.
 from __future__ import annotations
 
 from dataclasses import dataclass
+
+from .features import Feature
 
 # ---------------------------------------------------------------- Finding a toy
 
@@ -72,6 +74,14 @@ MODEL_NAMES = {
 
 def motor_count(model: str) -> int:
     return 2 if model in TWO_MOTOR_MODELS else 1
+
+
+def features(model: str) -> list[Feature]:
+    """What the app drives on a toy of this model: its vibration motors and
+    its battery, in the order Buttplug's config lists them. Buttplug gives
+    some models more, such as the Nora's rotation, which Tuner doesn't send
+    yet."""
+    return [Feature("vibrate", 0, MAX_LEVEL)] * motor_count(model) + [Feature("battery", 0, 100)]
 
 
 def friendly_name(model: str) -> str | None:
@@ -147,15 +157,15 @@ def parse(text: str) -> Reply:
         return Reply("ok")
     if text == "ERR":
         return Reply("error")
-    # The owner's Edge 2 said this as it turned off, from its button and from
-    # PowerOff; alike (29 Nov 2026).
+    # The Edge 2 said this as it turned off, from its button and from
+    # PowerOff; alike (Nov 29, 2026).
     if text == "POWEROFF":
         return Reply("powerOff")
 
     # e.g. "P:36:0082059AD3BD" is an Edge on firmware 36. A model code is one
     # or two letters, as all 36 are that Buttplug's Lovense service UUIDs carry
     # in their first two bytes ("P0" is P). So "Vibrate:3", a one-motor toy's
-    # echo of its command, isn't one: the Edge 2 echoes its own (29 Nov 2026).
+    # echo of its command, isn't one: the Edge 2 echoes its own (Nov 29, 2026).
     parts = text.split(":")
     if len(parts) >= 2 and 1 <= len(parts[0]) <= 2 and all(c.isalpha() for c in parts[0]):
         return Reply("deviceType", model=parts[0], firmware=parts[1])

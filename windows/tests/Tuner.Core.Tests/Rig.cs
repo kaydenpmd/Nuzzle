@@ -4,8 +4,9 @@ namespace Tuner.Core.Tests;
 
 /// <summary>
 /// A <see cref="Toy"/> with a clock that moves when told to, and a record of
-/// its writes and of the connections it let go. The Python model's tests have
-/// the same one (checks/tests/test_model.py).
+/// its writes, of the values it sent a described toy and of the connections
+/// it let go. The Python model's tests have the same one
+/// (checks/tests/test_model.py).
 /// </summary>
 internal sealed class Rig
 {
@@ -14,7 +15,8 @@ internal sealed class Rig
 
     public Rig()
     {
-        Toy = new Toy((conn, data) => Written.Add((conn, Encoding.UTF8.GetString(data))), Clock, disconnect: Disconnected.Add);
+        Toy = new Toy((conn, data) => Written.Add((conn, Encoding.UTF8.GetString(data))), Clock, disconnect: Disconnected.Add,
+            output: (conn, feature, value, milliseconds) => Outputs.Add((conn, feature, value, milliseconds)));
     }
 
     public ManualClock Clock { get; } = new();
@@ -22,6 +24,9 @@ internal sealed class Rig
     public List<(int Conn, string Command)> Written { get; } = [];
 
     public List<int> Disconnected { get; } = [];
+
+    /// <summary>What a described toy was sent.</summary>
+    public List<(int Conn, int Feature, int Value, int Milliseconds)> Outputs { get; } = [];
 
     public Toy Toy { get; }
 
@@ -59,6 +64,21 @@ internal sealed class Rig
         Notify(identity, conn);
         Step(0.1);
         Take();
+    }
+
+    /// <summary>
+    /// One of the demo's pretend toys that bring their own features: found,
+    /// ready and past its first pump, with nothing left in the record of
+    /// values.
+    /// </summary>
+    public void Described(DemoToy toy)
+    {
+        var (name, spec) = DemoRadio.Pretend[toy];
+        Toy.HandleEvent(new RadioEvent.Scanning());
+        Toy.HandleEvent(new RadioEvent.Found(1, name));
+        Toy.HandleEvent(new RadioEvent.Described(1, name, Features.Parse(spec)));
+        Step(0.1);
+        Outputs.Clear();
     }
 
     public void Step(double seconds)

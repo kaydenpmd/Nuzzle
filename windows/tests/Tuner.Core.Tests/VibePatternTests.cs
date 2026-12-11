@@ -47,7 +47,7 @@ public class VibePatternTests
         Assert.Equal(3, VibePatterns.Level(5, 0.5));   // 2.5, where rounding to even would give 2
         Assert.Equal(1, VibePatterns.Level(1, 0.5));   // 0.5
         Assert.Equal(2, VibePatterns.Level(3, 0.5));   // 1.5
-        Assert.Equal(20, VibePatterns.Level(25, 1));   // never past the top
+        Assert.Equal(255, VibePatterns.Level(255, 1));  // any motor's range, not only Lovense's
     }
 
     [Fact]

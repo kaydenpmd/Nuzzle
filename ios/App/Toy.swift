@@ -32,6 +32,11 @@ private func uptime() -> TimeInterval {
     ProcessInfo.processInfo.systemUptime
 }
 
+/// A move due within a nanosecond is due, as in the model (SLACK in
+/// checks/model/toy.py). Its times are sums of fractions of a second, which a
+/// binary fraction only comes close to.
+private let slack = 1e-9
+
 /// What is waiting to be written to the toy, oldest first. Outbox.cs is the
 /// same queue on Windows.
 ///
@@ -65,8 +70,14 @@ private struct Outbox {
     }
 }
 
-/// One Lovense toy: finding it, connecting, and keeping it at the levels the
-/// screen asks for.
+/// One toy: finding it, connecting, and keeping it at the levels the screen
+/// asks for.
+///
+/// A toy comes one of two ways, as in the model (checks/model/toy.py). A
+/// Lovense toy is found by Bluetooth and asked what it is, and Lovense.swift
+/// says what it can do and writes its commands. A described toy says what it
+/// can do itself, and its levels go out as numbers. So far only the demo's
+/// pretend toys are described.
 ///
 /// Everything here runs on the main thread. The central manager is created
 /// with a nil queue, which means its callbacks arrive there too.
@@ -87,11 +98,24 @@ final class Toy: NSObject, ObservableObject {
     @Published private(set) var model = ""
     @Published private(set) var firmware = ""
     @Published private(set) var battery: Int?
+    /// The name a described toy goes by. Empty for a Lovense toy.
+    @Published private(set) var name = ""
 
-    /// What the sliders ask for, 0...20 per motor, before any pattern.
-    /// Always two entries; a one-motor toy uses the first.
-    @Published private(set) var base = [0, 0]
+    /// What the toy can do. Empty until it is known.
+    @Published private(set) var features: [Feature] = []
+    /// The controls the screen gives those features (Features.controls).
+    @Published private(set) var controls: [Control] = []
+    /// Where each part's control is, one entry per feature: a slider's
+    /// position, or 1 and 0 for a switch. Before any pattern.
+    @Published private(set) var base: [Int] = []
+    /// Which rotations go the other way.
+    @Published private(set) var reversed: [Bool] = []
     @Published var linked = true
+    /// Strokes per minute. 0 is not stroking.
+    @Published private(set) var speed = 0
+    /// Where strokes turn, as percentages of the stroker's range.
+    @Published private(set) var top = 100
+    @Published private(set) var bottom = 0
     @Published var pattern: VibePattern = .steady {
         didSet { patternStart = uptime() }
     }
@@ -108,10 +132,16 @@ final class Toy: NSObject, ObservableObject {
 
     let log = ToyLog()
 
-    var motorCount: Int { Lovense.motorCount(model: model) }
-    var isRunning: Bool { base.contains { $0 > 0 } }
+    var isRunning: Bool { speed > 0 || base.contains { $0 > 0 } }
+
+    /// Patterns move the vibration motors and nothing else.
+    var hasPatterns: Bool { !motors.isEmpty }
+
+    /// Only a Lovense toy can be told to turn off.
+    var canPowerOff: Bool { link == .ready && !described }
 
     var displayName: String {
+        if !name.isEmpty { return name }
         if let known = Lovense.friendlyName(model: model) { return "Lovense \(known)" }
         return bluetoothName.isEmpty ? "Toy" : bluetoothName
     }
@@ -124,8 +154,20 @@ final class Toy: NSObject, ObservableObject {
     /// Replies can arrive split across notifications, so they collect here
     /// until a semicolon closes one.
     private var incoming = ""
-    /// The level last written to each motor. Nil means "unknown, send it".
-    private var sent: [Int?] = [nil, nil]
+    /// True when the toy said what it can do, rather than Lovense.swift.
+    private var described = false
+    /// The parts the pump keeps at a level, the vibration motors among them,
+    /// which Linked Motors and the patterns move, and the part the Stroke
+    /// section drives.
+    private var leveled: [Int] = []
+    private var motors: [Int] = []
+    private var stroke: Int?
+    /// The value last sent to each part. Nil means "unknown, send it".
+    private var sent: [Int?] = []
+    /// When the move under way ends, on `uptime()`, and whether it went to
+    /// the top.
+    private var strokeEnd: TimeInterval?
+    private var strokeUp = false
     private var patternStart = uptime()
     private var pumpTimer: Timer?
     private var batteryTimer: Timer?
@@ -152,23 +194,81 @@ final class Toy: NSObject, ObservableObject {
 
     // MARK: What the screen can ask for
 
-    func setLevel(_ level: Int, motor: Int) {
+    /// Where a control stands: a slider's position, or 1 for a switch that is
+    /// on and 0 for one that is off. SwiftUI can still ask about a control of
+    /// a toy that has just gone, so a part that no longer exists stands at 0.
+    func position(of control: Control) -> Int {
+        switch control.role {
+        case .linked: return linked ? 1 : 0
+        case .reverse: return reversed.indices.contains(control.feature) && reversed[control.feature] ? 1 : 0
+        case .speed: return speed
+        case .top: return top
+        case .bottom: return bottom
+        case .level, .toggle: return base.indices.contains(control.feature) ? base[control.feature] : 0
+        }
+    }
+
+    /// Moves a control: a slider to `position`, a switch on for 1 and off
+    /// for 0.
+    func setPosition(_ position: Int, of control: Control) {
+        switch control.role {
+        case .linked: linked = position > 0
+        case .reverse: setReversed(position > 0, index: control.feature)
+        case .speed: setSpeed(position)
+        case .top: setTop(position)
+        case .bottom: setBottom(position)
+        case .level, .toggle: setLevel(position, index: control.feature)
+        }
+    }
+
+    /// Moves the slider or switch of part `index`. With Linked Motors on, a
+    /// vibration motor takes the others with it, each to the same share of
+    /// its own range.
+    func setLevel(_ position: Int, index: Int) {
         // Only a toy that is ready can be given a level. Without this, a
         // slider still being dragged at the moment the connection drops would
         // leave its level behind, and the toy would start by itself when it
         // came back.
-        guard link == .ready else { return }
-        let level = Lovense.clamp(level)
-        if linked || motorCount == 1 {
-            base = [level, level]
-        } else if base.indices.contains(motor) {
-            base[motor] = level
+        guard link == .ready, leveled.contains(index) else { return }
+        let feature = features[index]
+        let most = Features.steps(feature)
+        let position = max(0, min(most, position))
+        if motors.contains(index) && linked {
+            for other in motors {
+                base[other] = Features.scale(position, wide: Features.steps(features[other]), narrow: most)
+            }
+        } else {
+            base[index] = position
         }
     }
 
-    /// Everything to zero, written now rather than on the next tick.
+    func setReversed(_ on: Bool, index: Int) {
+        guard link == .ready, leveled.contains(index), features[index].turnsEitherWay else { return }
+        reversed[index] = on
+    }
+
+    func setSpeed(_ strokes: Int) {
+        guard link == .ready, stroke != nil else { return }
+        speed = max(0, min(Features.mostSpeed, strokes))
+    }
+
+    /// Top stays above Bottom.
+    func setTop(_ percent: Int) {
+        guard link == .ready, stroke != nil else { return }
+        top = max(bottom + 1, min(100, percent))
+    }
+
+    /// Bottom stays below Top.
+    func setBottom(_ percent: Int) {
+        guard link == .ready, stroke != nil else { return }
+        bottom = max(0, min(top - 1, percent))
+    }
+
+    /// Every level to zero, every switch off and any stroking over, all
+    /// written now rather than on the next tick.
     func stop() {
-        base = [0, 0]
+        base = Array(repeating: 0, count: features.count)
+        speed = 0
         pump()
     }
 
@@ -179,29 +279,73 @@ final class Toy: NSObject, ObservableObject {
 
     // MARK: Keeping the toy at the asked-for levels
 
-    /// Runs ten times a second while connected. Works out what each motor
-    /// should be doing right now and writes only what changed, which is also
-    /// what keeps a dragged slider from flooding the toy with commands.
+    /// Runs ten times a second while connected. Works out what each part
+    /// should be doing right now and sends only what changed, which is also
+    /// what keeps a dragged slider from flooding the toy with commands. A
+    /// pattern moves the vibration motors and nothing else.
     private func pump() {
         guard link == .ready else { return }
-        let strength = pattern.strength(at: uptime() - patternStart, period: period)
-        if motorCount == 1 {
-            let want = VibePattern.level(base: base[0], strength: strength)
-            if sent[0] != want, send(Lovense.vibrateAll(want)) {
-                sent[0] = want
+        let now = uptime()
+        let strength = pattern.strength(at: now - patternStart, period: period)
+        for index in leveled {
+            let feature = features[index]
+            var want = Features.value(feature, position: base[index], reversed: reversed[index])
+            if motors.contains(index) {
+                want = VibePattern.level(base: want, strength: strength)
             }
-        } else {
-            for motor in 0..<2 {
-                let want = VibePattern.level(base: base[motor], strength: strength)
-                if sent[motor] != want, send(Lovense.vibrate(motor: motor + 1, want)) {
-                    sent[motor] = want
-                }
+            if sent[index] != want, sendValue(index, want, milliseconds: 0) {
+                sent[index] = want
             }
         }
+        strokeOn(now)
+    }
+
+    /// Sends a stroker its next move when the one under way ends: to Top,
+    /// then to Bottom, and so on, each taking half a stroke. A move ends when
+    /// it was planned to, so the strokes keep their speed though the pump
+    /// runs only ten times a second. A new Speed, Top or Bottom starts with
+    /// the next move. With Speed at 0 no more moves go out, and the move
+    /// under way finishes.
+    private func strokeOn(_ now: TimeInterval) {
+        guard let stroke, speed > 0 else {
+            strokeEnd = nil
+            return
+        }
+        if let strokeEnd, now < strokeEnd - slack { return }
+        let move = 30.0 / Double(speed)
+        // After a long stall the moves start over from now, rather than one
+        // going out for every move missed.
+        var end = now + move
+        if let strokeEnd, strokeEnd + move > now + slack {
+            end = strokeEnd + move
+        }
+        let up = !strokeUp
+        let target = Features.percentValue(features[stroke], percent: up ? top : bottom)
+        if sendValue(stroke, target, milliseconds: Int(((end - now) * 1000).rounded())) {
+            strokeUp = up
+            strokeEnd = end
+        }
+    }
+
+    /// Sends part `index` a value: as a number for a described toy, or as a
+    /// Lovense command.
+    private func sendValue(_ index: Int, _ value: Int, milliseconds: Int) -> Bool {
+        if described {
+            // Only the demo's pretend toys are described so far, and what
+            // would go to the toy goes to the log only.
+            let took = milliseconds > 0 ? " in \(milliseconds) ms" : ""
+            log.add("→ Feature \(index): \(features[index].kind) \(value)\(took)")
+            return true
+        }
+        // A Lovense toy's parts are its motors and nothing else.
+        guard let motor = motors.firstIndex(of: index) else { return false }
+        return motors.count == 1 ? send(Lovense.vibrateAll(value)) : send(Lovense.vibrate(motor: motor + 1, value))
     }
 
     @discardableResult
     private func send(_ command: String) -> Bool {
+        // A described toy isn't spoken to in Lovense's words.
+        guard !described else { return false }
         if Toy.isDemo { return sendToDemo(command) }
         guard tx != nil, peripheral?.state == .connected else { return false }
         outbox.add(command)
@@ -240,6 +384,9 @@ final class Toy: NSObject, ObservableObject {
         RunLoop.main.add(pumping, forMode: .common)
         pumpTimer = pumping
 
+        // Nothing asks a described toy for its battery here: what found the
+        // toy reports it.
+        guard !described else { return }
         let checking = Timer(timeInterval: 60, repeats: true) { [weak self] _ in
             _ = self?.send(Lovense.battery)
         }
@@ -277,13 +424,29 @@ final class Toy: NSObject, ObservableObject {
         tx = nil
         rx = nil
         incoming = ""
-        sent = [nil, nil]
+        described = false
         identifyTries = 0
-        base = [0, 0]
+        know([])
         battery = nil
         model = ""
         firmware = ""
         bluetoothName = ""
+        name = ""
+    }
+
+    /// Takes the toy's features. Every control starts again from zero.
+    private func know(_ features: [Feature]) {
+        self.features = features
+        controls = Features.controls(features)
+        base = Array(repeating: 0, count: features.count)
+        reversed = Array(repeating: false, count: features.count)
+        sent = Array(repeating: nil, count: features.count)
+        speed = 0
+        strokeEnd = nil
+        strokeUp = false
+        leveled = controls.filter { $0.role == .level || $0.role == .toggle }.map(\.feature)
+        motors = leveled.filter { features[$0].kind == "vibrate" }
+        stroke = Features.strokeFeature(features)
     }
 
     private func abandon(_ reason: String) {
@@ -301,6 +464,7 @@ final class Toy: NSObject, ObservableObject {
         guard link != .ready, peripheral != nil else { return }
         guard identifyTries < 5 else {
             model = Lovense.model(fromBluetoothName: bluetoothName) ?? ""
+            know(Lovense.features(model: model))
             let guess = model.isEmpty ? "a one-motor toy" : "model " + model
             log.add("No DeviceType answer. Treating it as " + guess)
             becomeReady()
@@ -321,8 +485,9 @@ final class Toy: NSObject, ObservableObject {
     private func becomeReady() {
         guard link != .ready else { return }
         link = .ready
-        sent = [nil, nil]
+        sent = Array(repeating: nil, count: features.count)
         startTimers()
+        // A described toy isn't asked: send refuses it.
         send(Lovense.battery)
     }
 
@@ -330,30 +495,49 @@ final class Toy: NSObject, ObservableObject {
         log.add("← \(message)")
         switch Lovense.parse(message) {
         case .deviceType(let model, let firmware):
+            // A toy that turns out to be another model than the one guessed
+            // from its name starts again from zero.
             if self.model != model {
                 self.model = model
-                sent = [nil, nil]
+                know(Lovense.features(model: model))
             }
             self.firmware = firmware
             becomeReady()
         case .battery(let level):
-            if level == 0, battery == nil {
-                // The owner's Edge 2 answered 0 first each time it had been
-                // switched off and on, and a real reading a minute later
-                // (29 Nov 2026). Not shown, and asked again soon. The timer
-                // then goes on once a minute from there.
-                batteryTimer?.fireDate = Date(timeIntervalSinceNow: 5)
-            } else {
-                battery = level
-            }
+            batteryReading(level)
         case .powerOff:
             // The toy is turning off. Windows hadn't noticed one 8.75 seconds
-            // after the app's own PowerOff; (29 Nov 2026), so the connection
+            // after the app's own PowerOff; (Nov 29, 2026), so the connection
             // ends here, as it does on Windows.
             abandon("Turned off")
         case .ok, .error, .other:
             break
         }
+    }
+
+    private func batteryReading(_ level: Int) {
+        if level == 0, battery == nil {
+            // Not measured yet, so not shown. The Edge 2 answered 0
+            // first each time it had been switched off and on, and a real
+            // reading a minute later (Nov 29, 2026). A Lovense toy is asked
+            // again soon, and the timer then goes on once a minute from
+            // there. A described toy has no timer here.
+            batteryTimer?.fireDate = Date(timeIntervalSinceNow: 5)
+        } else {
+            battery = level
+        }
+    }
+
+    /// A toy that says what it can do, rather than being asked as a Lovense
+    /// toy is: the model's "described" event. Only the demo's pretend toys
+    /// come this way so far.
+    private func describe(_ name: String, _ features: [Feature]) {
+        guard link != .ready else { return }
+        described = true
+        self.name = name
+        know(features)
+        log.add("\(name): \(Features.described(features))")
+        becomeReady()
     }
 }
 
@@ -439,7 +623,7 @@ extension Toy: CBPeripheralDelegate {
             return
         }
         // If none of them is a known Lovense service, look inside all of
-        // them: the write-and-notify pair is recognisable on its own.
+        // them: the write-and-notify pair is recognizable on its own.
         let known = services.filter { Lovense.isLovenseService($0.uuid.uuidString) }
         for service in (known.isEmpty ? services : known) {
             peripheral.discoverCharacteristics(nil, for: service)
@@ -502,24 +686,57 @@ extension Toy: CBPeripheralDelegate {
 
 // MARK: - The demo
 
-/// With `-demo` the app has a ready Edge from the moment it opens, for
+/// With `-demo` the app has a ready toy from the moment it opens, for
 /// pictures from a simulator, which has no Bluetooth. Nothing here touches
-/// Core Bluetooth, and what would go to the toy goes to the log only. The
-/// pretend toy answers DeviceType; as the owner's Edge 2 did, and the first
-/// Battery; with 85. Nothing answers after that, so Turn Toy Off writes
-/// PowerOff; and the pretend toy stays ready. The Windows app's DemoRadio
-/// pretends more, with a toy that is found, connects and answers. Without
-/// `-demo` none of this runs.
+/// Core Bluetooth, and what would go to the toy goes to the log only.
+///
+/// The toy is an Edge, or the one `-demo-toy` names, as `--demo-toy` does on
+/// Windows. The Edge and the Hush answer DeviceType; as the Edge 2
+/// did, and the first Battery; with 85. Nothing answers after that, so Turn
+/// Toy Off writes PowerOff; and the pretend toy stays ready. The others are
+/// described toys, with the features Buttplug's config gives the real ones.
+/// The Windows app's DemoRadio pretends more, with a toy that is found,
+/// connects and answers. Without `-demo` none of this runs.
 extension Toy {
     static let isDemo = ProcessInfo.processInfo.arguments.contains("-demo")
 
+    static let demoToy: String = {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-demo-toy"), arguments.indices.contains(index + 1) else { return "edge" }
+        return arguments[index + 1]
+    }()
+
+    /// The pretend toys that say what they can do: features.py's PRETEND and
+    /// DemoRadio.Pretend on Windows, with the features Buttplug's config gives
+    /// the real ones (Oct 3, 2026).
+    static let pretendToys: KeyValuePairs<String, (name: String, spec: String)> = [
+        "nora": ("Lovense Nora", "vibrate:0:20,rotate:-20:20,battery:0:100"),
+        "max": ("Lovense Max", "vibrate:0:20,constrict:0:3,battery:0:100"),
+        "keon": ("Kiiroo Keon", "hw_position_with_duration:0:99,battery:0:100"),
+        "vibsiren": ("JoyHub VibSiren", "vibrate:0:255,vibrate:0:255,oscillate:0:255,temperature:0:1"),
+    ]
+
+    /// What a pretend toy says its battery is.
+    static let pretendBattery = 85
+
     private func startDemo() {
-        log.add("A pretend LVS-Edge, with no Bluetooth")
-        bluetoothName = "LVS-Edge"
+        if let pretend = Toy.pretendToys.first(where: { $0.key == Toy.demoToy })?.value {
+            log.add("A pretend \(pretend.name), with no Bluetooth")
+            let features = Features.parse(pretend.spec)
+            describe(pretend.name, features)
+            if features.contains(where: { $0.kind == "battery" }) {
+                log.add("← Battery \(Toy.pretendBattery)")
+                batteryReading(Toy.pretendBattery)
+            }
+            return
+        }
+        let hush = Toy.demoToy == "hush"
+        bluetoothName = hush ? "LVS-Hush" : "LVS-Edge"
+        log.add("A pretend \(bluetoothName), with no Bluetooth")
         // The two answers go through the same code as a real toy's. The
         // address is the one DemoRadio gives.
-        handle("P:243:0082059AD3BD")
-        handle("85")
+        handle(hush ? "Z:11:0082059AD3BD" : "P:243:0082059AD3BD")
+        handle("\(Toy.pretendBattery)")
     }
 
     private func sendToDemo(_ command: String) -> Bool {

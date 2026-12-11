@@ -13,8 +13,12 @@ It writes the rest of what the XAML compiler would generate for each class
 that the C# beside it uses: InitializeComponent, and a field for each named
 element, of the element's own type.
 
-It also checks that every {StaticResource} names a key App.xaml defines or one
-of WinUI's own (the short list below, taken on trust).
+A DataTemplate with an x:DataType binds to the item it shows, so its bindings
+go in a method of their own that takes an item of that type. An element named
+inside a template is no field of the page, so it gets none.
+
+It also checks that every {StaticResource} names a key its own file or App.xaml
+defines, or one of WinUI's own (the short list below, taken on trust).
 
     python checks/sandbox/xaml_bindings.py
 """
@@ -38,12 +42,17 @@ TARGET_TYPES = {
     "Content": "object",
     "Visibility": "bool",
     "Value": "double",
+    "Maximum": "double",
+    "StepFrequency": "double",
+    "SmallChange": "double",
+    "LargeChange": "double",
     "IsOn": "bool",
     "IsExpanded": "bool",
     "IsChecked": "bool?",
     "SelectedIndex": "int",
     "ItemsSource": "object",
     "AutomationProperties.Name": "string",
+    "AutomationProperties.HelpText": "string",
 }
 EVENTS = {"Click"}
 
@@ -82,17 +91,26 @@ def main() -> int:
 
     classes: dict[str, list[str]] = {}
     fields: dict[str, list[str]] = {}
+    # For each class, its templates: the C# type of the items, and the lines.
+    templates: dict[str, list[tuple[str, list[str]]]] = {}
     for path in sorted(APP.rglob("*.xaml")):
         if "obj" in path.parts or "bin" in path.parts:
             continue
+        namespaces = {prefix: uri for _, (prefix, uri) in ET.iterparse(path, events=("start-ns",))}
         root = ET.parse(path).getroot()
+        keys = app_keys | WINUI_STATIC | {key for element in root.iter() if (key := element.get(X + "Key"))}
         x_class = root.get(X + "Class")
         default_mode = root.get(X + "DefaultBindMode", "OneTime")
-        lines = classes.setdefault(x_class, []) if x_class else []
+        page = classes.setdefault(x_class, []) if x_class else []
         named = fields.setdefault(x_class, []) if x_class else []
+        made = templates.setdefault(x_class, []) if x_class else []
         count = 0
-        for element in root.iter():
-            if element is not root and (field := element.get(X + "Name") or element.get("Name")):
+
+        def visit(element: ET.Element, lines: list[str], item: str | None, in_template: bool) -> None:
+            """One element and everything in it. lines is where its bindings
+            go: the page's, or a template's, whose items are of type item."""
+            nonlocal count
+            if element is not root and not in_template and (field := element.get(X + "Name") or element.get("Name")):
                 if kind := csharp_type(element.tag):
                     named.append(f"        private {kind} {field};")
                 else:
@@ -100,20 +118,28 @@ def main() -> int:
             for name, value in element.attrib.items():
                 attribute = local(name)
                 static = STATIC.match(value)
-                if static and static.group(1) not in app_keys | WINUI_STATIC:
-                    problems.append(f"{path.name}: {{StaticResource {static.group(1)}}} isn't defined in App.xaml")
+                if static and static.group(1) not in keys:
+                    problems.append(f"{path.name}: {{StaticResource {static.group(1)}}} isn't defined in it or in App.xaml")
                 if "{x:Bind" not in value:
                     if attribute in EVENTS and x_class:
+                        if in_template:
+                            problems.append(f"{path.name}: {local(element.tag)}.{attribute} is a handler in a template, which this script doesn't check")
+                            continue
                         lines.append(f"        global::System.Action<object, global::Microsoft.UI.Xaml.RoutedEventArgs> handler{count} = {value};")
                         count += 1
+                    continue
+                where = f"{local(element.tag)}.{attribute}"
+                if in_template and item is None:
+                    problems.append(f"{path.name}: {where} is an x:Bind in a DataTemplate without an x:DataType")
                     continue
                 bind = BIND.match(value.strip())
                 if not bind:
                     problems.append(f"{path.name}: can't read {attribute}=\"{value}\"")
                     continue
                 source, options = bind.group(1), bind.group(2)
+                if item is not None:
+                    source = "item." + source
                 mode = dict(re.findall(r"([A-Za-z]+)\s*=\s*([A-Za-z0-9]+)", options)).get("Mode", default_mode)
-                where = f"{local(element.tag)}.{attribute}"
                 if attribute in EVENTS:
                     lines.append(f"        global::System.Action handler{count} = {source};  // {where}")
                 elif attribute in TARGET_TYPES:
@@ -124,6 +150,24 @@ def main() -> int:
                 else:
                     problems.append(f"{path.name}: {where} is bound, and this script doesn't know that property's type. Add it to TARGET_TYPES.")
                 count += 1
+            for child in element:
+                if child.tag == f"{{{PRESENTATION}}}DataTemplate":
+                    data_type = child.get(X + "DataType")
+                    if data_type is None:
+                        visit(child, lines, None, True)
+                        continue
+                    prefix, _, type_name = data_type.rpartition(":")
+                    uri = namespaces.get(prefix, "")
+                    if not uri.startswith("using:"):
+                        problems.append(f"{path.name}: can't tell the C# type of x:DataType=\"{data_type}\"")
+                        continue
+                    template_lines: list[str] = []
+                    made.append((f"global::{uri.removeprefix('using:')}.{type_name}", template_lines))
+                    visit(child, template_lines, made[-1][0], True)
+                else:
+                    visit(child, lines, item, in_template)
+
+        visit(root, page, None, False)
         print(f"{path.relative_to(APP)}: {count} bindings and handlers")
 
     text = [
@@ -143,7 +187,12 @@ def main() -> int:
         text += ["        public void InitializeComponent() { }", "",
                  "        private void XamlBindings()", "        {"]
         text += ["    " + line for line in lines]
-        text += ["        }", "    }", "}", ""]
+        text += ["        }"]
+        for index, (item, template_lines) in enumerate(templates[x_class], start=1):
+            text += ["", f"        private static void XamlTemplateBindings{index}({item} item)", "        {"]
+            text += ["    " + line for line in template_lines]
+            text += ["        }"]
+        text += ["    }", "}", ""]
     OUT.write_text("\n".join(text), encoding="utf-8", newline="\n")
 
     for problem in problems:

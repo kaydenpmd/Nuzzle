@@ -42,8 +42,9 @@ public class ToyTests
         Assert.Equal(Link.Ready, rig.Toy.Link);
         Assert.Equal("P", rig.Toy.Model);
         Assert.Equal("36", rig.Toy.Firmware);
-        Assert.Equal(2, rig.Toy.MotorCount);
+        Assert.Equal("vibrate:0:20,vibrate:0:20,battery:0:100", Features.Spec(rig.Toy.Features));
         Assert.Equal("Lovense Edge", rig.Toy.DisplayName);
+        Assert.True(rig.Toy.CanPowerOff);
         Assert.Equal("Battery;", rig.Take());
         // The first pump puts both motors at a known zero.
         rig.Step(0.1);
@@ -92,12 +93,12 @@ public class ToyTests
         rig.Ready();
         Assert.True(rig.Toy.Linked);
         rig.Toy.SetLevel(14, 1);
-        Assert.Equal("14,14", Base(rig));
+        Assert.Equal("14,14,0", Base(rig));
         rig.Toy.Linked = false;
         rig.Toy.SetLevel(3, 0);
-        rig.Toy.SetLevel(4, 2);   // there is no third motor
+        rig.Toy.SetLevel(4, 2);   // the third part is the battery
         rig.Toy.SetLevel(99, 1);  // clamped
-        Assert.Equal("3,20", Base(rig));
+        Assert.Equal("3,20,0", Base(rig));
     }
 
     [Fact]
@@ -106,8 +107,7 @@ public class ToyTests
         var rig = new Rig();
         rig.Ready(Rig.Hush, "LVS-Hush11");
         Assert.Equal("Lovense Hush", rig.Toy.DisplayName);
-        Assert.Equal(1, rig.Toy.MotorCount);
-        rig.Toy.Linked = false;
+        Assert.Equal("vibrate:0:20,battery:0:100", Features.Spec(rig.Toy.Features));
         rig.Toy.SetLevel(8, 0);
         rig.Step(0.1);
         Assert.Equal("Vibrate:8;", rig.Take());
@@ -149,7 +149,8 @@ public class ToyTests
         rig.Take();
         rig.Toy.HandleEvent(new RadioEvent.Ended(1, "Disconnected"));
         Assert.Equal(Link.Searching, rig.Toy.Link);
-        Assert.Equal("0,0", Base(rig));
+        Assert.Equal("", Base(rig));
+        Assert.Empty(rig.Toy.Features);
         Assert.Equal("", rig.Toy.Model);
         Assert.Equal("", rig.Toy.BluetoothName);
         Assert.Null(rig.Toy.Battery);
@@ -168,11 +169,11 @@ public class ToyTests
         rig.Toy.HandleEvent(new RadioEvent.Ended(1, "Disconnected"));
         // The connection dropped while a slider was still being dragged.
         rig.Toy.SetLevel(12, 0);
-        Assert.Equal("0,0", Base(rig));
+        Assert.Equal("", Base(rig));
         rig.Take();
         rig.Connect(conn: 2);
         rig.Toy.SetLevel(9, 0);
-        Assert.Equal("0,0", Base(rig));  // not until the toy is ready
+        Assert.Equal("", Base(rig));  // not until the toy is ready
         rig.Notify(Rig.Edge, conn: 2);
         rig.Run(1);
         Assert.Equal("DeviceType; Battery; Vibrate1:0; Vibrate2:0;", rig.Take());
@@ -212,7 +213,7 @@ public class ToyTests
             rig.Toy.HandleEvent(new RadioEvent.Unavailable(reason, "Bluetooth didn't answer"));
             Assert.Equal(link, rig.Toy.Link);
             Assert.Equal(problem, rig.Toy.Problem);
-            Assert.Equal("0,0", Base(rig));
+            Assert.Equal("", Base(rig));
             rig.Toy.HandleEvent(new RadioEvent.Scanning());
             Assert.Equal(Link.Searching, rig.Toy.Link);
             Assert.Equal("", rig.Toy.Problem);
@@ -258,7 +259,7 @@ public class ToyTests
         rig.Take();
         rig.Notify("POWEROFF;");
         Assert.Equal(Link.Searching, rig.Toy.Link);
-        Assert.Equal("0,0", Base(rig));
+        Assert.Equal("", Base(rig));
         Assert.Equal("1", string.Join(" ", rig.Disconnected));  // the radio is told to let the connection go
         Assert.Equal("← POWEROFF | Turned off", string.Join(" | ", rig.Said()[^2..]));
         rig.Run(1);
@@ -325,5 +326,99 @@ public class ToyTests
         Assert.Equal("  hello", line[12..]);
     }
 
-    private static string Base(Rig rig) => rig.Toy.Base[0] + "," + rig.Toy.Base[1];
+    [Fact]
+    public void ADescribedToyIsReadyOnItsFeaturesAlone()
+    {
+        var rig = new Rig();
+        rig.Described(DemoToy.Nora);
+        Assert.Equal(Link.Ready, rig.Toy.Link);
+        Assert.Equal("Lovense Nora", rig.Toy.DisplayName);
+        Assert.False(rig.Toy.CanPowerOff);
+        rig.Toy.PowerOff();
+        Assert.Equal("", rig.Take());  // nothing is asked of it in Lovense's words
+    }
+
+    [Fact]
+    public void ADescribedToysValuesGoOutAsNumbersOnThePump()
+    {
+        var rig = new Rig();
+        rig.Described(DemoToy.Nora);
+        rig.Toy.SetLevel(8, 1);
+        rig.Toy.SetReversed(true, 1);
+        Assert.Empty(rig.Outputs);
+        rig.Step(0.1);
+        Assert.Equal([(1, 1, -8, 0)], rig.Outputs);
+        Assert.Equal("→ Feature 1: rotate -8", rig.Said()[^1]);
+    }
+
+    [Fact]
+    public void LinkedMotorsGoToTheSameShareOfTheirOwnRanges()
+    {
+        var rig = new Rig();
+        rig.Described(DemoToy.VibSiren);
+        rig.Toy.SetLevel(60, 1);
+        Assert.Equal("60,60,0,0", Base(rig));
+        rig.Step(0.1);
+        Assert.Equal([(1, 0, 153, 0), (1, 1, 153, 0)], rig.Outputs);  // 60% of 255
+    }
+
+    [Fact]
+    public void StopEndsEveryPartAtOnce()
+    {
+        var rig = new Rig();
+        rig.Described(DemoToy.VibSiren);
+        rig.Toy.SetLevel(60, 0);
+        rig.Toy.SetLevel(1, 3);
+        rig.Step(0.1);
+        rig.Outputs.Clear();
+        rig.Toy.Stop();
+        Assert.Equal([(1, 0, 0, 0), (1, 1, 0, 0), (1, 3, 0, 0)], rig.Outputs);
+        Assert.False(rig.Toy.IsRunning);
+    }
+
+    [Fact]
+    public void StrokesTurnAtTopAndBottomAndStopWithStop()
+    {
+        var rig = new Rig();
+        rig.Described(DemoToy.Keon);
+        rig.Toy.SetTop(80);
+        rig.Toy.SetBottom(20);
+        rig.Toy.SetSpeed(60);
+        Assert.True(rig.Toy.IsRunning);
+        rig.Run(1);
+        Assert.Equal([(1, 0, 79, 500), (1, 0, 20, 500)], rig.Outputs);  // to Top first, half a second each way
+        rig.Toy.Stop();
+        rig.Run(2);
+        Assert.Equal(2, rig.Outputs.Count);  // no move after Stop
+        Assert.False(rig.Toy.IsRunning);
+    }
+
+    [Fact]
+    public void TopAndBottomStayApart()
+    {
+        var rig = new Rig();
+        rig.Described(DemoToy.Keon);
+        rig.Toy.SetBottom(100);
+        Assert.Equal((100, 99), (rig.Toy.Top, rig.Toy.Bottom));
+        rig.Toy.SetTop(0);
+        Assert.Equal((100, 99), (rig.Toy.Top, rig.Toy.Bottom));
+        rig.Toy.SetBottom(30);
+        rig.Toy.SetTop(0);
+        Assert.Equal((31, 30), (rig.Toy.Top, rig.Toy.Bottom));
+    }
+
+    [Fact]
+    public void LosingADescribedToyForgetsItsFeatures()
+    {
+        var rig = new Rig();
+        rig.Described(DemoToy.Keon);
+        rig.Toy.SetSpeed(60);
+        rig.Toy.HandleEvent(new RadioEvent.Ended(1, "Disconnected"));
+        Assert.Empty(rig.Toy.Features);
+        Assert.Equal(0, rig.Toy.Speed);
+        Assert.Equal("Toy", rig.Toy.DisplayName);
+        Assert.False(rig.Toy.CanPowerOff);
+    }
+
+    private static string Base(Rig rig) => string.Join(",", rig.Toy.Base);
 }

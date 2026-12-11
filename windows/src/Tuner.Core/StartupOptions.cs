@@ -9,7 +9,10 @@ public enum DemoPhase
     Ready,
     /// <summary>Before the pretend toy is found.</summary>
     Searching,
-    /// <summary>Both motors at 12 and Wave chosen, so every control shows.</summary>
+    /// <summary>
+    /// Every slider three fifths of the way along, Top at 90 and Bottom at 10,
+    /// every switch on, and Wave chosen, so every control shows.
+    /// </summary>
     Running,
 }
 
@@ -21,7 +24,7 @@ public enum DemoPhase
 ///
 ///   Nuzzle.exe                         the real thing
 ///   Nuzzle.exe --demo                  a pretend Edge; no Bluetooth is touched
-///   Nuzzle.exe --demo --demo-toy hush  a pretend one-motor toy
+///   Nuzzle.exe --demo --demo-toy hush  a pretend one-motor toy; nora, max, keon and vibsiren are pretend toys with other features
 ///   Nuzzle.exe --screenshot a.png [--theme light|dark] [--demo-phase searching|ready|running] [--expanded] [--demo-toy hush]
 ///                                      renders the window's content with the pretend toy to a PNG, and exits;
 ///                                      nothing appears on screen
@@ -31,7 +34,7 @@ public sealed record StartupOptions
     /// <summary>--demo: the pretend toy. No Bluetooth is touched.</summary>
     public bool Demo { get; init; }
 
-    /// <summary>--demo-toy edge|hush: which toy the pretend one is.</summary>
+    /// <summary>--demo-toy edge|hush|nora|max|keon|vibsiren: which toy the pretend one is.</summary>
     public DemoToy DemoToy { get; init; } = DemoToy.Edge;
 
     /// <summary>--screenshot &lt;png&gt;: render the window's content offscreen to this file and exit. Always with the pretend toy.</summary>
@@ -74,8 +77,12 @@ public sealed record StartupOptions
                     {
                         case "edge": options = options with { DemoToy = DemoToy.Edge }; break;
                         case "hush": options = options with { DemoToy = DemoToy.Hush }; break;
+                        case "nora": options = options with { DemoToy = DemoToy.Nora }; break;
+                        case "max": options = options with { DemoToy = DemoToy.Max }; break;
+                        case "keon": options = options with { DemoToy = DemoToy.Keon }; break;
+                        case "vibsiren": options = options with { DemoToy = DemoToy.VibSiren }; break;
                         case null: break;
-                        case var other: problems.Add("--demo-toy takes edge or hush, not " + other); break;
+                        case var other: problems.Add("--demo-toy takes edge, hush, nora, max, keon or vibsiren, not " + other); break;
                     }
                     break;
                 case "--screenshot":

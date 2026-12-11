@@ -82,7 +82,7 @@ public class DemoRadioTests
         Assert.Equal("Vibrate1:0; Vibrate2:0; PowerOff;", session.Take());
         session.Run(0.5);
         Assert.Equal(Link.Searching, session.Toy.Link);
-        Assert.Equal(0, session.Toy.Base[0]);
+        Assert.Empty(session.Toy.Base);
         Assert.Contains("← POWEROFF", session.Said());
         Assert.Contains("Turned off", session.Said());
 
@@ -97,11 +97,42 @@ public class DemoRadioTests
         var session = new Session(DemoToy.Hush);
         session.Run(3);
         Assert.Equal("Lovense Hush", session.Toy.DisplayName);
-        Assert.Equal(1, session.Toy.MotorCount);
+        Assert.Equal("vibrate:0:20,battery:0:100", Features.Spec(session.Toy.Features));
         session.Take();
         session.Toy.SetLevel(4, 0);
         session.Run(0.1);
         Assert.Equal("Vibrate:4;", session.Take());
+    }
+
+    [Fact]
+    public void TheOtherPretendToysSayWhatTheyCanDo()
+    {
+        foreach (var (toy, (name, spec)) in DemoRadio.Pretend)
+        {
+            var session = new Session(toy);
+            session.Run(1.5);
+            Assert.Equal(Link.Connecting, session.Toy.Link);
+            session.Run(0.6);
+            Assert.Equal(Link.Ready, session.Toy.Link);
+            Assert.Equal(name, session.Toy.DisplayName);
+            Assert.Equal(spec, Features.Spec(session.Toy.Features));
+            Assert.False(session.Toy.CanPowerOff);
+            session.Run(0.1);
+            Assert.Equal(spec.Contains("battery") ? 85 : null, session.Toy.Battery);
+            Assert.Equal("", session.Take());  // no Lovense words
+        }
+    }
+
+    [Fact]
+    public void ThePretendMaxIsSentNumbers()
+    {
+        var session = new Session(DemoToy.Max);
+        session.Run(3);
+        session.Radio.Outputs.Clear();
+        session.Toy.SetLevel(2, 1);
+        session.Run(0.1);
+        Assert.Equal([(1, 2, 0)], session.Radio.Outputs);
+        Assert.Equal("→ Feature 1: constrict 2", session.Said()[^1]);
     }
 
     [Fact]

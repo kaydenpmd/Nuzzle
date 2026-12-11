@@ -1,18 +1,20 @@
 import UIKit
 import XCTest
 
-/// Photographs Tuner's screen in a simulator, for the Screens workflow
+/// Photographs the app's screen in a simulator, for the Screens workflow
 /// (.github/workflows/screens.yml). It is the Barq mock-up's
-/// ScreenshotTests.swift, cut down to Tuner's one screen.
+/// ScreenshotTests.swift, cut down to the app's one screen.
 ///
-/// `testScreens` launches the app twice. A simulator has no Bluetooth, so the
-/// first launch, without `-demo`, shows what the app says about that. If iOS
-/// asks about Bluetooth, the question is photographed and then answered as
-/// LAB_BLUETOOTH says: allow, the default, or deny. When Bluetooth isn't
-/// allowed, Open Settings is pressed and what it opens is photographed too.
-/// The second launch, with `-demo`, has a ready Edge and no Bluetooth. It is
-/// photographed as it opens, then with Pulse chosen and scrolled to the
-/// bottom, then with the log open over it.
+/// A simulator has no Bluetooth, so the first launch, without `-demo`, shows
+/// what the app says about that. If iOS asks about Bluetooth, the question is
+/// photographed and then answered as LAB_BLUETOOTH says: allow, the default,
+/// or deny. When Bluetooth isn't allowed, Open Settings is pressed and what it
+/// opens is photographed too. The second launch, with `-demo`, has a ready
+/// Edge and no Bluetooth. It is photographed as it opens, then with Pulse
+/// chosen and scrolled to the bottom, then with the log open over it. Then
+/// each of the demo's other pretend toys is launched with `-demo-toy` and
+/// photographed as it opens and scrolled to the bottom, for the controls
+/// each one gets.
 ///
 /// The workflow runs it once in dark mode and once in light, and says which in
 /// LAB_SUFFIX. Everything goes to LAB_OUT: a picture per step, the
@@ -105,6 +107,7 @@ final class ScreenshotTests: XCTestCase {
     func testScreens() {
         photographWithoutDemo()
         photographDemo()
+        photographPretendToys()
         log("done")
     }
 
@@ -142,5 +145,18 @@ final class ScreenshotTests: XCTestCase {
             capture(app, "demo-log")
         }
         app.terminate()
+    }
+
+    /// The names are Toy.swift's, in `pretendToys` and the Hush.
+    @MainActor
+    private func photographPretendToys() {
+        for toy in ["hush", "nora", "max", "keon", "vibsiren"] {
+            let app = launch(["-demo", "-demo-toy", toy])
+            capture(app, "demo-\(toy)")
+            scrollUp(app)
+            scrollUp(app)
+            capture(app, "demo-\(toy)-scrolled")
+            app.terminate()
+        }
     }
 }

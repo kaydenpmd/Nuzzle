@@ -12,8 +12,6 @@ from __future__ import annotations
 import enum
 import math
 
-from . import lovense
-
 
 class VibePattern(enum.Enum):
     STEADY = "steady"
@@ -47,14 +45,15 @@ class VibePattern(enum.Enum):
 
     @staticmethod
     def level(base: int, strength: float) -> int:
-        """The whole-number level to send for a slider at `base`."""
-        return lovense.clamp(int(_rounded(base * strength)))
+        """The whole-number value to send for a motor whose slider asks for
+        `base`, under a pattern at `strength`."""
+        return int(_rounded(base * strength))
 
 
 def _rounded(value: float) -> float:
     """Swift's `Double.rounded()` and C#'s `MidpointRounding.AwayFromZero`: to
     the nearest whole number, halves away from zero. Python's own round()
-    sends halves to the even neighbour: a slider at 5 at half strength would
+    sends halves to the even neighbor: a slider at 5 at half strength would
     send 2 where the apps send 3.
 
     Not floor(value + 0.5): that is wrong for the number just under a half,

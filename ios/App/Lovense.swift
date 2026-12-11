@@ -6,7 +6,7 @@ import Foundation
 /// ending in a semicolon to one characteristic ("TX") and the toy answers on
 /// another ("RX"). Nothing here is official. It comes from the Buttplug
 /// project's protocol notes (buttplug.io/stpihkal/protocols/lovense) and its
-/// device config, both checked on 28 Nov 2026. CLAUDE.md lists what was read.
+/// device config, both checked on Nov 28, 2026. CLAUDE.md lists what was read.
 enum Lovense {
 
     // MARK: Finding a toy
@@ -62,6 +62,13 @@ enum Lovense {
 
     static func motorCount(model: String) -> Int {
         twoMotorModels.contains(model) ? 2 : 1
+    }
+
+    /// What a toy of this model can do, in Features.swift's terms: one
+    /// vibration motor or two, each 0...20, and a battery.
+    static func features(model: String) -> [Feature] {
+        Array(repeating: Feature(kind: "vibrate", low: 0, high: maxLevel), count: motorCount(model: model))
+            + [Feature(kind: "battery", low: 0, high: 100)]
     }
 
     /// "Edge" for "P". Nil when the code isn't one this file knows.
@@ -124,14 +131,14 @@ enum Lovense {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if text == "OK" { return .ok }
         if text == "ERR" { return .error }
-        // The owner's Edge 2 said this as it turned off, from its button and
-        // from PowerOff; alike (29 Nov 2026).
+        // The Edge 2 said this as it turned off, from its button and
+        // from PowerOff; alike (Nov 29, 2026).
         if text == "POWEROFF" { return .powerOff }
 
         // A model code is one or two letters, as all 36 are that Buttplug's
         // Lovense service UUIDs carry in their first two bytes ("P0" is P). So
         // "Vibrate:3", a one-motor toy's echo of its command, isn't one: the
-        // Edge 2 echoes its own (29 Nov 2026).
+        // Edge 2 echoes its own (Nov 29, 2026).
         let parts = text.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
         if parts.count >= 2, (1...2).contains(parts[0].count), parts[0].allSatisfy({ $0.isLetter }) {
             return .deviceType(model: parts[0], firmware: parts[1])

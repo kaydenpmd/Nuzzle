@@ -50,6 +50,19 @@ public abstract record RadioEvent
 
     /// <summary>The connection is over, however it got there. <paramref name="Text"/> is the log line.</summary>
     public sealed record Ended(int Conn, string Text) : OfConnection(Conn);
+
+    /// <summary>
+    /// A toy that says what it can do is ready: its name, and its features in
+    /// the order Buttplug's config lists them. Its values go out through
+    /// <see cref="IRadio.Output"/>. The demo's pretend Nora, Max, Keon and
+    /// VibSiren are such toys. A Lovense toy reports none of this: it comes
+    /// with <see cref="Connected"/>, <see cref="Using"/>, <see cref="Listening"/>
+    /// and <see cref="Notified"/> instead.
+    /// </summary>
+    public sealed record Described(int Conn, string Name, IReadOnlyList<Feature> Features) : OfConnection(Conn);
+
+    /// <summary>A described toy's battery, 0...100.</summary>
+    public sealed record Battery(int Conn, int Level) : OfConnection(Conn);
 }
 
 /// <summary>
@@ -68,6 +81,14 @@ public interface IRadio
 
     /// <summary>Queues <paramref name="data"/> for the toy on connection <paramref name="conn"/>. Returns at once; a write that fails comes back as a <see cref="RadioEvent.WriteFailed"/>.</summary>
     void Write(int conn, byte[] data);
+
+    /// <summary>
+    /// Sets part <paramref name="feature"/> of the described toy on connection
+    /// <paramref name="conn"/> to <paramref name="value"/>, which is in that
+    /// part's own range. A move to a position comes with the
+    /// <paramref name="milliseconds"/> it should take, anything else with 0.
+    /// </summary>
+    void Output(int conn, int feature, int value, int milliseconds);
 
     /// <summary>
     /// Ends connection <paramref name="conn"/> now, without waiting for the

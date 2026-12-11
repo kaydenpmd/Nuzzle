@@ -6,19 +6,23 @@ struct ContentView: View {
     @Environment(\.openURL) private var openURL
     @State private var showingLog = false
 
-    /// What the two motors are called on screen. Which one is which on the
-    /// Edge 2 hasn't been checked against a real toy: run one slider at a
-    /// time, feel which end moves, and rename these.
-    private let motorNames = ["Motor 1", "Motor 2"]
-
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(spacing: 16) {
                     statusCard
                     if toy.link == .ready {
-                        intensityCard
-                        patternCard
+                        if !intensityControls.isEmpty {
+                            intensityCard
+                        }
+                        if !strokeControls.isEmpty {
+                            strokeCard
+                        }
+                        // Patterns move the vibration motors, so they are
+                        // only there for a toy that vibrates.
+                        if toy.hasPatterns {
+                            patternCard
+                        }
                     }
                     footer
                 }
@@ -39,10 +43,12 @@ struct ContentView: View {
         .accessibilityAction(.magicTap) { magicTap() }
         // Every line of `recorded` goes in the log file when the screen
         // appears, and each line again whenever it changes. The first call
-        // gets the first value as both old and new.
+        // gets the first value as both old and new. Lines come and go with
+        // the toy's controls, so a line is new when the old ones don't have it.
         .onChange(of: recorded, initial: true) { old, new in
             let first = old == new
-            for (index, line) in new.enumerated() where first || line != old[index] {
+            let before = Set(old)
+            for line in new where first || !before.contains(line) {
                 LogFile.write("[screen] \(line)")
             }
         }
@@ -53,18 +59,27 @@ struct ContentView: View {
 
     /// What the screen shows and what was asked of it, one line each, for the
     /// log file. These are the names and values the Windows app writes after
-    /// "[window]" (Recorded in App.xaml.cs), True and False included.
+    /// "[window]" (Recorded and OnControlChanged in App.xaml.cs), True and
+    /// False included. Each of the toy's controls has a line with its title
+    /// and the value it shows, On or Off for a switch.
     private var recorded: [String] {
-        [
+        var lines = [
             "StatusTitle = \(statusTitle)",
             "StatusDetail = \(statusDetail ?? "")",
-            "Level1 = \(toy.base[0])",
-            "Level2 = \(toy.base[1])",
-            "Linked = \(toy.linked ? "True" : "False")",
+            "Intensity = \(titles(intensityControls))",
+            "Stroke = \(titles(strokeControls))",
+        ]
+        lines += toy.controls.map { "\($0.title) = \(shownValue($0))" }
+        lines += [
             "PatternIndex = \(VibePattern.allCases.firstIndex(of: toy.pattern) ?? -1)",
             "Period = \(String(format: "%g", toy.period))",
             "KeepAwake = \(keepAwake ? "True" : "False")",
         ]
+        return lines
+    }
+
+    private func titles(_ controls: [Control]) -> String {
+        controls.isEmpty ? "none" : controls.map(\.title).joined(separator: ", ")
     }
 
     // MARK: Status
@@ -142,29 +157,78 @@ struct ContentView: View {
         }
     }
 
-    // MARK: Intensity
+    // MARK: The toy's controls
+
+    // Each part of the toy has a control, in the order Features.controls
+    // gives them: Intensity for the parts kept at a level, and Stroke for a
+    // stroker's speed and where its strokes turn.
+
+    private var intensityControls: [Control] { toy.controls.filter { !$0.isStroke } }
+
+    private var strokeControls: [Control] { toy.controls.filter(\.isStroke) }
 
     private var intensityCard: some View {
         GroupBox("Intensity") {
             VStack(spacing: 16) {
-                if toy.motorCount > 1 {
-                    Toggle("Linked Motors", isOn: $toy.linked)
-                    LevelSlider(title: motorNames[0], level: level(0))
-                    LevelSlider(title: motorNames[1], level: level(1))
-                } else {
-                    LevelSlider(title: "Level", level: level(0))
+                ForEach(intensityControls) { control in
+                    controlView(control)
                 }
             }
             .padding(.top, 4)
         }
     }
 
-    /// Sliders work in Doubles; the toy takes whole levels. `Toy.setLevel`
-    /// is also where Linked Motors is applied.
-    private func level(_ motor: Int) -> Binding<Double> {
+    private var strokeCard: some View {
+        GroupBox("Stroke") {
+            VStack(alignment: .leading, spacing: 16) {
+                ForEach(strokeControls) { control in
+                    controlView(control)
+                }
+                Text("Strokes run while this screen is showing.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.top, 4)
+        }
+    }
+
+    @ViewBuilder
+    private func controlView(_ control: Control) -> some View {
+        if control.isSlider {
+            let at = toy.position(of: control)
+            LevelSlider(title: control.title, level: slider(control),
+                        range: 0...Double(control.steps), step: Double(control.step),
+                        shown: Text(Features.text(control, position: at)), spoken: spoken(control, at))
+        } else {
+            Toggle(control.title, isOn: toggle(control))
+        }
+    }
+
+    /// The value a control shows, for the log file.
+    private func shownValue(_ control: Control) -> String {
+        let at = toy.position(of: control)
+        return control.isSlider ? Features.text(control, position: at) : (at > 0 ? "On" : "Off")
+    }
+
+    /// A slider's value as VoiceOver says it: as the screen shows it, with a
+    /// temperature's unit in full.
+    private func spoken(_ control: Control, _ position: Int) -> String {
+        control.unit == Features.celsius ? "\(position + control.offset) degrees Celsius" : Features.text(control, position: position)
+    }
+
+    /// Sliders work in Doubles; the toy takes whole steps. Which part of the
+    /// toy a control reads and moves is the toy's to say (`Toy.position(of:)`).
+    private func slider(_ control: Control) -> Binding<Double> {
         Binding(
-            get: { Double(toy.base[motor]) },
-            set: { toy.setLevel(Int($0.rounded()), motor: motor) }
+            get: { Double(toy.position(of: control)) },
+            set: { toy.setPosition(Int($0.rounded()), of: control) }
+        )
+    }
+
+    private func toggle(_ control: Control) -> Binding<Bool> {
+        Binding(
+            get: { toy.position(of: control) > 0 },
+            set: { toy.setPosition($0 ? 1 : 0, of: control) }
         )
     }
 
@@ -198,10 +262,11 @@ struct ContentView: View {
         return "\(toy.period.formatted(.number.precision(.fractionLength(0...1)))) seconds"
     }
 
-    /// The screen stays on while a pattern is running, because the pattern
-    /// stops moving the moment the phone locks.
+    /// The screen stays on while a pattern or strokes are running, because
+    /// both stop moving the moment the phone locks: the phone sends every
+    /// step of them.
     private var keepAwake: Bool {
-        toy.link == .ready && toy.isRunning && toy.pattern != .steady
+        toy.link == .ready && (toy.speed > 0 || (toy.isRunning && toy.pattern != .steady))
     }
 
     // MARK: Bottom
@@ -216,7 +281,8 @@ struct ContentView: View {
                     .minimumHitRegion(alignment: .leading)
             }
             Spacer()
-            if toy.link == .ready {
+            // Only a Lovense toy can be told to turn off.
+            if toy.canPowerOff {
                 Button(role: .destructive) {
                     toy.powerOff()
                     LogFile.write("[screen] Turn Toy Off pressed")
@@ -272,26 +338,23 @@ struct StopButton: View {
     }
 }
 
-/// A slider with its title and value above it, for a motor's level and for
-/// the pattern's cycle.
+/// A slider with its title and value above it, for each of the toy's sliders
+/// and for the pattern's cycle.
 struct LevelSlider: View {
     let title: String
     @Binding var level: Double
-    var range = 0...Double(Lovense.maxLevel)
-    var step = 1.0
-    /// The value as the screen shows it and as VoiceOver says it, where that
-    /// isn't the level as a whole number.
-    var shown: Text? = nil
-    var spoken: String? = nil
-
-    private var value: Text { shown ?? Text("\(Int(level))") }
+    let range: ClosedRange<Double>
+    let step: Double
+    /// The value as the screen shows it and as VoiceOver says it.
+    let shown: Text
+    let spoken: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(title)
                 Spacer()
-                value
+                shown
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
@@ -300,7 +363,7 @@ struct LevelSlider: View {
             .accessibilityHidden(true)
             Slider(value: $level, in: range, step: step)
                 .accessibilityLabel(title)
-                .accessibilityValue(spoken ?? "\(Int(level))")
+                .accessibilityValue(spoken)
         }
     }
 }

@@ -27,12 +27,13 @@ internal static class SessionRunner
         var clock = new ManualClock(Start);
         var startMilliseconds = clock.Milliseconds;
         var transcript = new List<string>();
+        string Elapsed() => Number(clock.Milliseconds - startMilliseconds);
         var toy = new Toy(
-            (conn, data) => transcript.Add(
-                Number(clock.Milliseconds - startMilliseconds) + " " + Number(conn) + " " + Encoding.UTF8.GetString(data)),
+            (conn, data) => transcript.Add(Elapsed() + " " + Number(conn) + " " + Encoding.UTF8.GetString(data)),
             clock,
-            disconnect: conn => transcript.Add(
-                Number(clock.Milliseconds - startMilliseconds) + " " + Number(conn) + " disconnect"));
+            disconnect: conn => transcript.Add(Elapsed() + " " + Number(conn) + " disconnect"),
+            output: (conn, feature, value, milliseconds) => transcript.Add(
+                Elapsed() + " " + Number(conn) + " output " + Number(feature) + " " + Number(value) + " " + Number(milliseconds)));
 
         void Step(double seconds)
         {
@@ -91,14 +92,42 @@ internal static class SessionRunner
                     toy.HandleEvent(new RadioEvent.Ended(Int(conn), text));
                     break;
                 }
+                case "described":
+                {
+                    var (conn, more) = Cut(rest);
+                    var (spec, name) = Cut(more);
+                    toy.HandleEvent(new RadioEvent.Described(Int(conn), name, Features.Parse(spec)));
+                    break;
+                }
+                case "battery":
+                {
+                    var (conn, level) = Cut(rest);
+                    toy.HandleEvent(new RadioEvent.Battery(Int(conn), Int(level)));
+                    break;
+                }
                 case "level":
                 {
-                    var (motor, level) = Cut(rest);
-                    toy.SetLevel(Int(level), Int(motor));
+                    var (feature, position) = Cut(rest);
+                    toy.SetLevel(Int(position), Int(feature));
                     break;
                 }
                 case "linked":
                     toy.Linked = rest == "on";
+                    break;
+                case "reverse":
+                {
+                    var (feature, on) = Cut(rest);
+                    toy.SetReversed(on == "on", Int(feature));
+                    break;
+                }
+                case "speed":
+                    toy.SetSpeed(Int(rest));
+                    break;
+                case "top":
+                    toy.SetTop(Int(rest));
+                    break;
+                case "bottom":
+                    toy.SetBottom(Int(rest));
                     break;
                 case "pattern":
                     toy.Pattern = Enum.Parse<VibePattern>(rest, ignoreCase: true);
@@ -147,13 +176,18 @@ internal static class SessionRunner
         + " model=" + toy.Model
         + " firmware=" + toy.Firmware
         + " battery=" + (toy.Battery is { } battery ? Number(battery) : "-")
-        + " base=" + Number(toy.Base[0]) + "," + Number(toy.Base[1])
-        + " motors=" + Number(toy.MotorCount)
+        + " features=" + Features.Spec(toy.Features)
+        + " base=" + string.Join(",", toy.Base.Select(position => Number(position)))
+        + " reversed=" + string.Join(",", Enumerable.Range(0, toy.Reversed.Count).Where(index => toy.Reversed[index]).Select(index => Number(index)))
         + " running=" + (toy.IsRunning ? "yes" : "no")
         + " linked=" + (toy.Linked ? "yes" : "no")
+        + " speed=" + Number(toy.Speed)
+        + " top=" + Number(toy.Top)
+        + " bottom=" + Number(toy.Bottom)
         + " pattern=" + LowerFirst(toy.Pattern.ToString())
         + " period=" + toy.Period.ToString("0.0", CultureInfo.InvariantCulture)
         + " display=" + toy.DisplayName
+        + " turns_off=" + (toy.CanPowerOff ? "yes" : "no")
         + " problem=" + toy.Problem;
 
     /// <summary>"deviceType" for "DeviceType": how the Python model spells the same names.</summary>

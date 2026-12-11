@@ -1,4 +1,5 @@
 using System.Text;
+using Parts = Tuner.Core.Features;
 
 namespace Tuner.Core;
 
@@ -14,7 +15,14 @@ public enum Link
 }
 
 /// <summary>
-/// One Lovense toy: keeping it at the levels the window asks for.
+/// One toy: keeping it at the levels the window asks for.
+///
+/// A toy comes one of two ways. A Lovense toy is found by Bluetooth and asked
+/// what it is, and <see cref="Lovense"/> says what it can do and writes its
+/// commands. A described toy comes with a list of its features from the radio
+/// (<see cref="RadioEvent.Described"/>), and its values go back to the radio
+/// as numbers (<see cref="IRadio.Output"/>). The demo's pretend Nora, Max, Keon
+/// and VibSiren are described toys.
 ///
 /// This is the logic of ios/App/Toy.swift in C#: what is sent, when, and what
 /// is made of each reply. Core Bluetooth's half of that file (scanning,
@@ -23,9 +31,10 @@ public enum Link
 ///
 /// Everything in this class runs on one thread, the window's. Nothing here
 /// touches Bluetooth or the clock directly: bytes go out through the write
-/// function given to the constructor, a connection to let go goes to its
-/// disconnect function, and the time comes from an <see cref="IClock"/>, so
-/// the tests run all of it with neither.
+/// function given to the constructor, a described toy's values through its
+/// output function, a connection to let go goes to its disconnect function,
+/// and the time comes from an <see cref="IClock"/>, so the tests run all of it
+/// with neither.
 ///
 /// checks/model/toy.py is the same class in Python, method for method. It is
 /// what the expected values in the tests were worked out with.
@@ -37,8 +46,8 @@ public sealed class Toy
     public const double BatteryInterval = 60.0;
     /// <summary>
     /// How soon the battery is asked again when the toy's first answer is 0.
-    /// The owner's Edge 2 answered 0 first each time it had been switched off
-    /// and on, and a real reading a minute later (29 Nov 2026).
+    /// The Edge 2 answered 0 first each time it had been switched off
+    /// and on, and a real reading a minute later (Nov 29, 2026).
     /// </summary>
     public const double BatteryRetryInterval = 5.0;
     /// <summary><c>DeviceType;</c> is asked up to five times half a second apart, the same schedule Buttplug uses.</summary>
@@ -55,9 +64,13 @@ public sealed class Toy
 
     private readonly Action<int, byte[]> _write;
     private readonly Action<int>? _disconnect;
+    private readonly Action<int, int, int, int>? _output;
     private readonly IClock _clock;
 
-    private readonly int[] _base = [0, 0];
+    private Feature[] _features = [];
+    private IReadOnlyList<Control> _controls = [];
+    private int[] _base = [];
+    private bool[] _reversed = [];
     private VibePattern _pattern = VibePattern.Steady;
     private double _patternStart;
     private double _period = 2.0;
@@ -66,10 +79,21 @@ public sealed class Toy
     private int? _conn;
     /// <summary>True once the radio has found the characteristic to write to.</summary>
     private bool _attached;
+    /// <summary>True when the radio said what the toy can do, rather than <see cref="Lovense"/>.</summary>
+    private bool _described;
+    /// <summary>The parts the pump keeps at a level.</summary>
+    private int[] _leveled = [];
+    /// <summary>The vibration motors among them, which Linked motors and the patterns move.</summary>
+    private int[] _motors = [];
+    /// <summary>The part the Stroke section drives, if the toy has one.</summary>
+    private int? _stroke;
     /// <summary>Replies can arrive split across notifications, so they collect here until a semicolon closes one.</summary>
     private string _incoming = "";
-    /// <summary>The level last written to each motor. Null means "unknown, send it".</summary>
-    private readonly int?[] _sent = [null, null];
+    /// <summary>The value last sent to each part. Null means "unknown, send it".</summary>
+    private int?[] _sent = [];
+    /// <summary>When the move under way ends, and whether it went to the top.</summary>
+    private double? _strokeEnd;
+    private bool _strokeUp;
     private int _identifyTries;
     // When each timer next fires, on the clock. Null means it isn't running.
     private double? _identifyAt;
@@ -78,18 +102,20 @@ public sealed class Toy
 
     /// <param name="write">Takes a connection's number and the bytes for it. <see cref="IRadio.Write"/> is one.</param>
     /// <param name="disconnect">Takes the number of a connection to let go at once. <see cref="IRadio.Disconnect"/> is one.</param>
-    public Toy(Action<int, byte[]> write, IClock clock, ToyLog? log = null, Action<int>? disconnect = null)
+    /// <param name="output">Takes a connection's number, a part, its value and how many milliseconds a move takes. <see cref="IRadio.Output"/> is one.</param>
+    public Toy(Action<int, byte[]> write, IClock clock, ToyLog? log = null, Action<int>? disconnect = null, Action<int, int, int, int>? output = null)
     {
         _write = write;
         _disconnect = disconnect;
+        _output = output;
         _clock = clock;
         Log = log ?? new ToyLog();
         _patternStart = clock.Now;
     }
 
-    /// <summary>A toy driven through <paramref name="radio"/>, its writes and its disconnects both: what the app and the demo use.</summary>
+    /// <summary>A toy driven through <paramref name="radio"/>, its writes, values and disconnects all: what the app and the demo use.</summary>
     public Toy(IRadio radio, IClock clock, ToyLog? log = null)
-        : this(radio.Write, clock, log, radio.Disconnect)
+        : this(radio.Write, clock, log, radio.Disconnect, radio.Output)
     {
     }
 
@@ -114,13 +140,33 @@ public sealed class Toy
     /// </summary>
     public string Problem { get; private set; } = "";
 
+    /// <summary>The name a described toy goes by. Empty for a Lovense toy.</summary>
+    public string Name { get; private set; } = "";
+
+    /// <summary>What the toy can do. Empty until it is known.</summary>
+    public IReadOnlyList<Feature> Features => _features;
+
+    /// <summary>The controls the window gives those features (<see cref="Parts.Controls"/>). A new list whenever the features change.</summary>
+    public IReadOnlyList<Control> Controls => _controls;
+
     /// <summary>
-    /// What the sliders ask for, 0...20 per motor, before any pattern. Always
-    /// two entries; a one-motor toy uses the first.
+    /// Where each part's control is, one entry per feature: a slider's
+    /// position, or 1 and 0 for a switch. Before any pattern.
     /// </summary>
     public IReadOnlyList<int> Base => _base;
 
+    /// <summary>Which rotations go the other way, one entry per feature.</summary>
+    public IReadOnlyList<bool> Reversed => _reversed;
+
     public bool Linked { get; set; } = true;
+
+    /// <summary>Strokes per minute. 0 is not stroking.</summary>
+    public int Speed { get; private set; }
+
+    /// <summary>Where strokes turn, as percentages of the stroker's range.</summary>
+    public int Top { get; private set; } = 100;
+
+    public int Bottom { get; private set; }
 
     /// <summary>
     /// Seconds per pattern cycle. The pattern keeps its place in the cycle
@@ -150,14 +196,20 @@ public sealed class Toy
         }
     }
 
-    public int MotorCount => Lovense.MotorCount(Model);
+    public bool IsRunning => Speed > 0 || Array.Exists(_base, level => level > 0);
 
-    public bool IsRunning => _base[0] > 0 || _base[1] > 0;
+    /// <summary>Patterns move the vibration motors and nothing else.</summary>
+    public bool HasPatterns => _motors.Length > 0;
+
+    /// <summary>Only a Lovense toy can be told to turn off.</summary>
+    public bool CanPowerOff => Link == Link.Ready && !_described;
 
     public string DisplayName
     {
         get
         {
+            if (Name.Length > 0)
+                return Name;
             if (Lovense.FriendlyName(Model) is { } known)
                 return "Lovense " + known;
             return BluetoothName.Length > 0 ? BluetoothName : "Toy";
@@ -166,31 +218,107 @@ public sealed class Toy
 
     // -- What the window can ask for
 
-    public void SetLevel(int level, int motor)
+    /// <summary>
+    /// Where a control stands: a slider's position, or 1 for a switch that is
+    /// on and 0 for one that is off.
+    /// </summary>
+    public int Position(Control control) => control.Role switch
+    {
+        ControlRole.Linked => Linked ? 1 : 0,
+        ControlRole.Reverse => _reversed[control.Feature] ? 1 : 0,
+        ControlRole.Speed => Speed,
+        ControlRole.Top => Top,
+        ControlRole.Bottom => Bottom,
+        _ => _base[control.Feature],
+    };
+
+    /// <summary>Moves a control: a slider to <paramref name="position"/>, a switch on for 1 and off for 0.</summary>
+    public void SetPosition(Control control, int position)
+    {
+        switch (control.Role)
+        {
+            case ControlRole.Linked:
+                Linked = position > 0;
+                break;
+            case ControlRole.Reverse:
+                SetReversed(position > 0, control.Feature);
+                break;
+            case ControlRole.Speed:
+                SetSpeed(position);
+                break;
+            case ControlRole.Top:
+                SetTop(position);
+                break;
+            case ControlRole.Bottom:
+                SetBottom(position);
+                break;
+            default:
+                SetLevel(position, control.Feature);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Moves the slider or switch of part <paramref name="index"/>. With
+    /// <see cref="Linked"/> on, a vibration motor takes the others with it,
+    /// each to the same share of its own range.
+    /// </summary>
+    public void SetLevel(int position, int index)
     {
         // Only a toy that is ready can be given a level. Without this, a
         // slider still being dragged at the moment the connection drops would
         // leave its level behind, and the toy would start by itself when it
         // came back.
-        if (Link != Link.Ready)
+        if (Link != Link.Ready || Array.IndexOf(_leveled, index) < 0)
             return;
-        level = Lovense.Clamp(level);
-        if (Linked || MotorCount == 1)
+        var feature = _features[index];
+        var most = Parts.Steps(feature);
+        position = Math.Max(0, Math.Min(most, position));
+        if (Array.IndexOf(_motors, index) >= 0 && Linked)
         {
-            _base[0] = level;
-            _base[1] = level;
+            foreach (var other in _motors)
+                _base[other] = Parts.Scale(position, Parts.Steps(_features[other]), most);
         }
-        else if (motor >= 0 && motor < _base.Length)
+        else
         {
-            _base[motor] = level;
+            _base[index] = position;
         }
     }
 
-    /// <summary>Everything to zero, written now rather than on the next tick.</summary>
+    public void SetReversed(bool on, int index)
+    {
+        if (Link == Link.Ready && Array.IndexOf(_leveled, index) >= 0 && _features[index].TurnsEitherWay)
+            _reversed[index] = on;
+    }
+
+    public void SetSpeed(int strokes)
+    {
+        if (Link == Link.Ready && _stroke is not null)
+            Speed = Math.Max(0, Math.Min(Parts.MostSpeed, strokes));
+    }
+
+    /// <summary>Top stays above Bottom.</summary>
+    public void SetTop(int percent)
+    {
+        if (Link == Link.Ready && _stroke is not null)
+            Top = Math.Max(Bottom + 1, Math.Min(100, percent));
+    }
+
+    /// <summary>Bottom stays below Top.</summary>
+    public void SetBottom(int percent)
+    {
+        if (Link == Link.Ready && _stroke is not null)
+            Bottom = Math.Max(0, Math.Min(Top - 1, percent));
+    }
+
+    /// <summary>
+    /// Every level to zero, every switch off and any stroking over, all
+    /// written now rather than on the next tick.
+    /// </summary>
     public void Stop()
     {
-        _base[0] = 0;
-        _base[1] = 0;
+        Array.Clear(_base);
+        Speed = 0;
         Pump();
     }
 
@@ -229,30 +357,74 @@ public sealed class Toy
     }
 
     /// <summary>
-    /// Runs ten times a second while connected. Works out what each motor
-    /// should be doing right now and writes only what changed, which is also
-    /// what keeps a dragged slider from flooding the toy with commands.
+    /// Runs ten times a second while connected. Works out what each part
+    /// should be doing right now and sends only what changed, which is also
+    /// what keeps a dragged slider from flooding the toy with commands. A
+    /// pattern moves the vibration motors and nothing else.
     /// </summary>
     private void Pump()
     {
         if (Link != Link.Ready)
             return;
-        var strength = _pattern.Strength(_clock.Now - _patternStart, Period);
-        if (MotorCount == 1)
+        var now = _clock.Now;
+        var strength = _pattern.Strength(now - _patternStart, Period);
+        foreach (var index in _leveled)
         {
-            var want = VibePatterns.Level(_base[0], strength);
-            if (_sent[0] != want && Send(Lovense.VibrateAll(want)))
-                _sent[0] = want;
+            var feature = _features[index];
+            var want = Parts.Value(feature, _base[index], _reversed[index]);
+            if (Array.IndexOf(_motors, index) >= 0)
+                want = VibePatterns.Level(want, strength);
+            if (_sent[index] != want && SendValue(index, want, 0))
+                _sent[index] = want;
         }
-        else
+        StrokeOn(now);
+    }
+
+    /// <summary>
+    /// Sends a stroker its next move when the one under way ends: to Top, then
+    /// to Bottom, and so on, each taking half a stroke. A move ends when it
+    /// was planned to, so the strokes keep their speed though the pump runs
+    /// only ten times a second. A new Speed, Top or Bottom starts with the
+    /// next move. With Speed at 0 no more moves go out, and the move under way
+    /// finishes.
+    /// </summary>
+    private void StrokeOn(double now)
+    {
+        if (_stroke is not { } stroke || Speed <= 0)
         {
-            for (var motor = 0; motor < 2; motor++)
-            {
-                var want = VibePatterns.Level(_base[motor], strength);
-                if (_sent[motor] != want && Send(Lovense.Vibrate(motor + 1, want)))
-                    _sent[motor] = want;
-            }
+            _strokeEnd = null;
+            return;
         }
+        if (_strokeEnd is { } planned && !Due(planned, now))
+            return;
+        var move = 30.0 / Speed;
+        var end = _strokeEnd is { } last ? Next(last, move, now) : now + move;
+        var up = !_strokeUp;
+        var target = Parts.PercentValue(_features[stroke], up ? Top : Bottom);
+        if (SendValue(stroke, target, (int)Math.Round((end - now) * 1000, MidpointRounding.AwayFromZero)))
+        {
+            _strokeUp = up;
+            _strokeEnd = end;
+        }
+    }
+
+    /// <summary>
+    /// Sends part <paramref name="index"/> a value: as a number to the radio
+    /// for a described toy, or as a Lovense command.
+    /// </summary>
+    private bool SendValue(int index, int value, int milliseconds)
+    {
+        if (_described)
+        {
+            if (_conn is not { } conn || _output is null)
+                return false;
+            _output(conn, index, value, milliseconds);
+            var took = milliseconds > 0 ? " in " + Parts.Number(milliseconds) + " ms" : "";
+            Log.Add("→ Feature " + Parts.Number(index) + ": " + _features[index].Kind + " " + Parts.Number(value) + took);
+            return true;
+        }
+        // A Lovense toy's parts are its motors and nothing else.
+        return Send(_motors.Length == 1 ? Lovense.VibrateAll(value) : Lovense.Vibrate(Array.IndexOf(_motors, index) + 1, value));
     }
 
     public bool Send(string command)
@@ -274,19 +446,34 @@ public sealed class Toy
     {
         _conn = null;
         _attached = false;
+        _described = false;
         _identifyAt = null;
         _pumpAt = null;
         _batteryAt = null;
         _incoming = "";
-        _sent[0] = null;
-        _sent[1] = null;
         _identifyTries = 0;
-        _base[0] = 0;
-        _base[1] = 0;
+        Know([]);
         Battery = null;
         Model = "";
         Firmware = "";
         BluetoothName = "";
+        Name = "";
+    }
+
+    /// <summary>Takes the toy's features. Every control starts again from zero.</summary>
+    private void Know(IReadOnlyList<Feature> features)
+    {
+        _features = [.. features];
+        _controls = Parts.Controls(_features);
+        _base = new int[_features.Length];
+        _reversed = new bool[_features.Length];
+        _sent = new int?[_features.Length];
+        Speed = 0;
+        _strokeEnd = null;
+        _strokeUp = false;
+        _leveled = [.. _controls.Where(control => control.Role is ControlRole.Level or ControlRole.Switch).Select(control => control.Feature)];
+        _motors = [.. _leveled.Where(index => _features[index].Kind == "vibrate")];
+        _stroke = Parts.StrokeFeature(_features);
     }
 
     /// <summary>
@@ -300,6 +487,7 @@ public sealed class Toy
         if (_identifyTries >= IdentifyTries)
         {
             Model = Lovense.ModelFromBluetoothName(BluetoothName) ?? "";
+            Know(Lovense.Features(Model));
             var guess = Model.Length > 0 ? "model " + Model : "a one-motor toy";
             Log.Add("No DeviceType answer. Treating it as " + guess);
             BecomeReady();
@@ -315,12 +503,14 @@ public sealed class Toy
         if (Link == Link.Ready)
             return;
         Link = Link.Ready;
-        _sent[0] = null;
-        _sent[1] = null;
+        _sent = new int?[_features.Length];
         var now = _clock.Now;
         _pumpAt = now + PumpInterval;
-        _batteryAt = now + BatteryInterval;
-        Send(Lovense.Battery);
+        if (!_described)
+        {
+            _batteryAt = now + BatteryInterval;
+            Send(Lovense.Battery);
+        }
     }
 
     private void Handle(string message)
@@ -330,32 +520,40 @@ public sealed class Toy
         switch (reply.Kind)
         {
             case ReplyKind.DeviceType:
+                // A toy that turns out to be another model than the one
+                // guessed from its name starts again from zero.
                 if (Model != reply.Model)
                 {
                     Model = reply.Model;
-                    _sent[0] = null;
-                    _sent[1] = null;
+                    Know(Lovense.Features(Model));
                 }
                 Firmware = reply.Firmware;
                 BecomeReady();
                 break;
             case ReplyKind.Battery:
-                if (reply.Level == 0 && Battery is null)
-                {
-                    // Not measured yet, so not shown. Asked again soon.
-                    _batteryAt = _clock.Now + BatteryRetryInterval;
-                }
-                else
-                {
-                    Battery = reply.Level;
-                }
+                BatteryReading(reply.Level ?? 0);
                 break;
             case ReplyKind.PowerOff:
                 // The toy is turning off. Windows hadn't noticed one 8.75
-                // seconds after the app's own PowerOff; (29 Nov 2026), so
+                // seconds after the app's own PowerOff; (Nov 29, 2026), so
                 // the connection ends here.
                 Abandon("Turned off");
                 break;
+        }
+    }
+
+    private void BatteryReading(int level)
+    {
+        if (level == 0 && Battery is null)
+        {
+            // Not measured yet, so not shown. A Lovense toy is asked again
+            // soon. A described toy's radio decides when it asks.
+            if (!_described)
+                _batteryAt = _clock.Now + BatteryRetryInterval;
+        }
+        else
+        {
+            Battery = level;
         }
     }
 
@@ -441,12 +639,24 @@ public sealed class Toy
             case RadioEvent.Notified notified:
                 Notified(notified.Data);
                 break;
+            case RadioEvent.Described described:
+                if (Link == Link.Ready)
+                    break;
+                _described = true;
+                Name = described.Name;
+                Know(described.Features);
+                Log.Add(described.Name + ": " + Parts.Described(described.Features));
+                BecomeReady();
+                break;
+            case RadioEvent.Battery battery:
+                Log.Add("← Battery " + Parts.Number(battery.Level));
+                BatteryReading(battery.Level);
+                break;
             case RadioEvent.WriteFailed failed:
                 Log.Add("Couldn't send " + Encoding.UTF8.GetString(failed.Data) + " (" + failed.Error + ")");
                 // Whatever the toy is doing now, it isn't known any more. The
                 // next pump sends every level again.
-                _sent[0] = null;
-                _sent[1] = null;
+                _sent = new int?[_features.Length];
                 break;
             case RadioEvent.Ended ended:
                 Log.Add(ended.Text);

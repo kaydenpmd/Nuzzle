@@ -196,3 +196,25 @@ Nothing the recheck changed is in either app, so none of it waited for the owner
 - **Efficiency.** The reviewer found nothing to change. The stub check now loads Nuzzle.dll beside the real assemblies, one of 41, and the reviewer's timings with and without it were within run-to-run noise.
 
 Issun has the same `<Product>` line and writes `Issun.exe` twice in its `build.yml`. Both wait for a session there, in CLAUDE.md's "Checked against".
+
+## Dec 11, 2026: phase 1, a screen built from the toy's features
+
+A session started that day planned support for every toy Buttplug supports, with a screen that adapts to what each toy can do. The plan counted Buttplug's device config at commit 179b0d9 of Oct 3, 2026: 873 devices in 149 protocols, 824 of them Bluetooth LE toys that Buttplug has code for. It weighed porting Buttplug's protocols into the Swift and the C# against putting Buttplug's own Rust library inside both apps. It recommended the library, because a port is a second copy of Buttplug in two languages, which every Buttplug release would have to reach twice. The owner chose the library the same day. The plan has four phases, each tried on the Edge 2: the screen, then Windows on Buttplug for Lovense toys, then every toy on Windows, then the iPhone. CLAUDE.md's "Not built" has the last three.
+
+Phase 1 didn't change the protocol or the Bluetooth code.
+
+- `checks/model/features.py` turns a toy's features into its controls, by the rules in CLAUDE.md's "The screen". Each feature names a kind of part, in Buttplug's words, and the lowest and highest values that part takes. `Features.cs` and `Features.swift` are the same code, name for name. `Lovense.features` gives a Lovense toy's list from its model. So the Edge's sliders are "Vibration 1" and "Vibration 2", where they were "Motor 1" and "Motor 2", and a one-motor toy's slider is "Vibration", where it was "Level".
+- The toy logic in all three languages works on features. A toy that isn't Lovense's says what it can do with a `described` event and takes each value through `output`, with the time a stroke's move should take. The pump sends every part's level and every switch, and moves a stroker between Top and Bottom at the speed asked for.
+- The pretend toys Lovense Nora, Lovense Max, Kiiroo Keon and JoyHub VibSiren have the features Buttplug's config gives the real ones, for `--demo-toy` on Windows and `-demo-toy` on the iPhone. They are described toys, so they have no Turn toy off, though the plan's pictures gave the Nora and the Max one.
+- On Windows, one DataTemplate in `MainView.xaml` draws every control from a `ControlViewModel`, and `--screenshot` with `--demo-phase running` moves every control. On the iPhone, `ContentView` draws the same controls in its Intensity and Stroke boxes, and the Screens workflow photographs each pretend toy.
+- `checks/sessions.py` has 11 new sessions, for described toys, 46 in all, which `generate_parity.py` writes into `ParityData.cs` for the C#. `parity.py` compares the tables, titles and units for features, and the pretend toys, across the three. It no longer compares the two apps' versions, which have differed since b400d5e made the iPhone app 0.1.
+
+The checks, all on the PC: 75 model tests, 81 C# tests under `dotnet test`, `dotnet build` with 0 errors and 0 warnings, `bash checks/sandbox/run.sh`, `parity.py`, the Swift parse, and `--screenshot` of all six pretend toys in dark mode with every control moved. Nothing has run against the toy, and the iPhone app has still never been compiled.
+
+`/simplify` ran four reviewers over phase 1, one each for reuse, simplification, efficiency and altitude.
+
+- **Changed.** The toy keeps a list of its vibration motors, which Linked motors, the patterns and the Lovense commands use. `position` and `set_position` on the toy, in all three languages, replace the role switches each screen had. The units are named constants, `PutBack` moved into `Observable`, and `MainViewModel.Controls` lists every control. The parity data has one Controls row for each list of features. `VibePattern.level` no longer clamps a strength that is always 0 to 1.
+- **A bug.** The Windows log wrote a slider's previous value, because the value's text changed after the value was announced. `ControlViewModel.ValueText` is worked out from the value now, and a test holds it.
+- **Left as it is.** A helper for the names in `StartupOptions`, which would change the wording of other messages. Moving the `described` checks into the Lovense code, which phase 3 removes. A unit type in place of the constants. The model's iPhone titles, which state what the Swift is read against.
+
+Code comments in the files phase 1 changed have American dates and spellings, and the new name `levelled` is `leveled` in all three languages.

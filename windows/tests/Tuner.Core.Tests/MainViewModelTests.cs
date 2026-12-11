@@ -13,7 +13,16 @@ public class MainViewModelTests
             Radio = new DemoRadio(Clock, toy);
             Toy = new Toy(Radio, Clock);
             ViewModel = new MainViewModel(Toy, Radio, Clock);
-            ViewModel.PropertyChanged += (_, e) => Changed.Add(e.PropertyName ?? "");
+            ViewModel.PropertyChanged += (_, e) =>
+            {
+                Changed.Add(e.PropertyName ?? "");
+                // Each control's own changes, as "Vibration 1 Value".
+                if (e.PropertyName is nameof(MainViewModel.Intensity) or nameof(MainViewModel.Stroke))
+                {
+                    foreach (var control in e.PropertyName == nameof(MainViewModel.Intensity) ? ViewModel.Intensity : ViewModel.Stroke)
+                        control.PropertyChanged += (_, c) => Changed.Add(control.Title + " " + c.PropertyName);
+                }
+            };
             Radio.Start();
         }
 
@@ -41,7 +50,14 @@ public class MainViewModelTests
             Radio.Written.Clear();
             return commands;
         }
+
+        /// <summary>The control with this title, in either section.</summary>
+        public ControlViewModel Control(string title) =>
+            ViewModel.Controls.Single(control => control.Title == title);
     }
+
+    private static string Titles(IEnumerable<ControlViewModel> controls) =>
+        string.Join(", ", controls.Select(control => control.Title));
 
     [Fact]
     public void SaysWhatIsGoingOn()
@@ -64,8 +80,11 @@ public class MainViewModelTests
         Assert.Equal("Lovense Edge", vm.StatusTitle);
         Assert.Equal("Connected", vm.StatusDetail);
         Assert.True(vm.IsReady);
-        Assert.True(vm.HasTwoMotors);
-        Assert.Equal("Motor 1", vm.FirstMotorTitle);
+        Assert.True(vm.CanTurnOff);
+        Assert.Equal("Linked motors, Vibration 1, Vibration 2", Titles(vm.Intensity));
+        Assert.True(vm.HasIntensity);
+        Assert.False(vm.HasStroke);
+        Assert.True(vm.HasPatterns);
 
         screen.Run(0.1);
         Assert.Equal("Battery 85%", vm.StatusDetail);
@@ -108,43 +127,78 @@ public class MainViewModelTests
         screen.Run(3);
         screen.Take();
         screen.Changed.Clear();
+        var linked = screen.Control("Linked motors");
+        var first = screen.Control("Vibration 1");
+        var second = screen.Control("Vibration 2");
+        Assert.True(linked.IsSwitch);
+        Assert.True(linked.IsOn);
+        Assert.True(first.IsSlider);
+        Assert.Equal((20, 1, 5), (first.Maximum, first.StepFrequency, first.LargeChange));
 
-        vm.Level1 = 6;
-        Assert.Equal(6, vm.Level1);
-        Assert.Equal(6, vm.Level2);
-        Assert.Equal("6", vm.Level1Text);
-        Assert.Equal("6", vm.Level2Text);
-        Assert.Contains("Level2", screen.Changed);
+        first.Value = 6;
+        Assert.Equal(6, first.Value);
+        Assert.Equal(6, second.Value);
+        Assert.Equal("6", first.ValueText);
+        Assert.Equal("6", second.ValueText);
+        Assert.Contains("Vibration 2 Value", screen.Changed);
         Assert.True(vm.KeepAwake);
         screen.Run(0.1);
         Assert.Equal("Vibrate1:6; Vibrate2:6;", screen.Take());
 
-        vm.Linked = false;
-        vm.Level2 = 11.4;
-        Assert.Equal(6, vm.Level1);
-        Assert.Equal(11, vm.Level2);
+        linked.IsOn = false;
+        second.Value = 11.4;
+        Assert.Equal(6, first.Value);
+        Assert.Equal(11, second.Value);
         screen.Run(0.1);
         Assert.Equal("Vibrate2:11;", screen.Take());
 
         vm.Stop();
-        Assert.Equal(0, vm.Level1);
-        Assert.Equal(0, vm.Level2);
+        Assert.Equal(0, first.Value);
+        Assert.Equal(0, second.Value);
+        Assert.False(linked.IsOn);  // Stop leaves the switch that links the motors as it was
         Assert.False(vm.KeepAwake);
         Assert.Equal("Vibrate1:0; Vibrate2:0;", screen.Take());
     }
 
+    /// <summary>The log's line for a slider is written when its Value changes, and has to say the new value.</summary>
     [Fact]
-    public void ASliderMovedWithNoToyIsPutBack()
+    public void ASlidersTextIsNewByTheTimeItsValueIsAnnounced()
+    {
+        var screen = new Screen();
+        screen.Run(3);
+        var first = screen.Control("Vibration 1");
+        var heard = new List<string>();
+        first.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ControlViewModel.Value))
+                heard.Add(first.ValueText);
+        };
+        first.Value = 7;
+        Assert.Equal(["7"], heard);
+    }
+
+    [Fact]
+    public void AValueTheToyDoesNotTakeIsPutBack()
     {
         var screen = new Screen();
         var vm = screen.ViewModel;
-        screen.Run(0.5);
+        screen.Run(3);
+        var first = screen.Control("Vibration 1");
         screen.Changed.Clear();
-        vm.Level1 = 9;
-        Assert.Equal(0, vm.Level1);
-        Assert.Equal(0, screen.Toy.Base[0]);
-        // The slider is told to read its value again, or it would stay at 9.
-        Assert.Contains("Level1", screen.Changed);
+        first.Value = 25;
+        Assert.Equal(20, first.Value);
+        // The slider is told to read its value again, or it would stay at 25.
+        Assert.Contains("Vibration 1 Value", screen.Changed);
+
+        // A slider left over from a toy that has gone moves nothing.
+        vm.PowerOff();
+        screen.Run(0.5);
+        Assert.Empty(vm.Intensity);
+        screen.Changed.Clear();
+        first.Value = 9;
+        Assert.Empty(screen.Toy.Base);
+        Assert.Equal(0, first.Value);
+        Assert.Contains("Vibration 1 Value", screen.Changed);
         Assert.False(vm.KeepAwake);
     }
 
@@ -156,12 +210,100 @@ public class MainViewModelTests
         screen.Run(3);
         Assert.Equal("Lovense Hush", vm.StatusTitle);
         Assert.True(vm.IsReady);
-        Assert.False(vm.HasTwoMotors);
-        Assert.Equal("Level", vm.FirstMotorTitle);
+        Assert.Equal("Vibration", Titles(vm.Intensity));
         screen.Take();
-        vm.Level1 = 4;
+        screen.Control("Vibration").Value = 4;
         screen.Run(0.1);
         Assert.Equal("Vibrate:4;", screen.Take());
+    }
+
+    [Fact]
+    public void ThePretendNoraTurnsEitherWayAndCantBeTurnedOff()
+    {
+        var screen = new Screen(DemoToy.Nora);
+        var vm = screen.ViewModel;
+        screen.Run(3);
+        Assert.Equal("Lovense Nora", vm.StatusTitle);
+        Assert.Equal("Battery 85%", vm.StatusDetail);
+        Assert.Equal("Vibration, Rotation, Reverse rotation", Titles(vm.Intensity));
+        Assert.False(vm.CanTurnOff);
+        Assert.True(vm.HasPatterns);
+        Assert.False(vm.HasStroke);
+        screen.Radio.Outputs.Clear();
+
+        screen.Control("Rotation").Value = 8;
+        screen.Control("Reverse rotation").IsOn = true;
+        screen.Run(0.1);
+        Assert.Equal([(1, -8, 0)], screen.Radio.Outputs);
+        Assert.True(screen.Control("Reverse rotation").IsOn);
+    }
+
+    [Fact]
+    public void ThePretendMaxShowsItsAirPumpInItsOwnSteps()
+    {
+        var screen = new Screen(DemoToy.Max);
+        screen.Run(3);
+        var pump = screen.Control("Air pump");
+        Assert.Equal((3, 1, 1), (pump.Maximum, pump.StepFrequency, pump.LargeChange));
+        pump.Value = 2;
+        Assert.Equal("2", pump.ValueText);
+    }
+
+    [Fact]
+    public void ThePretendVibSirenShowsPercentagesAndAHeatSwitch()
+    {
+        var screen = new Screen(DemoToy.VibSiren);
+        var vm = screen.ViewModel;
+        screen.Run(3);
+        Assert.Equal("Connected", vm.StatusDetail);  // it has no battery to read
+        Assert.Equal("Linked motors, Vibration 1, Vibration 2, Oscillation, Heat", Titles(vm.Intensity));
+        screen.Radio.Outputs.Clear();
+
+        screen.Control("Vibration 1").Value = 60;
+        Assert.Equal("60%", screen.Control("Vibration 2").ValueText);
+        var heat = screen.Control("Heat");
+        Assert.True(heat.IsSwitch);
+        heat.IsOn = true;
+        screen.Run(0.1);
+        Assert.Equal([(0, 153, 0), (1, 153, 0), (3, 1, 0)], screen.Radio.Outputs);
+
+        vm.Stop();
+        Assert.False(heat.IsOn);
+        Assert.False(vm.KeepAwake);
+    }
+
+    [Fact]
+    public void ThePretendKeonStrokes()
+    {
+        var screen = new Screen(DemoToy.Keon);
+        var vm = screen.ViewModel;
+        screen.Run(3);
+        Assert.Equal("Kiiroo Keon", vm.StatusTitle);
+        Assert.False(vm.HasIntensity);
+        Assert.False(vm.HasPatterns);
+        Assert.False(vm.CanTurnOff);
+        Assert.True(vm.HasStroke);
+        Assert.Equal("Speed, Top, Bottom", Titles(vm.Stroke));
+        var speed = screen.Control("Speed");
+        Assert.Equal((120, 5, 30), (speed.Maximum, speed.StepFrequency, speed.LargeChange));
+        Assert.Equal("0 per minute", speed.ValueText);
+        Assert.Equal("100%", screen.Control("Top").ValueText);
+        Assert.Equal("0%", screen.Control("Bottom").ValueText);
+        screen.Radio.Outputs.Clear();
+
+        speed.Value = 60;
+        Assert.Equal("60 per minute", speed.ValueText);
+        Assert.True(vm.KeepAwake);
+        screen.Run(1);
+        Assert.Equal([(0, 99, 500), (0, 0, 500)], screen.Radio.Outputs);
+
+        // Bottom stays below Top.
+        screen.Control("Bottom").Value = 100;
+        Assert.Equal(99, screen.Control("Bottom").Value);
+
+        vm.Stop();
+        Assert.Equal(0, speed.Value);
+        Assert.False(vm.KeepAwake);
     }
 
     [Fact]
@@ -200,14 +342,16 @@ public class MainViewModelTests
         var screen = new Screen();
         var vm = screen.ViewModel;
         screen.Run(3);
-        vm.Level1 = 10;
+        screen.Control("Vibration 1").Value = 10;
         screen.Run(0.1);
         vm.PowerOff();
         screen.Run(0.5);
         Assert.False(vm.IsReady);
-        Assert.False(vm.HasTwoMotors);
+        Assert.False(vm.CanTurnOff);
+        Assert.Empty(vm.Intensity);
+        Assert.False(vm.HasIntensity);
+        Assert.False(vm.HasPatterns);
         Assert.Equal("Looking for a toy", vm.StatusTitle);
-        Assert.Equal(0, vm.Level1);
         Assert.False(vm.KeepAwake);
     }
 
@@ -241,7 +385,7 @@ public class MainViewModelTests
         // Two motors' levels and the toy's echo of each are four lines,
         // handed over no closer together than a fifth of a second.
         screen.Run(1);
-        vm.Level1 = 5;
+        screen.Control("Vibration 1").Value = 5;
         screen.Run(1);
         Assert.True(updates.Count is > 0 and <= 5, string.Join(" | ", updates));
         Assert.DoesNotContain("reload", updates);
@@ -252,7 +396,7 @@ public class MainViewModelTests
         // Closed, it takes nothing, and once opened again it takes everything.
         vm.LogExpanded = false;
         updates.Clear();
-        vm.Level1 = 7;
+        screen.Control("Vibration 1").Value = 7;
         screen.Run(1);
         Assert.Equal("", string.Join(" | ", updates));
         vm.LogExpanded = true;

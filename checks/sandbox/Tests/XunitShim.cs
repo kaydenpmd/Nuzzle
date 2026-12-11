@@ -21,8 +21,18 @@ namespace Xunit
         }
         public static void Equal<T>(T expected, T actual)
         {
-            if (!EqualityComparer<T>.Default.Equals(expected, actual))
-                throw new XunitException($"Assert.Equal() Failure\n  Expected: {expected}\n  Actual:   {actual}");
+            // xUnit compares two collections item by item, whatever their
+            // types, as it does for a list and a collection expression.
+            var same = expected is System.Collections.IEnumerable first && actual is System.Collections.IEnumerable second && expected is not string
+                ? first.Cast<object?>().SequenceEqual(second.Cast<object?>())
+                : EqualityComparer<T>.Default.Equals(expected, actual);
+            if (!same)
+                throw new XunitException($"Assert.Equal() Failure\n  Expected: {Show(expected)}\n  Actual:   {Show(actual)}");
+        }
+        public static void Empty(System.Collections.IEnumerable collection)
+        {
+            if (collection.Cast<object?>().Any())
+                throw new XunitException($"Assert.Empty() Failure: [{Show(collection)}]");
         }
         public static void Null(object? @object)
         {
@@ -43,6 +53,8 @@ namespace Xunit
             if (!actualString.Contains(expectedSubstring, StringComparison.Ordinal))
                 throw new XunitException($"Assert.Contains() Failure\n  Not found: {expectedSubstring}\n  In:        {actualString}");
         }
+        private static string? Show(object? value) =>
+            value is System.Collections.IEnumerable items and not string ? "[" + string.Join(", ", items.Cast<object?>()) + "]" : value?.ToString();
         public static void EndsWith(string expectedEndString, string actualString)
         {
             if (!actualString.EndsWith(expectedEndString, StringComparison.Ordinal))

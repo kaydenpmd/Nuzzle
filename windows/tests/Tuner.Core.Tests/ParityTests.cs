@@ -117,6 +117,58 @@ public class ParityTests
         }
     }
 
+    [Fact]
+    public void LovenseFeatures()
+    {
+        foreach (var (model, spec) in ParityData.LovenseFeatures)
+        {
+            var got = Features.Spec(Lovense.Features(model));
+            Assert.True(spec == got, $"\"{model}\": the model says {spec}, the C# says {got}");
+        }
+    }
+
+    /// <summary>The controls each list of features gets, in order.</summary>
+    [Fact]
+    public void Controls()
+    {
+        foreach (var (spec, want) in ParityData.Controls)
+        {
+            var got = string.Join(" | ", Features.Controls(Features.Parse(spec)).Select(c =>
+                $"{SessionRunner.LowerFirst(c.Role.ToString())} {c.Feature} \"{c.Title}\" {c.Steps} {c.Step} {c.Offset} \"{c.Unit}\""));
+            Assert.True(want == got, $"\"{spec}\":\n    the model: {want}\n    the C#:    {got}");
+        }
+    }
+
+    [Fact]
+    public void Values()
+    {
+        foreach (var (spec, position, reversed, value) in ParityData.Values)
+        {
+            var got = Features.Value(Features.Parse(spec)[0], position, reversed);
+            Assert.True(value == got, $"{spec} at {position}{(reversed ? ", reversed" : "")}: the model says {value}, the C# says {got}");
+        }
+    }
+
+    [Fact]
+    public void PercentValues()
+    {
+        foreach (var (spec, percent, value) in ParityData.PercentValues)
+        {
+            var got = Features.PercentValue(Features.Parse(spec)[0], percent);
+            Assert.True(value == got, $"{spec} at {percent}%: the model says {value}, the C# says {got}");
+        }
+    }
+
+    [Fact]
+    public void Texts()
+    {
+        foreach (var (spec, position, shown) in ParityData.Texts)
+        {
+            var got = Features.Text(Features.Controls(Features.Parse(spec))[0], position);
+            Assert.True(shown == got, $"{spec} at {position}: the model says \"{shown}\", the C# says \"{got}\"");
+        }
+    }
+
     /// <summary>
     /// Whole sessions with a toy, played to <see cref="Toy"/> and compared
     /// with what the model did, line by line. The three whose names start

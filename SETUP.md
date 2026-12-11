@@ -1,15 +1,15 @@
 # Nuzzle setup
 
-Nuzzle is a small remote for a Lovense toy, with an iPhone app and a Windows app. Each app finds the toy over Bluetooth and sends it commands directly, in place of the Lovense app. Everything stays on the phone or the PC.
+Nuzzle is a small remote for Lovense toys, with an iPhone app and a Windows app. Each app finds the toy over Bluetooth and sends it commands directly, in place of the Lovense app. Everything stays on the phone or the PC.
 
-It is written for the Edge 2, which has two motors. One-motor Lovense toys such as the Hush may work too, with one slider.
+It has been tried with the Edge 2, which has two motors. Other Lovense toys may work too, with a slider for each vibration motor.
 
-**Status on Dec 11, 2026.** The Windows app builds, and the owner has run it against their Edge 2. Both of those runs froze the window just after the toy turned off. Neither the fix for that nor any change since has run against the toy yet, the window rebuilt on Dec 6, 2026, included. The iPhone app has never been compiled or run. `CLAUDE.md` says what is checked and what isn't.
+**Status on Dec 11, 2026.** The Windows app builds, and it has run against an Edge 2 twice. Both runs froze the window just after the toy turned off. Neither the fix for that nor any change since has run against the toy yet, the window rebuilt on Dec 6, 2026, and the screen built from the toy's features on Dec 11, 2026, included. The iPhone app has never been compiled or run. `CLAUDE.md` says what is checked and what isn't.
 
 ## Features
 
 - It finds the toy by its Bluetooth name and connects by itself.
-- A slider per motor sets a level from 0 to 20, and a switch moves both sliders together.
+- The screen builds itself from what the toy can do. A Lovense toy gets a slider for each motor, from 0 to 20, and a switch that moves them all together. The demo's pretend toys show the controls that other toys would get, such as rotation, an air pump, oscillation, heat and strokes.
 - Four patterns, Steady, Pulse, Wave and Climb, each with a cycle length you can change.
 - A Stop button stays in reach. On Windows, Esc presses Stop too.
 - The window shows the battery level and has a "Turn toy off" button. A log keeps everything sent to the toy and everything it said back, to share on the iPhone or copy on Windows.
@@ -25,7 +25,7 @@ dotnet run --project windows/src/Tuner -- --demo
 dotnet run --project windows/src/Tuner
 ```
 
-The first command builds everything. The second builds Tuner.Core and its tests and runs the tests, but doesn't build the window. The third opens the window against a pretend toy and doesn't use Bluetooth. Add `--demo-toy hush` for a one-motor toy. The fourth looks for a real toy. Turn the toy on, and the app finds it within a few seconds.
+The first command builds everything. The second builds Tuner.Core and its tests and runs the tests, but doesn't build the window. The third opens the window against a pretend toy and doesn't use Bluetooth. Add `--demo-toy hush` for a toy with one motor, or `nora`, `max`, `keon` or `vibsiren` in place of `hush` for toys with other controls. The fourth looks for a real toy. Turn the toy on, and the app finds it within a few seconds.
 
 `--theme light` or `--theme dark` overrides Windows' own mode. `--screenshot shot.png` draws the window with the pretend toy into a picture and never shows it on screen. `CLAUDE.md` lists its other options.
 
@@ -51,7 +51,7 @@ The iPhone app builds the way Ammy does, with no Mac.
 
 The iPhone app writes everything it does to `nuzzle.log`, which the Files app shows under **On My iPhone**, in the app's folder.
 
-The **Screens** workflow builds the app and photographs its screen in iOS simulators, an iPhone SE and an iPhone 17e, in dark mode and in light. A simulator has no Bluetooth, so most of its pictures are of a pretend toy, which the app shows when it's opened with `-demo`. The workflow runs only when someone starts it from the Actions tab or with `gh workflow run screens.yml`, and the pictures are in the run's Artifacts.
+The **Screens** workflow builds the app and photographs its screen in iOS simulators, an iPhone SE and an iPhone 17e, in dark mode and in light. A simulator has no Bluetooth, so most of its pictures are of pretend toys, which the app shows when it's opened with `-demo`. `-demo-toy` picks the same ones as on Windows. The workflow runs only when someone starts it from the Actions tab or with `gh workflow run screens.yml`, and the pictures are in the run's Artifacts.
 
 ## Build costs
 
@@ -86,10 +86,10 @@ The Windows app's name, where a person sees it:
 
 ## Stopping it
 
-- **Stop** sets every motor to zero at once.
+- **Stop** sets every slider to zero and turns every switch off, at once.
 - **The toy's own button always works**, whatever the phone or the PC is doing.
 - When the toy turns off, from its button or from "Turn toy off", the app ends the connection and goes back to looking for a toy.
-- If the connection drops, the app sets its sliders back to zero. A reconnect then never starts the toy by itself. The toy may keep its last level until its button is pressed. Nobody has checked that yet.
+- If the connection drops, the app sets its sliders back to zero and turns its switches off. A reconnect then never starts the toy by itself. The toy may keep its last level until its button is pressed. Nobody has checked that yet.
 - On Windows, closing the window stops the toy first. If the app ends some other way, such as from Task Manager, after an error or in a power cut, it doesn't send anything, and the toy's button is what stops the toy.
 
 ## How it works
@@ -100,9 +100,10 @@ Lovense toys take plain-text commands over Bluetooth LE. The app writes a comman
 | --- | --- | --- |
 | The protocol: names, services, commands, replies | `Lovense.swift` | `Tuner.Core/Lovense.cs` |
 | Pattern shapes, as plain math | `VibePattern.swift` | `Tuner.Core/VibePattern.cs` |
+| What the toy can do, and the control each part gets | `Features.swift` | `Tuner.Core/Features.cs` |
 | What is sent to the toy, and when | `Toy.swift` | `Tuner.Core/Toy.cs` |
 | Bluetooth: scan, connect, carry bytes | `Toy.swift` | `Tuner/Bluetooth/WindowsRadio.cs` |
-| The screen | `ContentView.swift` | `Tuner.Core/MainViewModel.cs`, `Tuner/Views/MainView.xaml` |
+| The screen | `ContentView.swift` | `Tuner.Core/MainViewModel.cs`, `Tuner.Core/ControlViewModel.cs`, `Tuner/Views/MainView.xaml` |
 | Entry point | `TunerApp.swift` | `Tuner/App.xaml.cs` |
 
 ## If it doesn't work

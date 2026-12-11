@@ -30,7 +30,7 @@ namespace Tuner.Startup;
 /// collected and closes mid-render.
 ///
 /// The whole page is rendered, top to bottom, at the window's inside width.
-/// Mica can't be rendered, so the page gets the theme's solid base colour,
+/// Mica can't be rendered, so the page gets the theme's solid base color,
 /// which is what Windows shows where Mica is off.
 ///
 /// The pretend toy runs on a clock of its own, moved on by hand, so each phase
@@ -46,7 +46,7 @@ public static class Screenshot
         Window? window = null;
         try
         {
-            // A disconnected session renders, but wrongly (Issun, 12 Nov 2026:
+            // A disconnected session renders, but wrongly (Issun, Nov 12, 2026:
             // twice the size, with controls drawn in states they weren't in).
             // The picture would pass for the window, so refuse.
             if (SessionDisconnected())
@@ -182,8 +182,23 @@ public static class Screenshot
                 throw new InvalidOperationException("the pretend toy wasn't ready 3 seconds in");
             if (options.DemoPhase == DemoPhase.Running)
             {
-                viewModel.Level1 = 12;
-                viewModel.PatternIndex = Array.IndexOf(VibePatterns.All, VibePattern.Wave);
+                // Every slider three fifths of the way along, in whole steps,
+                // Top at 90 and Bottom at 10, and every switch on, so that
+                // every control shows a value.
+                foreach (var control in viewModel.Controls)
+                {
+                    if (control.IsSwitch)
+                        control.IsOn = true;
+                    else
+                        control.Value = control.Control.Role switch
+                        {
+                            ControlRole.Top => 90,
+                            ControlRole.Bottom => 10,
+                            _ => Math.Round(control.Maximum * 3 / 5 / control.StepFrequency) * control.StepFrequency,
+                        };
+                }
+                if (viewModel.HasPatterns)
+                    viewModel.PatternIndex = Array.IndexOf(VibePatterns.All, VibePattern.Wave);
                 Run(1);
             }
         }
@@ -194,7 +209,7 @@ public static class Screenshot
     }
 
     /// <summary>
-    /// The theme's solid base colour, what Windows shows where Mica is off.
+    /// The theme's solid base color, what Windows shows where Mica is off.
     /// Issun found the brush missing by its key in Windows Sandbox, so when the
     /// lookup fails, WinUI's own values for it are used (#202020 dark, #F3F3F3
     /// light) and the log says so.

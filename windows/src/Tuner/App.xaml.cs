@@ -25,12 +25,12 @@ public partial class App : Application
     /// <summary>
     /// What the file says of the window: what it shows of the toy, and what
     /// was asked of it. The view model's other properties only repeat these
-    /// or the toy's own log.
+    /// or the toy's own log. Each of the toy's controls has its own line
+    /// (<see cref="OnControlChanged"/>).
     /// </summary>
     private static readonly string[] Recorded =
     [
         nameof(MainViewModel.StatusTitle), nameof(MainViewModel.StatusDetail),
-        nameof(MainViewModel.Level1), nameof(MainViewModel.Level2), nameof(MainViewModel.Linked),
         nameof(MainViewModel.PatternIndex), nameof(MainViewModel.Period), nameof(MainViewModel.KeepAwake),
         nameof(MainViewModel.LogExpanded),
     ];
@@ -209,8 +209,35 @@ public partial class App : Application
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is { } name && Array.IndexOf(Recorded, name) >= 0)
-            Log.Write("[window] " + name + " = " + Convert.ToString(typeof(MainViewModel).GetProperty(name)?.GetValue(sender), CultureInfo.InvariantCulture));
+        if (sender is not MainViewModel viewModel)
+            return;
+        if (e.PropertyName is nameof(MainViewModel.Intensity) or nameof(MainViewModel.Stroke))
+        {
+            // A new set of controls, for a toy with other features.
+            var controls = e.PropertyName == nameof(MainViewModel.Intensity) ? viewModel.Intensity : viewModel.Stroke;
+            Log.Write("[window] " + e.PropertyName + " = " + (controls.Count > 0 ? string.Join(", ", controls.Select(control => control.Title)) : "none"));
+            foreach (var control in controls)
+                control.PropertyChanged += OnControlChanged;
+        }
+        else if (e.PropertyName is { } name && Array.IndexOf(Recorded, name) >= 0)
+        {
+            Log.Write("[window] " + name + " = " + Convert.ToString(typeof(MainViewModel).GetProperty(name)?.GetValue(viewModel), CultureInfo.InvariantCulture));
+        }
+    }
+
+    /// <summary>
+    /// A control's value, in the words the window shows: "Vibration 1 = 45%",
+    /// "Heat = On". A value the toy refused is written again as the control
+    /// is put back.
+    /// </summary>
+    private static void OnControlChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (sender is not ControlViewModel control)
+            return;
+        if (e.PropertyName == nameof(ControlViewModel.Value) && control.IsSlider)
+            Log.Write("[window] " + control.Title + " = " + control.ValueText);
+        else if (e.PropertyName == nameof(ControlViewModel.IsOn) && control.IsSwitch)
+            Log.Write("[window] " + control.Title + " = " + (control.IsOn ? "On" : "Off"));
     }
 
     /// <summary>

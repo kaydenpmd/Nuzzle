@@ -4,14 +4,16 @@ This file is the current state and the rules. Edit it to say what is true now, i
 
 ## What it is
 
-Nuzzle is a personal remote for a Lovense toy, written for the owner's Edge 2. It speaks the toy's Bluetooth LE protocol directly: no Lovense app, account or SDK. That is the point of it, so **don't add the Lovense SDK, the Lovense Remote/Connect APIs, or any network call.**
+Nuzzle is a personal remote for Lovense toys. It speaks their Bluetooth LE protocol directly: no Lovense app, account or SDK. That is the point of it, so **don't add the Lovense SDK, the Lovense Remote/Connect APIs, or any network call.**
+
+Its screen builds itself from what the toy can do, as "The screen" says. That is phase 1 of the plan the owner said yes to on Dec 11, 2026, for every toy Buttplug supports, with Buttplug's own Rust library inside both apps. "Not built" has the other phases.
 
 It is one app on two platforms, each with its own native screen:
 
 - **iPhone** (`ios/`): SwiftUI and Core Bluetooth. Built the way Ammy is: XcodeGen, GitHub Actions on a macOS runner, an unsigned IPA, and AltStore, SideStore or another way to sideload it.
 - **Windows** (`windows/`): C#, WinUI 3 and Windows' own Bluetooth API. Set up the way Issun is: .NET 9, Windows App SDK 2.6.5 and the same toolkit, a Core library with xUnit tests, one self-contained single-file `.exe`.
 
-There is no shared compiled code. The shared part is a few hundred lines (protocol, patterns, what to send when), written once in Swift and once in C#, and held together by the checks in `checks/`. See "Keeping the two apps in step".
+There is no shared compiled code. The shared part is the protocol, the rules for the toy's features, the patterns and what to send when, written once in Swift and once in C#, and held together by the checks in `checks/`. See "Keeping the two apps in step".
 
 The owner named the app Nuzzle on Dec 11, 2026. It was Tuner before, and the code keeps that name: the repository's folder, the solution, the projects, the namespaces, `TunerInfo` and `TunerApp`. Nobody sees those. SETUP.md's "The name" lists every place a person sees the name.
 
@@ -21,9 +23,9 @@ The owner named the app Nuzzle on Dec 11, 2026. It was Tuner before, and the cod
 
 | | Compiled | Run |
 |---|---|---|
-| `checks/model` (Python) | n/a | Yes, in the sandbox and on the PC: 59 tests, three of them Buttplug's own Lovense cases |
-| `windows/src/Tuner.Core` | Yes, by the real SDK | Yes: its 61 tests pass under `dotnet test` with the real xUnit, the 35 sessions against the model among them |
-| `windows/src/Tuner` (WinUI) | Yes, with 0 errors and 0 warnings. So does the workflow's single-file `.exe` | Yes, on Nov 29, 2026. The window opened, and every control that was used did what it should. **Both runs against the toy froze** just after the toy turned off. No change since has been run, the fix of Dec 4, 2026, included. The window rebuilt on Dec 6, 2026, and renamed on Dec 11, 2026, has only been drawn by `--screenshot` |
+| `checks/model` (Python) | n/a | Yes, on the PC: 75 tests, three of them Buttplug's own Lovense cases |
+| `windows/src/Tuner.Core` | Yes, by the real SDK | Yes: its 81 tests pass under `dotnet test` with the real xUnit, the 46 sessions against the model among them |
+| `windows/src/Tuner` (WinUI) | Yes, with 0 errors and 0 warnings. So does the workflow's single-file `.exe` | Yes, on Nov 29, 2026. The window opened, and every control that was used did what it should. **Both runs against the toy froze** just after the toy turned off. No change since has been run, the fix of Dec 4, 2026, included. The window rebuilt on Dec 6, 2026, renamed on Dec 11, 2026, and built from the toy's features the same day, has only been drawn by `--screenshot` |
 | `ios/` | **Never.** Syntax-only parse, which runs on the PC too | **Never**, and neither have its UI tests or the Screens workflow |
 | Either app against a toy | | Windows: yes, the Edge 2 on Nov 29, 2026 ("Seen on the owner's PC", below). iPhone: never |
 
@@ -40,19 +42,19 @@ dotnet run --project windows/src/Tuner -- --demo
 The projects target .NET 9. The PC builds them with the .NET 10 SDK (10.0.404), as it builds Issun, because neither repository has a `global.json`. So `LangVersion` latest means C# 14 on the PC, where the sandbox compiles the same code as C# 13. x64 only.
 
 - **`dotnet test` on the solution builds the tests and Tuner.Core and nothing else.** `dotnet build` is what builds the window. It puts the app in `windows/src/Tuner/bin/Debug/net9.0-windows10.0.22621.0/win-x64/`. `dotnet run --project` builds the project by itself, into `bin/x64/Debug/...`, as in Issun.
-- `--demo` runs the window against a pretend Edge, with no Bluetooth touched (`--demo-toy hush` for a one-motor toy). Without it the app starts looking for a real toy at once.
+- `--demo` runs the window against a pretend Edge, with no Bluetooth touched. Without it the app starts looking for a real toy at once. `--demo-toy` picks another pretend toy. `hush` is a Lovense toy with one motor. `nora`, `max`, `keon` and `vibsiren` have the features Buttplug's config gives the real toys, and say what they can do, as every toy will once Buttplug's library drives it. `DemoRadio.Pretend` lists their features.
 - **A session never puts a window on the owner's desktop.** That is Issun's rule, and it means a session never runs the app normally. It looks at the window with `--screenshot` instead, Issun's `Startup/Screenshot.cs` ported on Dec 6, 2026:
 
   ```
   windows/src/Tuner/bin/Debug/net9.0-windows10.0.22621.0/win-x64/Nuzzle.exe --screenshot shot.png --theme dark --demo-phase running
   ```
 
-  It plays the pretend toy to the phase asked for: `searching`, `ready` or `running`. `--expanded` opens the log, and `--demo-toy hush` is the one-motor toy. The window's content is laid out in a cloaked tool window that Windows never shows, and all of it is rendered at 1.25x to a PNG. A `.text.json` beside the PNG says where each piece of text is. It refuses a disconnected or locked session, where WinUI draws wrongly or not at all. Screenshots shown to the owner are dark. **WinUI's animated chevrons come out wrong in the render**: the arrow on an expander points up whatever its state. A probe on Dec 6, 2026, found the Log expander closed, with its icon in the state for closed, so the window itself is right. With the log open, the render also has a faint gray line under Copy, which falls 4 px across the card's width. Nobody knows yet whether the window has it.
+  It plays the pretend toy to the phase asked for: `searching`, `ready` or `running`. In `running` it moves every slider, turns every switch on and starts a pattern. `--expanded` opens the log, and `--demo-toy` picks the pretend toy, as with `--demo`. The window's content is laid out in a cloaked tool window that Windows never shows, and all of it is rendered at 1.25x to a PNG. A `.text.json` beside the PNG says where each piece of text is. It refuses a disconnected or locked session, where WinUI draws wrongly or not at all. Screenshots shown to the owner are dark. **WinUI's animated chevrons come out wrong in the render**: the arrow on an expander points up whatever its state. A probe on Dec 6, 2026, found the Log expander closed, with its icon in the state for closed, so the window itself is right. With the log open, the render also has a faint gray line under Copy, which falls 4 px across the card's width. Nobody knows yet whether the window has it.
 - The owner runs the app against the toy and says what happens, and the session reads the log.
 - **The log is `%LOCALAPPDATA%\Nuzzle\nuzzle.log`.** The runs from before the rename, those of Nov 29, 2026, among them, are in `%LOCALAPPDATA%\Tuner\tuner.log`. After any run, read the log before asking the owner what happened. "Rules" says what goes in it. A window that freezes writes nothing more, and a run that ends without "[window] closing" didn't close normally. Windows' Application log then has an "Application Hang" event (1002) for Nuzzle.exe, and `C:\ProgramData\Microsoft\Windows\WER\ReportArchive` has an `AppHang_Nuzzle.exe_...` folder whose `Report.wer` names what the window's thread waited on.
 - A start that fails ends the process with a message box that says where the log is (`App.FailToStart`). Left to the app's own error handler, it would leave a process with no window.
 - The first run against the real toy is the owner's. "Not yet checked on a real toy" lists what it settles.
-- The iPhone app has `-demo` too, for a simulator: a pretend Edge that is ready from the start and doesn't use Bluetooth. It answers DeviceType and the first Battery only. The Screens workflow, `.github/workflows/screens.yml`, builds the app and photographs it in iOS 27 simulators, an iPhone SE (3rd generation) and an iPhone 17e, in dark mode and in light, with and without `-demo`. `ios/TunerUITests/ScreenshotTests.swift` says what it photographs. It runs only when someone starts it, with `gh workflow run screens.yml`, because macOS minutes cost the most. It can't run until the repository is on GitHub.
+- The iPhone app has `-demo` too, for a simulator: a pretend Edge that is ready from the start and doesn't use Bluetooth. It answers DeviceType and the first Battery only. `-demo-toy` picks another pretend toy, with the Windows app's names and features. The Screens workflow, `.github/workflows/screens.yml`, builds the app and photographs it in iOS 27 simulators, an iPhone SE (3rd generation) and an iPhone 17e, in dark mode and in light, with and without `-demo`, and each other pretend toy at the top of its screen and scrolled to the end. `ios/TunerUITests/ScreenshotTests.swift` says what it photographs. It runs only when someone starts it, with `gh workflow run screens.yml`, because macOS minutes cost the most. It can't run until the repository is on GitHub.
 - Everything in `checks/` runs on the PC: the three `python` commands under "Keeping the two apps in step", `bash checks/sandbox/run.sh` (Git Bash has what it needs), and `dotnet run --project checks/stubcheck`, which needs the sandbox's build and `dotnet build`'s and compares the sandbox's stand-ins with the real Windows types. Run stubcheck after adding to `WindowsStubs.cs`.
 - `python checks/parse_swift.py ios` is the only check the Swift gets on the PC, a syntax parse only. It needs tree-sitter and tree-sitter-swift, installed for the user with pip, so run it without `python -I`, which leaves the user's packages out.
 - When the state changes, change the table above, and put what happened at the end of `HISTORY.md`.
@@ -62,7 +64,7 @@ The projects target .NET 9. The PC builds them with the .NET 10 SDK (10.0.404), 
 ```
 ios/
   project.yml                     XcodeGen spec; no .xcodeproj is committed
-  App/                            Lovense.swift, VibePattern.swift, Toy.swift, ContentView.swift, TunerApp.swift, LogFile.swift
+  App/                            Lovense.swift, Features.swift, VibePattern.swift, Toy.swift, ContentView.swift, TunerApp.swift, LogFile.swift
   TunerUITests/                   photographs the screen in a simulator, for screens.yml
 windows/
   Tuner.sln
@@ -95,18 +97,19 @@ The same thing in each place:
 | iPhone | Windows | Model |
 |---|---|---|
 | `Lovense.swift` | `Tuner.Core/Lovense.cs` | `model/lovense.py` |
+| `Features.swift` | `Tuner.Core/Features.cs` | `model/features.py` |
 | `VibePattern.swift` | `Tuner.Core/VibePattern.cs` | `model/vibe_pattern.py` |
 | `Toy.swift`, its logic | `Tuner.Core/Toy.cs`, `Outbox.cs` | `model/toy.py` |
 | `Toy.swift`, its two Core Bluetooth extensions | `Tuner/Bluetooth/WindowsRadio.cs` | none |
-| `ContentView.swift` | `Tuner.Core/MainViewModel.cs`, `Tuner/Views/MainView.xaml` | none |
+| `ContentView.swift` | `Tuner.Core/MainViewModel.cs`, `ControlViewModel.cs`, `Tuner/Views/MainView.xaml` | none |
 | `TunerApp.swift` | `Tuner/App.xaml.cs`, `MainWindow.cs` | none |
 | `LogFile.swift` | `Tuner/Platform/LogFile.cs` | none |
 
-On Windows the logic and the radio are separate classes so the logic can be tested: `WindowsRadio` reports `RadioEvent`s (found, connected, notified, ended...) and `Toy.HandleEvent` takes them. `DemoRadio` reports the same events for a pretend toy. `MainViewModel` is in Tuner.Core, where Issun keeps its view models beside the window, for the same reason.
+On Windows the logic and the radio are separate classes so the logic can be tested: `WindowsRadio` reports `RadioEvent`s, such as found, connected, notified and ended, and `Toy.HandleEvent` takes them. `DemoRadio` reports the same events for a pretend toy. A toy that says what it can do reports `Described`, with its features, and takes each value through `IRadio.Output`. Only the demos' pretend toys do so far. `MainViewModel`, and the `ControlViewModel` of each control, are in Tuner.Core, where Issun keeps its view models beside the window, for the same reason.
 
 ## Keeping the two apps in step
 
-**A change to the protocol, the patterns or what is sent when goes into the Swift, the C# and the model in the same commit.** The order that works:
+**A change to the protocol, the rules for features, the patterns or what is sent when goes into the Swift, the C# and the model in the same commit.** The order that works:
 
 1. Change `checks/model`, and its tests in `checks/tests/test_model.py`. Add or change a session in `checks/sessions.py` if behavior over time changed. `python -m unittest discover -s checks -t .`
 2. `python checks/generate_parity.py` rewrites `ParityData.cs`. On Windows it writes LF line endings where git checks the file out with CRLF, so `git status` lists the file as modified even when `git diff` is empty. `git add` or `git restore` clears that.
@@ -122,6 +125,18 @@ A change to one platform's screen needs no counterpart, but the two say the same
 - **Windows keeps the PC and screen awake while the toy is running** (`MainViewModel.KeepAwake`). The iPhone app only does it while a pattern runs.
 - Both apps queue writes in an outbox that drops a waiting level for a newer one. Windows' radio reports failed writes and gives up a connection after five in a row. While the app closes, it puts a failed write back (`Outbox.PutBack`). Core Bluetooth says nothing of failures, so on the iPhone writes wait in the outbox only while Core Bluetooth has no room (`canSendWriteWithoutResponse`).
 - A toy with no usable characteristics is given up at once on Windows; the iPhone app waits out its 15 seconds.
+
+## The screen
+
+Both apps build their controls from the toy's features, by the rules in `checks/model/features.py`. A feature is one part of the toy: its kind, by Buttplug's name for it, and the lowest and highest values it takes, as Buttplug's device config lists them. A Lovense toy's features come from its model (`Lovense.features`): a `vibrate` of 0 to 20 for each motor, and a `battery`.
+
+- The status card is the same for every toy. Turn toy off shows only for a toy that the app can turn off, which today means a Lovense toy.
+- Each part gets one control, in the config's order, titled for what it does and numbered when the toy has two of a kind. A battery is a reading, and shows in the status card.
+- Heat, light or spray that is only on or off gets a switch. Anything else gets a slider in the toy's own steps. A range longer than 100 gets 100 steps and shows as a percentage. Heat in degrees shows °C.
+- Linked motors shows first, for two or more vibration motors, and moves them all. A rotation that turns either way gets a Reverse rotation switch.
+- A stroker, `hw_position_with_duration` or `position`, gets a Stroke section with Speed, from 0 to 120 strokes a minute in steps of 5, and Top and Bottom, in percent. The pump moves it between them, one move every 30/speed seconds. A stroker's `oscillate` isn't shown.
+- Patterns move the vibration motors only, and show only for a toy that has them.
+- On Windows, one template in `MainView.xaml` draws every control, a switch as a SettingsCard with a ToggleSwitch and a slider as a card with the title, the value at its right and a Slider under them.
 
 ## The protocol, as verified
 
@@ -160,7 +175,8 @@ The Windows app:
 
 ## Not yet checked on a real toy
 
-- Which of `Vibrate1` / `Vibrate2` is the inside motor and which the outside one. The owner ran each alone at 20 on Nov 29, 2026, but doesn't know which end moved. On the next run with the toy, the owner is to move one slider alone and say which end moves. The sliders say "Motor 1" and "Motor 2" until then (`motorNames` in `ContentView.swift`, `FirstMotorTitle` and `SecondMotorTitle` in `MainViewModel.cs`).
+- Which of the Edge 2's motors is `Vibrate1` and which `Vibrate2`, the inside one or the outside one. Each ran alone at 20 on Nov 29, 2026, with nothing noted about which end moved. The screen calls them "Vibration 1" and "Vibration 2", as it calls any toy's two motors. Moving one slider alone, with Linked motors off, shows which.
+- The screen built from features, on the Edge 2. It should do what the old screen did, with the new titles.
 - That the toy keeps its last level when the connection drops. It has only left a connection by turning off. SETUP.md says it may.
 - That the window no longer freezes when the toy turns off (the fix of Dec 4, 2026).
 - The toy-logic changes of Dec 5, 2026, on the toy itself ("The protocol, as verified"), and the recheck's fixes of the same evening (HISTORY.md).
@@ -172,7 +188,7 @@ The Windows app:
 ## Rules
 
 - **Levels go out through the pump only**, ten times a second, changed values only. Never write from a slider: a fast drag would flood the toy. Stop calls the pump directly so it isn't a tick late.
-- **Only a ready toy can be given a level, and losing the toy zeroes the sliders**, so a reconnect can never start the toy on its own. Keep both.
+- **Only a ready toy can be given a level, and losing the toy zeroes every slider and turns every switch off**, so a reconnect can never start the toy on its own. Stop does the same. Keep all three.
 - **Stop is never disabled**, is outside the scroll area, and on Windows is also Esc.
 - iPhone: the pump timer stays in `.common` run loop mode (a default-mode timer stops while a finger drags a slider), and the Swift language mode stays 5.0 (`Toy` assumes main-thread delegate callbacks).
 - Windows: **everything runs on the window's thread.** `WindowsRadio` passes what Windows raises on other threads over with the dispatcher before touching anything, and `Toy` and `MainViewModel` have no locks because of it. Time is injected (`IClock`), as in Issun; tests use `ManualClock`.
@@ -197,7 +213,10 @@ Microsoft's rules apply to the Windows app and Apple's to the iPhone app (the de
 - The log's empty state is "Nothing yet", with no period, because it isn't a sentence.
 - On Windows, Copy's result shows beside it for 3 seconds: "Copied" or "Couldn't copy. Try again." Microsoft doesn't give a rule for a success message, so these are Issun's words, with a period where Issun has a dash.
 - On Windows, the Log row's description is "What was sent and received", and the About card is the app's name with the version beside it, as in Issun. Narrator reads the value of the Cycle slider as a bare number. The help text on the slider starts "Each cycle takes this many seconds." and goes on with the caption's sentence.
-- The switch that gives both motors one level is "Linked motors" on Windows and "Linked Motors" on the iPhone. Microsoft asks for one or two words for a toggle's label, preferably nouns.
+- The switch that gives all the vibration motors one level is "Linked motors" on Windows and "Linked Motors" on the iPhone. Microsoft asks for one or two words for a toggle's label, preferably nouns.
+- Each control is titled for what its part does: "Vibration", "Rotation", "Oscillation", "Air pump", "Heat", "Light" or "Spray", numbered when a toy has two of a kind, and "Reverse rotation" for a rotation that turns either way. The iPhone writes them title-style, "Air Pump" and "Reverse Rotation". Buttplug's own descriptions of a toy's parts aren't used, because a third of the features have one, they don't agree with each other, and some are explicit.
+- The Stroke section's sliders are "Speed", "Top" and "Bottom". A value shows as "12", "45%" or "70 per minute", and a temperature as "40 °C" on Windows and "40° C" on the iPhone. Microsoft writes a percentage with no space and doesn't cover Celsius, so Windows keeps its rule of a space before a unit. Apple writes a temperature as "104° F".
+- On Windows, Narrator reads Speed's help text, "Strokes per minute.", and a temperature's, "Degrees Celsius." On the iPhone, VoiceOver reads a temperature with its unit in full, "40 degrees Celsius", and the Stroke box's footnote is "Strokes run while this screen is showing.", as the Pattern box's is for patterns.
 - On the iPhone, switch rows and buttons are title-style ("Linked Motors", "Turn Toy Off"), as the rows in Apple's Settings are, because Apple gives no rule for a settings row's label. Status titles and details are sentence-style.
 - The Bluetooth purpose string says "The app", as Apple's own example does, so a rename doesn't touch it.
 - On the iPhone, denied Bluetooth has an "Open Settings" button, which opens the app's own page in Settings, because Apple says to give a button rather than directions. The log sheet closes with Apple's close button on iOS 26 and later, and with "Done" before that, because the sheet saves nothing.
@@ -220,7 +239,11 @@ The owner wants Claude to do the work: run the commands, commit, verify with a r
 
 - A tray icon, single-instance lock, self-install, an icon of any kind, a release step in either workflow. Issun has all of these to copy from.
 - A place in Kayden's Source, the owner's AltStore and SideStore source, beside Ammy and Albums. The owner asked for the iPhone app there on Dec 6, 2026, then chose to wait for its real name, because iOS treats a changed bundle ID as a different app. The name has been Nuzzle since Dec 11, 2026, with the bundle ID `com.local.nuzzle`, so its page would be `/app/nuzzle`. It goes in as an alpha, version 0.1, because it has never been compiled. It needs a public GitHub repository, which is the owner's to create, what kaydenpmd/apps' `PUBLISHING.md` lists under "Adding an app", an icon, and a run of the Screens workflow before the first release.
-- Support for every toy Buttplug supports, with a screen that adapts to what each toy can do. The owner asked for it on Dec 11, 2026, and a session started that day is planning it, for the owner's yes before any code.
+- Every toy Buttplug supports, in phases 2 to 4 of the plan of Dec 11, 2026, with Buttplug's own Rust library inside both apps. HISTORY.md's entry on phase 1 has the plan. Each phase lands by itself and is tried on the Edge 2.
+  - Phase 2: Rust on the PC, and a small Rust library of Tuner's own around Buttplug's, built with Buttplug's Bluetooth and serial parts only. A check in `checks/` fails if a network library gets in. The Windows app drives Lovense toys through it, and Buttplug's log lines go into the app's log. The old Lovense and Bluetooth code stays until a run on the toy passes.
+  - Phase 3: every Bluetooth toy in Buttplug's config on Windows, and its serial ones. The old Lovense code goes. Buttplug's license, and those of the Rust libraries it brings, go under About and into SETUP.md. As Buttplug's license asks, its name stays out of the app's name, any tagline and any store text. A pressure reading gets a card of its own.
+  - Phase 4: the iPhone, which first has to compile and run as it is. GitHub's macOS runner builds the library for iOS.
+  - Buttplug's API has no power-off and no raw writes, so Turn toy off goes with the Lovense code, unless Buttplug gains a way or the library reaches into Buttplug's internals. Buttplug doesn't act on the Edge 2's `POWEROFF`. It also reads the toy's first battery answer after power-on as 0%. The app goes on treating a first 0 as unknown.
 - Remembering the last toy and reconnecting without a scan (`retrievePeripherals` on the iPhone; on Windows, a toy that Windows itself is still connected to doesn't advertise and so is never found).
 - Patterns that keep running after the phone locks. The toy has built-in ones (`Preset:N;`, 0 stops) that run without the app.
 - Using the phone as the remote for a toy the PC is connected to. It would need a way in from the phone, which the no-network rule is there to stop short of; the owner's call, not a default.
@@ -232,8 +255,8 @@ The global CLAUDE.md's "Rechecks against new rules" lists the rules. Each line g
 
 - Writing rules for everything Claude writes, Nov 26, 2026: checked Dec 5, 2026, in CLAUDE.md, SETUP.md, the code comments and the log lines. HISTORY.md's entries and the commit messages stay as written.
 - One line per paragraph, Nov 18, 2026: checked Dec 5, 2026.
-- American dates, Dec 7, 2026: checked Dec 11, 2026, in CLAUDE.md and SETUP.md, with Kayden's PC's `convert_dates.py`. HISTORY.md's entries and the commit messages keep their dates, and so does the quoted HISTORY.md heading above. Neither app's interface text has a date. Left: the dates in code comments, which change with the next real change to that code, as the rule says, and the date of Buttplug's commit, which `from_buttplug.py` builds.
-- American spelling, Dec 11, 2026: checked Dec 11, 2026. CLAUDE.md's four British spellings and SETUP.md's one are American now. Neither app's interface text nor the log lines had any. Left: British spellings in code comments in `generate_parity.py`, `parity.py`, `vibe_pattern.py`, `App.xaml`, `WindowFit.cs`, `Screenshot.cs` and `MainView.xaml`, which change with the next real change to that code, and the test name `test_every_service_in_buttplugs_config_is_recognised`, which keeps its spelling, as names do.
+- American dates, Dec 7, 2026: checked Dec 11, 2026, in CLAUDE.md and SETUP.md, with Kayden's PC's `convert_dates.py`. HISTORY.md's entries and the commit messages keep their dates, and so does the quoted HISTORY.md heading above. Neither app's interface text has a date. Left: the dates in code comments in `WindowsStubs.cs`, `stubcheck/Program.cs`, `Platform/LogFile.cs` and `Tuner.csproj`, which change with the next real change to that code, as the rule says, and the date of Buttplug's commit, which `from_buttplug.py` builds. The files phase 1 changed have American dates.
+- American spelling, Dec 11, 2026: checked Dec 11, 2026. CLAUDE.md's four British spellings and SETUP.md's one are American now. Neither app's interface text nor the log lines had any. Left: British spellings in code comments in `App.xaml` and `WindowFit.cs`, which change with the next real change to that code, and the test name `test_every_service_in_buttplugs_config_is_recognised`, which keeps its spelling, as names do. Phase 1's changes the same day made the other five files American.
 - Hex colors written plain, Dec 7, 2026: checked Dec 11, 2026. CLAUDE.md, SETUP.md and README.md name no color by its hex code.
 - The `commit-msg` hook with vale-ai-tells, Nov 26, 2026: checked Dec 5, 2026. The hook is in `.git/hooks`.
 - Public-facing text is Claude's to write, Dec 5, 2026: checked Dec 5, 2026. SETUP.md was rewritten, and README.md is the name only.

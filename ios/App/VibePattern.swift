@@ -43,8 +43,10 @@ enum VibePattern: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The whole-number level to send for a slider at `base`.
+    /// The whole-number level to send for a slider at `base`, out of any
+    /// motor's range, under a pattern at `strength`, which is 0...1. Halves
+    /// round away from zero, as in the C# and the model.
     static func level(base: Int, strength: Double) -> Int {
-        Lovense.clamp(Int((Double(base) * strength).rounded()))
+        Int((Double(base) * strength).rounded())
     }
 }
