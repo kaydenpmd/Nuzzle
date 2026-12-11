@@ -1,0 +1,144 @@
+name: Publish to Kayden's Source
+
+# Every push to main that can change the iPhone app is a release, as in Ammy and Albums. This builds an IPA with build-ipa.yml and publishes it as a GitHub Release here, which hosts the file. Then it adds the build to Kayden's Source, the public/source.json in the private kaydenpmd/apps repository, which Cloudflare Pages serves at apps.kaydenpmd.net.
+#
+# Writing there takes the SOURCE_DEPLOY_KEY secret. It is an SSH deploy key that can push to kaydenpmd/apps and nothing else, titled "Nuzzle CI: publish to source.json" there. If it is ever removed or rotated, the Release still publishes and only the "Add to the source" step fails.
+#
+# MARKETING_VERSION in ios/project.yml is the only version number a human sets for the iPhone app. Leave it alone and every push publishes another build of the same version; the source keeps only the newest build of each version.
+
+on:
+  push:
+    branches: [main]
+    # Only what can change the .ipa. Albums lists what to ignore instead, but here the Windows app, the checks and the notes share the repository, and none of them changes the .ipa. Neither do the UI tests, as ios/project.yml says. A pattern that starts with ! has to come after the pattern it narrows.
+    paths:
+      - "ios/**"
+      - "!ios/TunerUITests/**"
+      - ".github/workflows/build-ipa.yml"
+      - ".github/workflows/publish-source.yml"
+  # To publish by hand, for example after editing source.config.json, which doesn't release on its own.
+  workflow_dispatch:
+
+# One publish at a time, in push order. Builds take different times, and build_source.py replaces a version's entry with whichever build arrives last, so two overlapping runs could put an older build back over a newer one. A run waiting behind another is replaced by a newer one, which is fine, because the newer run contains its commits.
+concurrency:
+  group: publish-source
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  # Only main is released. A by-hand run on another branch would otherwise publish that branch to every subscriber; to build one without releasing it, run build-ipa.yml by hand instead. The publish job needs this one, so GitHub skips it too.
+  build:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/build-ipa.yml
+
+  publish:
+    needs: build
+    # No Xcode from here on, and Linux minutes are the cheap ones.
+    runs-on: ubuntu-latest
+    env:
+      # GitHub Releases need a tag, and nothing reads it back. "ios-" keeps the iPhone app's tags apart from any the Windows app gets in this repository.
+      TAG: ios-v${{ needs.build.outputs.marketing }}-b${{ needs.build.outputs.build }}
+
+    steps:
+      # The whole history, because the changelog below looks for the newest commit that changed the app. In a shallow clone, the one commit there seems to change every path.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # The "-release" artifact, not the plain one. See the comment beside both uploads in build-ipa.yml.
+      - name: Download the .ipa built above
+        uses: actions/download-artifact@v7
+        with:
+          name: ${{ needs.build.outputs.name }}-release
+          path: dist
+
+      # Found by search rather than assumed from the name, so a change to the naming or to download-artifact can't lose the file. No `set -e` and no pipe into head, because both made Ammy's version of this step fail without saying why. Its publish-source.yml has the details.
+      - name: Locate the .ipa
+        id: ipa
+        run: |
+          set -u
+          ls -laR dist 2>/dev/null || echo "(no dist directory at all)"
+          FOUND=$(find dist -type f -name '*.ipa' -print -quit 2>/dev/null)
+          if [ -z "$FOUND" ]; then
+            echo "::error::No .ipa under dist/ after download. See the listing above."
+            exit 1
+          fi
+          echo "path=$FOUND" >> "$GITHUB_OUTPUT"
+          echo "Using $FOUND ($(stat -c%s "$FOUND") bytes)"
+
+      # A subscriber reads this under What's New. It is the message of the newest commit that changed the app, minus the trailers that are for git. Ammy and Albums take HEAD's message, but here a push often ends with a commit for the Windows app or for the notes.
+      - name: Write the changelog from the commit
+        run: |
+          set -euo pipefail
+          git log -1 --format='%B' -- ios ':!ios/TunerUITests' \
+            | grep -viE '^(Co-Authored-By|Claude-Session|Signed-off-by): ' \
+            > changelog.txt || true
+          if ! grep -q '[^[:space:]]' changelog.txt; then
+            echo "Version ${{ needs.build.outputs.marketing }} (build ${{ needs.build.outputs.build }})" > changelog.txt
+          fi
+          echo "--- changelog ---"
+          cat changelog.txt
+
+      # The Release hosts the .ipa, so it has to exist before the source points at it. An entry whose downloadURL 404s is worse than none. Every release is a prerelease while the app is an alpha.
+      - name: Create the GitHub Release
+        id: release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ env.TAG }}
+          name: ${{ env.TAG }}
+          body_path: changelog.txt
+          files: ${{ steps.ipa.outputs.path }}
+          fail_on_unmatched_files: true
+          prerelease: true
+
+      - name: Check out the source's repository, kaydenpmd/apps
+        uses: actions/checkout@v7
+        with:
+          repository: kaydenpmd/apps
+          ref: main
+          path: source-repo
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+
+      # The source's own build_source.py does the writing, so every app's entry is made the same way. It takes one config with the source-wide settings and one "app" block. The source-wide settings come from the source's config, and the app block from ours. The script leaves other apps' entries alone.
+      #
+      # Every app's CI pushes this same file, and Cloudflare Pages deploys each push. Each attempt starts from main's latest tip, and a push that is rejected because main moved in the meantime is tried again, never forced.
+      - name: Add to the source
+        working-directory: source-repo
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # GitHub's own address for the file the Release step uploaded, so the source can't point anywhere else.
+          DOWNLOAD_URL="${{ fromJSON(steps.release.outputs.assets)[0].browser_download_url }}"
+
+          for ATTEMPT in 1 2 3; do
+            git fetch -q origin main
+            git reset -q --hard origin/main
+
+            python3 scripts/build_source.py \
+              --config source.config.json \
+              --app-config "$GITHUB_WORKSPACE/source.config.json" \
+              --source public/source.json \
+              --ipa "$GITHUB_WORKSPACE/${{ steps.ipa.outputs.path }}" \
+              --version "${{ needs.build.outputs.marketing }}" \
+              --build-version "${{ needs.build.outputs.build }}" \
+              --download-url "$DOWNLOAD_URL" \
+              --changelog-file "$GITHUB_WORKSPACE/changelog.txt"
+
+            git add public/source.json
+            if git diff --quiet --cached; then
+              echo "source.json unchanged; nothing to push."
+              exit 0
+            fi
+            git commit -q -m "source: publish ${{ needs.build.outputs.app }} ${{ needs.build.outputs.marketing }} (build ${{ needs.build.outputs.build }})"
+            # Cloudflare Pages redeploys in a minute or two.
+            if git push -q origin HEAD:main; then
+              echo "Pushed to kaydenpmd/apps on attempt $ATTEMPT."
+              exit 0
+            fi
+            echo "kaydenpmd/apps' main moved, so the push was rejected. Trying again."
+            sleep 5
+          done
+          echo "::error::Couldn't push source.json to kaydenpmd/apps after 3 attempts."
+          exit 1

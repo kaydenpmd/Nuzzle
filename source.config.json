@@ -1,0 +1,22 @@
+{
+  "_comment": "This file has Nuzzle's listing in Kayden's Source, which is built in the private kaydenpmd/apps repository and served at apps.kaydenpmd.net. On every release, .github/workflows/publish-source.yml runs that repository's scripts/build_source.py with this file's 'app' block and the source-wide settings from that repository's source.config.json, and the script writes the listing into its public/source.json. So a fix here goes live with the next release. A push that touches only this file doesn't release, because publish-source.yml releases only for changes under ios/ and to the two workflows that build it. Run Publish to Kayden's Source by hand to publish it sooner. appPermissions lists the app's one privacy string, worded as in ios/project.yml, and no entitlements, because the app has none. Don't change bundleIdentifier: iOS treats a changed bundle ID as a different app.",
+
+  "app": {
+    "name": "Nuzzle",
+    "bundleIdentifier": "com.local.nuzzle",
+    "developerName": "kaydenpmd",
+    "subtitle": "Alpha remote for Lovense toys",
+    "localizedDescription": "Nuzzle connects to a Lovense toy over Bluetooth and sets how strongly each motor vibrates, by hand or in a pattern. It needs no Lovense app or account. This is an alpha. It has run in the iOS Simulator but hasn't been tried with a toy yet.",
+    "iconURL": "https://apps.kaydenpmd.net/nuzzle-icon.png?v=1",
+    "tintColor": "#0088FF",
+    "category": "lifestyle",
+    "minOSVersion": "17.0",
+    "screenshots": [],
+    "appPermissions": {
+      "entitlements": [],
+      "privacy": {
+        "NSBluetoothAlwaysUsageDescription": "The app uses Bluetooth to find your toy and send it the levels you set."
+      }
+    }
+  }
+}

@@ -1,20 +1,28 @@
 name: Build unsigned IPA
 
-# The same build Ammy uses (XcodeGen, then xcodebuild with signing off, then
-# Payload/ zipped into an .ipa for SideStore), without the release and
-# AltStore-source steps Ammy has on top.
+# The same build Ammy and Albums use: XcodeGen, then xcodebuild with signing off, then Payload/ zipped into an .ipa for SideStore and AltStore.
 #
 # The iOS app lives in ios/. Every run step below starts there.
 
 on:
-  push:
-    branches: [main]
-    # Only what can change the .ipa. A change to the Windows app or to the
-    # notes doesn't start a macOS build, which is the expensive kind.
-    paths:
-      - "ios/**"
-      - ".github/workflows/build-ipa.yml"
+  # No push trigger, because publish-source.yml calls this on every push that can change the app, so there's one build per push, as in Ammy and Albums.
+  #
+  # Kept so a build can be made by hand without releasing it.
   workflow_dispatch:
+  workflow_call:
+    outputs:
+      app:
+        description: "The app's name, as read out of ios/project.yml."
+        value: ${{ jobs.build.outputs.app }}
+      name:
+        description: "The artifact's name, which is also the .ipa's file name without the extension."
+        value: ${{ jobs.build.outputs.name }}
+      marketing:
+        description: "MARKETING_VERSION, as read out of ios/project.yml."
+        value: ${{ jobs.build.outputs.marketing }}
+      build:
+        description: "CURRENT_PROJECT_VERSION, which is the commit count (git rev-list --count HEAD)."
+        value: ${{ jobs.build.outputs.build }}
 
 defaults:
   run:
@@ -23,6 +31,12 @@ defaults:
 jobs:
   build:
     runs-on: macos-26
+
+    outputs:
+      app: ${{ steps.ver.outputs.app }}
+      name: ${{ steps.ver.outputs.name }}
+      marketing: ${{ steps.ver.outputs.marketing }}
+      build: ${{ steps.ver.outputs.build }}
 
     steps:
       # fetch-depth: 0 because the build number below is a commit count, and a
@@ -91,4 +105,15 @@ jobs:
           name: ${{ steps.ver.outputs.name }}
           path: ios/${{ steps.ver.outputs.name }}.ipa
           archive: false
+          if-no-files-found: error
+
+      # The same file again, with GitHub's normal archiving, for
+      # publish-source.yml to download. download-artifact unpacks an
+      # archive: false upload, and an .ipa is a zip, so that job would get
+      # Payload/ and no .ipa. Ammy learned this on Sept 18, 2026, after two
+      # failed releases.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.ver.outputs.name }}-release
+          path: ios/${{ steps.ver.outputs.name }}.ipa
           if-no-files-found: error
