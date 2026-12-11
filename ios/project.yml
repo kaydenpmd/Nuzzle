@@ -44,6 +44,8 @@ targets:
         # Keep this once the app is installed. iOS treats a changed bundle ID
         # as a different app.
         PRODUCT_BUNDLE_IDENTIFIER: com.local.nuzzle
+        # App/Assets.xcassets. scripts/make_icon.py draws its three icons.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # The only version number a human sets. The build number is a commit
         # count passed in by build-ipa.yml; the "1" is for local builds.
         MARKETING_VERSION: "0.1"
