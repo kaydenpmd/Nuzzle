@@ -4,7 +4,7 @@ This file is the current state and the rules. Edit it to say what is true now, i
 
 ## What it is
 
-Nuzzle is a personal remote for Lovense toys. It speaks their Bluetooth LE protocol directly: no Lovense app, account or SDK. That is the point of it, so **don't add the Lovense SDK, the Lovense Remote/Connect APIs, or any network call.**
+Nuzzle is a personal remote for Lovense toys, written for the owner's Edge 2. It speaks their Bluetooth LE protocol directly: no Lovense app, account or SDK. That is the point of it, so **don't add the Lovense SDK, the Lovense Remote/Connect APIs, or any network call.**
 
 Its screen builds itself from what the toy can do, as "The screen" says. That is phase 1 of the plan the owner said yes to on Dec 11, 2026, for every toy Buttplug supports, with Buttplug's own Rust library inside both apps. "Not built" has the other phases.
 
@@ -175,7 +175,7 @@ The Windows app:
 
 ## Not yet checked on a real toy
 
-- Which of the Edge 2's motors is `Vibrate1` and which `Vibrate2`, the inside one or the outside one. Each ran alone at 20 on Nov 29, 2026, with nothing noted about which end moved. The screen calls them "Vibration 1" and "Vibration 2", as it calls any toy's two motors. Moving one slider alone, with Linked motors off, shows which.
+- Which of the Edge 2's motors is `Vibrate1` and which `Vibrate2`, the inside one or the outside one. The owner ran each alone at 20 on Nov 29, 2026, but doesn't know which end moved. On the next run with the toy, the owner is to turn Linked motors off, move one slider alone and say which end moves. The screen calls them "Vibration 1" and "Vibration 2", as it calls any toy's two motors.
 - The screen built from features, on the Edge 2. It should do what the old screen did, with the new titles.
 - That the toy keeps its last level when the connection drops. It has only left a connection by turning off. SETUP.md says it may.
 - That the window no longer freezes when the toy turns off (the fix of Dec 4, 2026).
