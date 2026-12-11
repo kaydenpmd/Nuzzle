@@ -2,9 +2,9 @@
 
 Nuzzle is a small remote for Lovense toys, with an iPhone app and a Windows app. Each app finds the toy over Bluetooth and sends it commands directly, in place of the Lovense app. Everything stays on the phone or the PC.
 
-It has been tried with the Edge 2, which has two motors. Other Lovense toys may work too, with a slider for each vibration motor.
+It has been tried with the Edge 2, which has two motors. Vibration 1 is its inner motor, and Vibration 2 its outer one. Other Lovense toys may work too, with a slider for each vibration motor.
 
-**Status on Dec 11, 2026.** The Windows app builds, and it has run against an Edge 2 twice. Both runs froze the window just after the toy turned off. Neither the fix for that nor any change since has run against the toy yet, the window rebuilt on Dec 6, 2026, and the screen built from the toy's features on Dec 11, 2026, included. The iPhone app has never been compiled or run. `CLAUDE.md` says what is checked and what isn't.
+**Status on Dec 11, 2026.** The Windows app builds, and it has run against an Edge 2 three times. The runs on Nov 29, 2026, both froze the window just after the toy turned off. The run on Dec 11, 2026, with the screen built from the toy's features, didn't freeze. It showed one bug. Linked motors can turn itself off after the connection drops. The iPhone app has never been compiled or run. `CLAUDE.md` says what is checked and what isn't.
 
 ## Features
 

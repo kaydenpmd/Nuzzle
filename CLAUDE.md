@@ -19,15 +19,15 @@ The owner named the app Nuzzle on Dec 11, 2026. It was Tuner before, and the cod
 
 ## State on Dec 11, 2026
 
-**Everything was first written in a Linux sandbox, where only the Python model and Tuner.Core's tests could run.** The Windows side was built on the owner's PC on Nov 29, 2026, and run there the same morning, once as the demo and twice against the owner's Edge 2 (HISTORY.md). What is checked and what isn't:
+**Everything was first written in a Linux sandbox, where only the Python model and Tuner.Core's tests could run.** The Windows side was built on the owner's PC on Nov 29, 2026, and run there the same morning, once as the demo and twice against the owner's Edge 2. It ran against the Edge 2 again on Dec 11, 2026 (HISTORY.md). What is checked and what isn't:
 
 | | Compiled | Run |
 |---|---|---|
 | `checks/model` (Python) | n/a | Yes, on the PC: 75 tests, three of them Buttplug's own Lovense cases |
 | `windows/src/Tuner.Core` | Yes, by the real SDK | Yes: its 81 tests pass under `dotnet test` with the real xUnit, the 46 sessions against the model among them |
-| `windows/src/Tuner` (WinUI) | Yes, with 0 errors and 0 warnings. So does the workflow's single-file `.exe` | Yes, on Nov 29, 2026. The window opened, and every control that was used did what it should. **Both runs against the toy froze** just after the toy turned off. No change since has been run, the fix of Dec 4, 2026, included. The window rebuilt on Dec 6, 2026, renamed on Dec 11, 2026, and built from the toy's features the same day, has only been drawn by `--screenshot` |
+| `windows/src/Tuner` (WinUI) | Yes, with 0 errors and 0 warnings. So does the workflow's single-file `.exe` | Yes, against the Edge 2. **Both runs on Nov 29, 2026, froze** just after the toy turned off. On Dec 11, 2026, the build of 3281d67, with the screen built from the toy's features, ran for 37 minutes without a freeze, through four `POWEROFF`s and four dropped connections. The sliders, the patterns with their Cycle, Stop and Turn toy off did what they should. So did Linked motors, except after a drop ("The screen") |
 | `ios/` | **Never.** Syntax-only parse, which runs on the PC too | **Never**, and neither have its UI tests or the Screens workflow |
-| Either app against a toy | | Windows: yes, the Edge 2 on Nov 29, 2026 ("Seen on the owner's PC", below). iPhone: never |
+| Either app against a toy | | Windows: yes, the Edge 2 on Nov 29 and Dec 11, 2026 ("Seen on the owner's PC", below). iPhone: never |
 
 The repository's first commit, d7d4bb9, is the scaffold exactly as it left the cloud session, so everything since is a diff against it. It is on GitHub nowhere.
 
@@ -137,6 +137,7 @@ Both apps build their controls from the toy's features, by the rules in `checks/
 - A stroker, `hw_position_with_duration` or `position`, gets a Stroke section with Speed, from 0 to 120 strokes a minute in steps of 5, and Top and Bottom, in percent. The pump moves it between them, one move every 30/speed seconds. A stroker's `oscillate` isn't shown.
 - Patterns move the vibration motors only, and show only for a toy that has them.
 - On Windows, one template in `MainView.xaml` draws every control, a switch as a SettingsCard with a ToggleSwitch and a slider as a card with the title, the value at its right and a Slider under them.
+- **A bug on Windows**, seen on the Edge 2 on Dec 11, 2026. Linked motors turned itself off after each dropped connection that came while a motor ran. The template binds both its ToggleSwitch and its Slider two ways, the hidden one too, and ItemsRepeater reuses the cards of the old controls, so a reused slider's old level reaches the new control. On the Edge 2 that was the hidden slider in Linked motors' card. On a toy whose sliders have different ranges, it could start a part. HISTORY.md has the details.
 
 ## The protocol, as verified
 
@@ -154,34 +155,35 @@ From the owner's Edge 2 on Nov 29, 2026, and what both apps do about it since De
 
 - It advertises as `LVS-Edge`. It answers `DeviceType;` with `P:243:<address>`, firmware 243. Its services are 1800, 1801, 180A, `1D14D6EE-FD63-4FA1-BFA4-8F47B42119F0`, and the Lovense one, `50300001-0023-4BD4-BBD5-A6920E4C5653`.
 - It answers `Vibrate1:N;` and `Vibrate2:N;` with the command and a second semicolon (`Vibrate1:N;;`), never `OK;`. Both apps skip the empty reply between the two semicolons.
+- `Vibrate1` moves its inner motor and `Vibrate2` its outer one, the owner found on Dec 11, 2026. Buttplug's device config gives neither motor a description.
 - A `DeviceType;` answer's model code is one or two letters in both apps, as all 36 are that Buttplug's Lovense service UUIDs carry in their first two bytes. So the echo `Vibrate:N` that a one-motor toy would send isn't taken for a model. Whether a real one-motor toy echoes isn't known.
 - It says `POWEROFF;` as it turns off, from its button or from `PowerOff;`. After its button, Windows reported the disconnect 120 to 190 ms later. After the app's own `PowerOff;`, Windows hadn't reported it 8.75 seconds later. So both apps end the connection when they read `POWEROFF`: `abandon("Turned off")` in each, which on Windows calls `IRadio.Disconnect`.
-- After it had been switched off and on, its first `Battery;` answer was `s0` or `0`, three times out of three, and the next, a minute later, was real (78% and 58%). Both apps treat a first reading of 0 as not known yet and ask again 5 seconds later.
+- After it had been switched off and on, its first `Battery;` answer was `s0` or `0`, three times out of three, and the next, a minute later, was real (78% and 58%). Both apps treat a first reading of 0 as not known yet and ask again 5 seconds later. On Dec 11, 2026, a first 0 came three times, and the answer 5 seconds later was real each time.
+- On Dec 11, 2026, its `Battery;` answers had an `s` in front for six and a half minutes while the app ran nothing and the reading rose from 18% to 25%. So the `s` may not mean that the toy is busy.
 
-## Seen on the owner's PC, Nov 29, 2026
+## Seen on the owner's PC
 
-From the log of the three runs (HISTORY.md has the timeline). The Edge 2:
+From the logs of the three runs on Nov 29, 2026, and the run on Dec 11, 2026 (HISTORY.md has their timelines). The Edge 2:
 
-- Connecting took 1.1 to 2.6 seconds.
-- Every command sent while it was on came back, 7 to 170 ms later (median 65), with two motors changing ten times a second. No backlog built up.
+- Connecting took 1.1 to 2.6 seconds on Nov 29, 2026, and 1.3 to 4.0 seconds on Dec 11.
+- Every command sent while it was on came back, 7 to 170 ms later (median 65), with two motors changing ten times a second. No backlog built up. On Dec 11, 2026, it echoed all 1,961 levels sent, with a median of 76 ms and at most 243 ms.
 - `Battery;` came back in 30 to 85 ms: `82`, or `s75` while a pattern ran.
+- On Dec 11, 2026, with its battery at 14 to 31%, the connection dropped four times without a `POWEROFF`, three times with both motors at 20. Windows reported two of the drops 9 and 10 seconds after a `Battery;` that the toy never answered. The toy was advertising again within 3 seconds of each drop.
 
 The Windows app:
 
 - The window is 480 by 780 epx inside: 720 by 1170 px at 150%.
 - The pattern picker settles. Each click reports -1 before the new index, and `MainViewModel.PatternIndex` answers the -1 by pushing the old index back first. It ended on the clicked pattern every time.
-- The window froze twice, each time just after the toy turned off, and the owner had to close it. Disposing Windows' Bluetooth objects on the window's thread was the cause ("Rules").
+- The window froze twice on Nov 29, 2026, each time just after the toy turned off, and the owner had to close it. Disposing Windows' Bluetooth objects on the window's thread was the cause ("Rules"). On Dec 11, 2026, the window kept responding through four `POWEROFF`s, one of them from Turn toy off. Each of that run's 13 releases took 102 to 104 ms on the thread pool.
+- On Dec 11, 2026, the app sent each motor 0 within 150 ms of the toy being ready, at every connection.
 - The PC has Bluetooth LE through a TP-Link USB adapter. The toy isn't paired in Windows, and doesn't need to be.
 
 ## Not yet checked on a real toy
 
-- Which of the Edge 2's motors is `Vibrate1` and which `Vibrate2`, the inside one or the outside one. The owner ran each alone at 20 on Nov 29, 2026, but doesn't know which end moved. On the next run with the toy, the owner is to turn Linked motors off, move one slider alone and say which end moves. The screen calls them "Vibration 1" and "Vibration 2", as it calls any toy's two motors.
-- The screen built from features, on the Edge 2. It should do what the old screen did, with the new titles.
-- That the toy keeps its last level when the connection drops. It has only left a connection by turning off. SETUP.md says it may.
-- That the window no longer freezes when the toy turns off (the fix of Dec 4, 2026).
-- The toy-logic changes of Dec 5, 2026, on the toy itself ("The protocol, as verified"), and the recheck's fixes of the same evening (HISTORY.md).
+- That the toy keeps its last level when the connection drops. On Dec 11, 2026, it dropped three times with both motors at 20, and the log can't say what the toy did before the app reconnected and sent 0. SETUP.md says it may.
+- Closing the window while the toy runs, with the fixes from the recheck on the evening of Dec 5, 2026 (HISTORY.md). On Dec 11, 2026, the toy was already off when the window closed.
 - How long Windows takes to notice a toy that goes without saying `POWEROFF`, as one whose battery runs out would. The log's `[radio]` lines say when Windows reports each change.
-- Copy and Esc in the Windows app.
+- Copy and Esc in the Windows app. The log writes the same line for Esc as for a click on Stop.
 - The Windows window rebuilt on Dec 6, 2026: Narrator's announcements and headings, the keyboard in the log box, and focus moving to the log's header when the toy goes.
 - Anything on the iPhone.
 
