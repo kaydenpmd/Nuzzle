@@ -50,7 +50,7 @@ public partial class App : Application
         // stamp says when.
         var args = Environment.GetCommandLineArgs().Skip(1).ToArray();
         _options = StartupOptions.Parse(args);
-        Log.Write("==== Tuner " + TunerInfo.Display + ", commit " + TunerInfo.Commit
+        Log.Write("==== Nuzzle " + TunerInfo.Display + ", commit " + TunerInfo.Commit
             + ", UTC" + DateTimeOffset.Now.ToString("zzz", CultureInfo.InvariantCulture)
             + ", options: " + (args.Length > 0 ? string.Join(" ", args) : "none"));
         Log.Write("[app] " + Environment.OSVersion.VersionString + ", .NET " + Environment.Version + ", " + Environment.ProcessPath);
@@ -88,7 +88,7 @@ public partial class App : Application
         // the file is closed here, with the error in it.
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
-            Log.Error("unexpected error on another thread, Tuner is closing", e.ExceptionObject as Exception);
+            Log.Error("unexpected error on another thread, Nuzzle is closing", e.ExceptionObject as Exception);
             Log.Close();
         };
         // A task that failed with nobody waiting for it. Nothing stops.
@@ -194,7 +194,7 @@ public partial class App : Application
     {
         Log.Error("couldn't start", exception);
         Log.Close();
-        Native.MessageBoxW(0, "Tuner couldn't start.\n\n" + exception.Message + "\n\nThe details are in " + Log.FilePath + ".", "Tuner", Native.MB_ICONERROR);
+        Native.MessageBoxW(0, "Nuzzle couldn't start.\n\n" + exception.Message + "\n\nThe details are in " + Log.FilePath + ".", "Nuzzle", Native.MB_ICONERROR);
         Environment.Exit(1);
     }
 

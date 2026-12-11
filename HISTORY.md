@@ -1,6 +1,6 @@
 # History
 
-How Tuner got the way it is: what was tried, read, measured or decided, with dates. `CLAUDE.md` holds what is true now and the rules; the story goes here, newest at the end.
+How Nuzzle got the way it is: what was tried, read, measured or decided, with dates. It was called Tuner until Dec 11, 2026, so the entries before that say Tuner. `CLAUDE.md` holds what is true now and the rules; the story goes here, newest at the end.
 
 ## 28 Nov 2026, early morning: the iPhone scaffold
 
@@ -157,3 +157,21 @@ Nothing in Tuner changed but these notes. CLAUDE.md's "Not built" says what Tune
 ## 7 Dec 2026: AltStore beside SideStore
 
 During the recheck of Ammy and Albums, the owner corrected a proposal that named SideStore alone: "don't name just sidestore. altstore and other sideloading methods exist too. in fact most people are probably using altstore currently". SETUP.md's install step named SideStore alone too. It now names AltStore, SideStore and any other way to sideload an app, and so does CLAUDE.md's line on how the iPhone app is built. The same correction gave the design library's interface-text rulebook a rule, "Ways to install", so the rulebook's version moved to 7 Dec 2026, and CLAUDE.md's "Checked against" records the check against it.
+
+## Dec 11, 2026: the name Nuzzle
+
+The owner asked for name ideas. The first ones kept to the reason SETUP.md gave for "Tuner", a name that doesn't say what the app is for on a Home Screen or a taskbar. The owner turned them down: "oh fuck all those i don't want to avoid being explicit give me cute stuff". They liked the butt and bakery ideas, didn't want a name about their own toy, and asked for soft names. They liked Mochi, then wrote "GIMME NUZZLE", and said yes to renaming the app Nuzzle.
+
+Web searches that day found Mochi already in use for sex toys: Satisfyer's Mochi, Doc Johnson's Mochi Mushroom Vibe and Loveline's Mochi Mini. None of them found a toy called Nuzzle.
+
+In the same conversation the owner asked for every toy that Buttplug supports, with a screen that adapts to each one: "i think i want everything from buttplug to be supported because that sounds fun and easy and gives the app more of a purpose. and i want to see how we can make ui that can adapt". They chose a session of its own for it, which plans first and waits for the owner's yes before any code.
+
+Everything a person sees says Nuzzle now: the window's title, the page's title and the About card on Windows, the message box for a start that fails, the `.exe` and its Company, Product and Description fields, the Home Screen name, the first line of each log, the log's folder and file, and the name of the Windows workflow's artifact. The bundle ID is `com.local.nuzzle`, in the form of Ammy's `com.local.ammy` and Albums' `com.local.albums`, so a page in Kayden's Source would be `/app/nuzzle`.
+
+The code keeps Tuner: the repository's folder, the solution, the projects, the namespaces, `TunerInfo`, `TunerApp`, `TunerBuild`, `TunerCommit` and the sandbox's assemblies. Renaming those would change almost every file, and nobody sees them.
+
+The Windows log is now `%LOCALAPPDATA%\Nuzzle\nuzzle.log`. The app doesn't move the old file, so the runs of Nov 29, 2026, stay in `%LOCALAPPDATA%\Tuner\tuner.log`.
+
+The stub check leaves out every assembly whose name starts with Tuner, because the sandbox's stand-ins are in assemblies named Tuner and Tuner.Core. It now loads the app's own Nuzzle.dll with the real assemblies. That does no harm, because it compares only the types outside the app's own namespaces.
+
+All the checks passed after the rename. `dotnet build` gave 0 errors and 0 warnings, and the 61 tests passed. The model's 59 tests passed, `parity.py` found the three in step, `generate_parity.py` wrote `ParityData.cs` with no change, and all 7 Swift files parsed. The sandbox build and the stub check passed. `--screenshot` drew the window with Nuzzle as its title and in the About card. A single-file publish, made as `build-windows.yml` makes it, gave `Nuzzle.exe`, with Nuzzle as its Company, Product and Description. Nobody has run the renamed app on the desktop or against the toy, and the iPhone app has still never been compiled.

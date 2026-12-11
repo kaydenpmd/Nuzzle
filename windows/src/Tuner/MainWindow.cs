@@ -17,6 +17,6 @@ public sealed class MainWindow : Window
     public MainWindow(MainViewModel viewModel)
     {
         Content = new MainView(viewModel);
-        WindowFit.Prepare(this, "Tuner", ClientWidth, 780, 360, 420);
+        WindowFit.Prepare(this, "Nuzzle", ClientWidth, 780, 360, 420);
     }
 }

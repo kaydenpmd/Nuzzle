@@ -25,7 +25,7 @@ public static class TunerInfo
     public static string Display => Build > 0 ? $"{Version} ({Build})" : $"{Version} (dev)";
 
     /// <summary>The toy log's first line, in the app and in a screenshot.</summary>
-    public static string LogTitle(bool demo) => "Tuner " + Display + (demo ? ", with a pretend toy" : "");
+    public static string LogTitle(bool demo) => "Nuzzle " + Display + (demo ? ", with a pretend toy" : "");
 
     private static string? Metadata(string key) =>
         Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == key)?.Value;

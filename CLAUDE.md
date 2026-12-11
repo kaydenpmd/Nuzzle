@@ -4,7 +4,7 @@ This file is the current state and the rules. Edit it to say what is true now, i
 
 ## What it is
 
-Tuner is a personal remote for a Lovense toy, written for the owner's Edge 2. It speaks the toy's Bluetooth LE protocol directly: no Lovense app, account or SDK. That is the point of it, so **don't add the Lovense SDK, the Lovense Remote/Connect APIs, or any network call.**
+Nuzzle is a personal remote for a Lovense toy, written for the owner's Edge 2. It speaks the toy's Bluetooth LE protocol directly: no Lovense app, account or SDK. That is the point of it, so **don't add the Lovense SDK, the Lovense Remote/Connect APIs, or any network call.**
 
 It is one app on two platforms, each with its own native screen:
 
@@ -13,7 +13,9 @@ It is one app on two platforms, each with its own native screen:
 
 There is no shared compiled code. The shared part is a few hundred lines (protocol, patterns, what to send when), written once in Swift and once in C#, and held together by the checks in `checks/`. See "Keeping the two apps in step".
 
-## State on 6 Dec 2026
+The owner named the app Nuzzle on Dec 11, 2026. It was Tuner before, and the code keeps that name: the repository's folder, the solution, the projects, the namespaces, `TunerInfo` and `TunerApp`. Nobody sees those. SETUP.md's "The name" lists every place a person sees the name.
+
+## State on Dec 11, 2026
 
 **Everything was first written in a Linux sandbox, where only the Python model and Tuner.Core's tests could run.** The Windows side was built on the owner's PC on 29 Nov 2026 and run there the same morning, once as the demo and twice against the owner's Edge 2 (HISTORY.md). What is checked and what isn't:
 
@@ -21,7 +23,7 @@ There is no shared compiled code. The shared part is a few hundred lines (protoc
 |---|---|---|
 | `checks/model` (Python) | n/a | Yes, in the sandbox and on the PC: 59 tests, three of them Buttplug's own Lovense cases |
 | `windows/src/Tuner.Core` | Yes, by the real SDK | Yes: its 61 tests pass under `dotnet test` with the real xUnit, the 35 sessions against the model among them |
-| `windows/src/Tuner` (WinUI) | Yes, with 0 errors and 0 warnings. So does the workflow's single-file `.exe` | Yes, on 29 Nov 2026. The window opened, and every control that was used did what it should. **Both runs against the toy froze** just after the toy turned off. No change since has been run, the fix of 4 Dec 2026 included. The window rebuilt on 6 Dec 2026 has only been drawn by `--screenshot` |
+| `windows/src/Tuner` (WinUI) | Yes, with 0 errors and 0 warnings. So does the workflow's single-file `.exe` | Yes, on 29 Nov 2026. The window opened, and every control that was used did what it should. **Both runs against the toy froze** just after the toy turned off. No change since has been run, the fix of 4 Dec 2026 included. The window rebuilt on 6 Dec 2026, and renamed on Dec 11, 2026, has only been drawn by `--screenshot` |
 | `ios/` | **Never.** Syntax-only parse, which runs on the PC too | **Never**, and neither have its UI tests or the Screens workflow |
 | Either app against a toy | | Windows: yes, the Edge 2 on 29 Nov 2026 ("Seen on the owner's PC", below). iPhone: never |
 
@@ -42,12 +44,12 @@ The projects target .NET 9. The PC builds them with the .NET 10 SDK (10.0.404), 
 - **A session never puts a window on the owner's desktop.** That is Issun's rule, and it means a session never runs the app normally. It looks at the window with `--screenshot` instead, Issun's `Startup/Screenshot.cs` ported on 6 Dec 2026:
 
   ```
-  windows/src/Tuner/bin/Debug/net9.0-windows10.0.22621.0/win-x64/Tuner.exe --screenshot shot.png --theme dark --demo-phase running
+  windows/src/Tuner/bin/Debug/net9.0-windows10.0.22621.0/win-x64/Nuzzle.exe --screenshot shot.png --theme dark --demo-phase running
   ```
 
   It plays the pretend toy to the phase asked for: `searching`, `ready` or `running`. `--expanded` opens the log, and `--demo-toy hush` is the one-motor toy. The window's content is laid out in a cloaked tool window that Windows never shows, and all of it is rendered at 1.25x to a PNG. A `.text.json` beside the PNG says where each piece of text is. It refuses a disconnected or locked session, where WinUI draws wrongly or not at all. Screenshots shown to the owner are dark. **WinUI's animated chevrons come out wrong in the render**: the arrow on an expander points up whatever its state. A probe on 6 Dec 2026 found the Log expander closed, with its icon in the state for closed, so the window itself is right. With the log open, the render also has a faint grey line under Copy, which falls 4 px across the card's width. Nobody knows yet whether the window has it.
 - The owner runs the app against the toy and says what happens, and the session reads the log.
-- **The log is `%LOCALAPPDATA%\Tuner\tuner.log`.** After any run, read it before asking the owner what happened. "Rules" says what goes in it. A window that freezes writes nothing more, and a run that ends without "[window] closing" didn't close normally. Windows' Application log then has an "Application Hang" event (1002) for Tuner.exe, and `C:\ProgramData\Microsoft\Windows\WER\ReportArchive` has an `AppHang_Tuner.exe_...` folder whose `Report.wer` names what the window's thread waited on.
+- **The log is `%LOCALAPPDATA%\Nuzzle\nuzzle.log`.** The runs from before the rename, those of Nov 29, 2026, among them, are in `%LOCALAPPDATA%\Tuner\tuner.log`. After any run, read the log before asking the owner what happened. "Rules" says what goes in it. A window that freezes writes nothing more, and a run that ends without "[window] closing" didn't close normally. Windows' Application log then has an "Application Hang" event (1002) for Nuzzle.exe, and `C:\ProgramData\Microsoft\Windows\WER\ReportArchive` has an `AppHang_Nuzzle.exe_...` folder whose `Report.wer` names what the window's thread waited on.
 - A start that fails ends the process with a message box that says where the log is (`App.FailToStart`). Left to the app's own error handler, it would leave a process with no window.
 - The first run against the real toy is the owner's. "Not yet checked on a real toy" lists what it settles.
 - The iPhone app has `-demo` too, for a simulator: a pretend Edge that is ready from the start and doesn't use Bluetooth. It answers DeviceType and the first Battery only. The Screens workflow, `.github/workflows/screens.yml`, builds the app and photographs it in iOS 27 simulators, an iPhone SE (3rd generation) and an iPhone 17e, in dark mode and in light, with and without `-demo`. `ios/TunerUITests/ScreenshotTests.swift` says what it photographs. It runs only when someone starts it, with `gh workflow run screens.yml`, because macOS minutes cost the most. It can't run until the repository is on GitHub.
@@ -177,19 +179,19 @@ The Windows app:
 - Windows: **the one exception is giving Windows' Bluetooth objects back.** `WindowsRadio.ReleaseAsync` tells the window first and then disposes them on the thread pool, after turning off `MaintainConnection`. It waits at most 5 seconds. Disposed on the window's thread, they froze the window twice on 29 Nov 2026. Windows' hang reports say AppHangXProcB1, waiting on svchost.exe. Bleak's Windows backend says closing a GATT service sometimes never returns.
 - Windows: anything put on the wire or parsed uses the invariant culture.
 - Windows: **everything the app does goes in the log file**, in every build and in the demo. Each run starts with a header (version, build, commit, time zone, options). After it come every line of the toy's log, what the window showed, what was asked of it and which buttons were pressed (`[window]`), what the app did (`[app]`), and every error with where it was thrown (`[error]`). **A new thing the app does gets a line.** Anything in the app can call `App.Log`. How it is put together:
-  - `Platform/LogFile.cs` writes on a thread of its own, so the window's thread never waits for the disk. It opens the file for appending only, so two copies of Tuner can share it, and it moves the file to `tuner.log.old` past 5 MB.
+  - `Platform/LogFile.cs` writes on a thread of its own, so the window's thread never waits for the disk. It opens the file for appending only, so two copies of the app can share it, and it moves the file to `nuzzle.log.old` past 5 MB.
   - `Tuner.Core` has no code for the file. `App` writes each of the toy's lines to the file as `ToyLog.Added` reports it. The file keeps the order things happened in.
   - `WindowsRadio` hands every exception it catches to a callback, which `App` points at `Log.Error`, because its events have only the exception's message. Its `note` lines (`[radio]`) say when Windows reports each change to a connection, and when each release started and finished. A release that runs out of time is an `[error]` that says which step it was on.
   - Stop, Turn toy off and Copy go through `MainView`'s own code, which **acts on the press first and writes the line after**. Keep that order, so that nothing stands between Stop and the stop.
-- iPhone: **everything the app does goes in `tuner.log`** too (`LogFile.swift`, since 6 Dec 2026). The file is in the app's Documents folder, and the Files app shows it under On My iPhone. Each run starts with a header (version, build, time zone, iOS version, options). After it come every line of the toy's log, what the screen showed and which buttons were pressed (`[screen]`, with the Windows app's names and values), and what the app did (`[app]`). It writes on a queue of its own and synchronizes the file at most once a second. Buttons are acted on first and logged after, as on Windows. **A new thing the app does gets a line** here too.
-- Interface text is plain and names nothing explicit. The app's name is bland on purpose. Both apps' wording was checked against the rulebook on 5 Dec 2026 ("Interface text", below). Neither screen has had a look audit of its own. Since 6 Dec 2026 the Windows window has Issun's layout, with the fixes from Issun's look audit of 27 Nov 2026 (`MainView.xaml` says which).
+- iPhone: **everything the app does goes in `nuzzle.log`** too (`LogFile.swift`, since 6 Dec 2026). The file is in the app's Documents folder, and the Files app shows it under On My iPhone. Each run starts with a header (version, build, time zone, iOS version, options). After it come every line of the toy's log, what the screen showed and which buttons were pressed (`[screen]`, with the Windows app's names and values), and what the app did (`[app]`). It writes on a queue of its own and synchronizes the file at most once a second. Buttons are acted on first and logged after, as on Windows. **A new thing the app does gets a line** here too.
+- Interface text is plain and names nothing explicit. Both apps' wording was checked against the rulebook on 5 Dec 2026 ("Interface text", below). Neither screen has had a look audit of its own. Since 6 Dec 2026 the Windows window has Issun's layout, with the fixes from Issun's look audit of 27 Nov 2026 (`MainView.xaml` says which).
 - `README.md` is the name only. `SETUP.md` is the guide, rewritten on 5 Dec 2026 by the writing rules. Since 5 Dec 2026 both are Claude's to write ("Public-facing text" in the global CLAUDE.md). Creating a repository and making it public stay the owner's call ("Working with the owner"). When the state changes, `SETUP.md`'s status paragraph changes with the table above.
 
 ## Interface text
 
 Microsoft's rules apply to the Windows app and Apple's to the iPhone app (the design library's rulebook, `cross-platform/interface-text/NOTES.md`). Since 5 Dec 2026 new or changed strings go out without the owner checking the wording (global CLAUDE.md). A recheck's changes to existing text are the exception, and wait for the owner's yes. The owner said yes to the recheck's changes, the choices below, on 6 Dec 2026. Choices made here:
 
-- A start that fails says "Tuner couldn't start.", then the error's own message, then "The details are in" and the log's path, in Windows' message box under the app's name. It is Issun's wording for the same thing.
+- A start that fails says "Nuzzle couldn't start.", then the error's own message, then "The details are in" and the log's path, in Windows' message box under the app's name. It is Issun's wording for the same thing.
 - The log says "Turned off" when the toy says it is turning off, a status line in the form of "Disconnected" and "Searching", in both apps.
 - The log's lines are a record for finding faults, and the parity checks keep their words the same in the model, the C# and the Swift. So they follow the writing rules alone, as a command-line tool's messages do, and not either platform's rules: straight apostrophes on the iPhone too. The words around the log, such as its empty state, are interface text.
 - The log's empty state is "Nothing yet", with no period, because it isn't a sentence.
@@ -210,14 +212,15 @@ Limited coding experience: comfortable running commands and reading output, not 
 
 The owner wants Claude to do the work: run the commands, commit, verify with a real check. **Confirm first** anything outside this folder or hard to undo.
 
-**There is no GitHub repository yet.** Committing here is Claude's to do. Creating a repository, choosing its name and whether it is public, and the first push are the owner's to decide: "Tuner" is a placeholder, and this is not an app to publish under their name by accident. The commits here have the PC's usual git name and email, the ones on the owner's public repositories. Publishing under any other name means rewriting the history first.
+**There is no GitHub repository yet.** Committing here is Claude's to do. Creating a repository, choosing its name and whether it is public, and the first push are the owner's to decide, because this is not an app to publish under their name by accident. The commits here have the PC's usual git name and email, the ones on the owner's public repositories. Publishing under any other name means rewriting the history first.
 
 **Verify, don't assert.** Read the build output, the test run, the log. **The owner's run against the real toy is the instrument** for anything Bluetooth: nothing else can tell whether it works.
 
 ## Not built
 
 - A tray icon, single-instance lock, self-install, an icon of any kind, a release step in either workflow. Issun has all of these to copy from.
-- A place in Kayden's Source, the owner's AltStore and SideStore source, beside Ammy and Albums. The owner asked for the iPhone app there on 6 Dec 2026, then chose to wait for its real name ("Wait on publishing"), because iOS treats a changed bundle ID as a different app. With a name, it goes in as an alpha, version 0.1, because it has never been compiled. It needs what kaydenpmd/apps' `PUBLISHING.md` lists under "Adding an app", an icon, and a run of the Screens workflow before the first release.
+- A place in Kayden's Source, the owner's AltStore and SideStore source, beside Ammy and Albums. The owner asked for the iPhone app there on 6 Dec 2026, then chose to wait for its real name, because iOS treats a changed bundle ID as a different app. The name has been Nuzzle since Dec 11, 2026, with the bundle ID `com.local.nuzzle`, so its page would be `/app/nuzzle`. It goes in as an alpha, version 0.1, because it has never been compiled. It needs a public GitHub repository, which is the owner's to create, what kaydenpmd/apps' `PUBLISHING.md` lists under "Adding an app", an icon, and a run of the Screens workflow before the first release.
+- Support for every toy Buttplug supports, with a screen that adapts to what each toy can do. The owner asked for it on Dec 11, 2026, and a session started that day is planning it, for the owner's yes before any code.
 - Remembering the last toy and reconnecting without a scan (`retrievePeripherals` on the iPhone; on Windows, a toy that Windows itself is still connected to doesn't advertise and so is never found).
 - Patterns that keep running after the phone locks. The toy has built-in ones (`Preset:N;`, 0 stops) that run without the app.
 - Using the phone as the remote for a toy the PC is connected to. It would need a way in from the phone, which the no-network rule is there to stop short of; the owner's call, not a default.
@@ -225,7 +228,7 @@ The owner wants Claude to do the work: run the commands, commit, verify with a r
 
 ## Checked against
 
-The global CLAUDE.md's "Rechecks against new rules" lists the rules. Each line gives the rule's version, the date Tuner was checked against it, and what was left, with the reason. HISTORY.md, "5 Dec 2026, evening", says what each check found.
+The global CLAUDE.md's "Rechecks against new rules" lists the rules. Each line gives the rule's version, the date the project was checked against it, and what was left, with the reason. HISTORY.md, "5 Dec 2026, evening", says what each check found.
 
 - Writing rules for everything Claude writes, 26 Nov 2026: checked 5 Dec 2026, in CLAUDE.md, SETUP.md, the code comments and the log lines. HISTORY.md's entries and the commit messages stay as written.
 - One line per paragraph, 18 Nov 2026: checked 5 Dec 2026.
@@ -239,4 +242,4 @@ The global CLAUDE.md's "Rechecks against new rules" lists the rules. Each line g
 - Keep every project level, 26 Nov 2026: checked 5 Dec 2026, against Issun. Left: four fixes for Issun. They wait for a session there, because a change in Issun starts its own recheck. They are Copy's clipboard options, heading levels on its two heading styles, MonoBlock's named font size, and the comment on `LogTail.TrimSlack`, whose reason is wrong, because an append rewrites the whole log box too.
 - Follow existing design standards, 28 Nov 2026: partly checked. The reviews of 5 Dec 2026 compared the Windows window with Issun's audited layout and WinUI's own controls, and the owner said yes to the fixes, built on 6 Dec 2026. Left: a look audit of each screen against the platform's own apps. `--screenshot` makes that possible on Windows now, and the Screens workflow will on the iPhone once the repository is on GitHub.
 - Flags instead of values, 24 Sept 2026: checked 5 Dec 2026. The log's font size is `CaptionTextBlockFontSize`, and since 6 Dec 2026 Stop is WinUI's accent button, with no colours of its own. Left: the spacing numbers in both screens wait for the look audits. The Windows window's are Issun's, with Issun's sources.
-- Artifacts look like iOS pages, 26 Nov 2026: doesn't apply. Tuner has no artifacts.
+- Artifacts look like iOS pages, 26 Nov 2026: doesn't apply. Nuzzle has no artifacts.

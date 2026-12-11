@@ -19,10 +19,10 @@ public enum DemoPhase
 /// over: a mistyped --screenshot would otherwise open the window and start
 /// looking for a real toy.
 ///
-///   Tuner.exe                          the real thing
-///   Tuner.exe --demo                   a pretend Edge; no Bluetooth is touched
-///   Tuner.exe --demo --demo-toy hush   a pretend one-motor toy
-///   Tuner.exe --screenshot a.png [--theme light|dark] [--demo-phase searching|ready|running] [--expanded] [--demo-toy hush]
+///   Nuzzle.exe                         the real thing
+///   Nuzzle.exe --demo                  a pretend Edge; no Bluetooth is touched
+///   Nuzzle.exe --demo --demo-toy hush  a pretend one-motor toy
+///   Nuzzle.exe --screenshot a.png [--theme light|dark] [--demo-phase searching|ready|running] [--expanded] [--demo-toy hush]
 ///                                      renders the window's content with the pretend toy to a PNG, and exits;
 ///                                      nothing appears on screen
 /// </summary>

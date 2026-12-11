@@ -7,7 +7,7 @@ using Tuner.Core;
 namespace Tuner.Platform;
 
 /// <summary>
-/// Tuner's log on disk, %LOCALAPPDATA%\Tuner\tuner.log: every line the
+/// Nuzzle's log on disk, %LOCALAPPDATA%\Nuzzle\nuzzle.log: every line the
 /// window's Log section shows, and around them what the app and the window
 /// did. After a run that went wrong it is what to read, and it is still there
 /// when the window never opened or has gone.
@@ -17,7 +17,7 @@ namespace Tuner.Platform;
 /// each line is with Windows as soon as it is written. A crash or a freeze
 /// loses nothing that was queued a moment before it.
 ///
-/// Past 5 MB the file moves to tuner.log.old and a new one starts, as Issun's
+/// Past 5 MB the file moves to nuzzle.log.old and a new one starts, as Issun's
 /// log does. One old file is kept.
 /// </summary>
 internal sealed class LogFile
@@ -49,7 +49,7 @@ internal sealed class LogFile
     }
 
     public static string DefaultPath { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tuner", "tuner.log");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Nuzzle", "nuzzle.log");
 
     public string FilePath { get; }
 

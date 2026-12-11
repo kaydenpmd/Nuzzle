@@ -6,7 +6,7 @@ namespace Tuner.Core;
 public enum DemoToy { Edge, Hush }
 
 /// <summary>
-/// A pretend toy, for <c>Tuner.exe --demo</c>: the window with something to
+/// A pretend toy, for <c>Nuzzle.exe --demo</c>: the window with something to
 /// show and nothing real on the other end. No Bluetooth is touched.
 ///
 /// It behaves like an Edge (or, with <c>--demo-toy hush</c>, a one-motor

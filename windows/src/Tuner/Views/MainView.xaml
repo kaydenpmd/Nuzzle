@@ -43,7 +43,7 @@
             <StackPanel Margin="24,13,24,24" MaxWidth="1000">
 
                 <!-- ───────────── The page's name ───────────── -->
-                <TextBlock Text="Tuner" Style="{StaticResource PageTitle}" Margin="0,0,0,19" />
+                <TextBlock Text="Nuzzle" Style="{StaticResource PageTitle}" Margin="0,0,0,19" />
 
                 <!-- ───────────── Status ───────────── -->
                 <!-- A SettingsCard with the status as its header and the
@@ -219,10 +219,10 @@
                      Guidelines for app settings recommend, built as Issun's
                      is (the look audit's M7): the app's name as a card's
                      header, and the version at its right in the secondary
-                     text colour, selectable. Issun's card has the app's icon.
-                     Tuner has no icon yet, so its card has none. -->
+                     text color, selectable. Issun's card has the app's icon.
+                     Nuzzle has no icon yet, so its card has none. -->
                 <TextBlock Text="About" Style="{StaticResource SectionHeader}" />
-                <tk:SettingsCard Header="Tuner" Style="{StaticResource Row}">
+                <tk:SettingsCard Header="Nuzzle" Style="{StaticResource Row}">
                     <TextBlock Text="{x:Bind ViewModel.Version, Mode=OneTime}" IsTextSelectionEnabled="True"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </tk:SettingsCard>

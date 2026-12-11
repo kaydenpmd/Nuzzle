@@ -1,6 +1,6 @@
 import Foundation
 
-/// Tuner's log on disk, tuner.log in the app's Documents folder, which the
+/// Nuzzle's log on disk, nuzzle.log in the app's Documents folder, which the
 /// Files app shows under On My iPhone. It has every line the Log screen
 /// shows, and around them what the app and the screen did. After a run that
 /// went wrong it is what to read, and it is still there after the app has
@@ -17,12 +17,12 @@ import Foundation
 /// restarts too. A pattern writes up to 40 lines a second, too many to
 /// synchronize after each one as Ammy's KeepAliveJournal does.
 ///
-/// Past 5 MB the file moves to tuner.log.old and a new one starts, as the
+/// Past 5 MB the file moves to nuzzle.log.old and a new one starts, as the
 /// Windows app's log does. One old file is kept.
 enum LogFile {
     private static let maxBytes: UInt64 = 5 * 1024 * 1024
-    private static let queue = DispatchQueue(label: "com.local.tuner.log", qos: .utility)
-    private static let url = URL.documentsDirectory.appendingPathComponent("tuner.log")
+    private static let queue = DispatchQueue(label: "com.local.nuzzle.log", qos: .utility)
+    private static let url = URL.documentsDirectory.appendingPathComponent("nuzzle.log")
     private static let oldURL = url.appendingPathExtension("old")
 
     // These three are used on `queue` only.
@@ -46,7 +46,7 @@ enum LogFile {
         let system = ProcessInfo.processInfo.operatingSystemVersionString
         let options = ProcessInfo.processInfo.arguments.dropFirst()
         let given = options.isEmpty ? "none" : options.joined(separator: " ")
-        enqueue("==== Tuner \(version), build \(build), \(timeZone()), iOS \(system), options: \(given)", at: Date())
+        enqueue("==== Nuzzle \(version), build \(build), \(timeZone()), iOS \(system), options: \(given)", at: Date())
     }()
 
     /// "UTC+01:00 Europe/London". The Windows app gives the offset the same way.

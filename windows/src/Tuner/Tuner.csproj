@@ -10,7 +10,9 @@
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
     <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
     <RootNamespace>Tuner</RootNamespace>
-    <AssemblyName>Tuner</AssemblyName>
+    <!-- The .exe's name. The code keeps Tuner, the app's name until
+         Dec 11, 2026, as RootNamespace. -->
+    <AssemblyName>Nuzzle</AssemblyName>
     <UseWinUI>true</UseWinUI>
     <!-- Unpackaged, with its own copy of the Windows App SDK, so the one
          .exe runs on a PC with nothing installed first. -->
