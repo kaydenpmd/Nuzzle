@@ -4,7 +4,7 @@ Nuzzle is a small remote for Lovense toys, with an iPhone app and a Windows app.
 
 It has been tried with the Edge 2, which has two motors. Vibration 1 is its inner motor, and Vibration 2 its outer one. Other Lovense toys may work too, with a slider for each vibration motor.
 
-**Status on Dec 11, 2026.** The Windows app builds, and it has run against an Edge 2 three times. The runs on Nov 29, 2026, both froze the window just after the toy turned off. The run on Dec 11, 2026, with the screen built from the toy's features, didn't freeze. It showed one bug. Linked motors can turn itself off after the connection drops. The iPhone app has never been compiled or run. `CLAUDE.md` says what is checked and what isn't.
+**Status on Dec 11, 2026.** The Windows app builds, and it has run against an Edge 2 three times. The runs on Nov 29, 2026, both froze the window just after the toy turned off. The run on Dec 11, 2026, with the screen built from the toy's features, didn't freeze. It showed one bug. Linked motors can turn itself off after the connection drops. The iPhone app is an alpha in Kayden's Source. GitHub builds it, and it has run in iOS simulators, but not yet on an iPhone or with a toy. `CLAUDE.md` says what is checked and what isn't.
 
 ## Features
 
@@ -42,12 +42,12 @@ Things to know:
 
 ## iPhone
 
-The iPhone app builds the way Ammy does, with no Mac.
+The iPhone app is an alpha in Kayden's Source, the owner's AltStore and SideStore source. It needs iOS 17 or later.
 
-1. Push to a GitHub repository, on the `main` branch.
-2. The **Build unsigned IPA** workflow runs on every push that changes anything under `ios/`. Open the run in the Actions tab and download the `.ipa` from its Artifacts.
-3. Install the `.ipa` with AltStore, SideStore or any other way to sideload an app.
-4. Open the app and allow Bluetooth when it asks. Turn the toy on.
+1. On the iPhone, open [Nuzzle's page](https://apps.kaydenpmd.net/app/nuzzle), tap **Add to AltStore** or **Add to SideStore**, and install Nuzzle from Kayden's Source. For any other way to sideload an app, each build's `.ipa` is in the repository's Releases.
+2. Open the app and allow Bluetooth when it asks. Turn the toy on.
+
+The app builds the way Ammy and Albums do, with no Mac. A push to `main` that changes anything under `ios/`, apart from the UI tests, runs the **Publish to Kayden's Source** workflow. It builds the `.ipa` with the **Build unsigned IPA** workflow, publishes it as a GitHub prerelease and adds it to the source, which then offers it as an update. The message of the newest commit that changed `ios/` is the release's What's New. To build the app without releasing it, start **Build unsigned IPA** from the Actions tab, and download the `.ipa` from the run's Artifacts.
 
 The iPhone app writes everything it does to `nuzzle.log`, which the Files app shows under **On My iPhone**, in the app's folder.
 
@@ -55,7 +55,7 @@ The **Screens** workflow builds the app and photographs its screen in iOS simula
 
 ## Build costs
 
-All four workflows are free on a public repository. On a private one they come out of the monthly Actions allowance, at different rates. Linux minutes, which the checks use, cost the least. Windows minutes cost more, and macOS minutes, which the iPhone build and the Screens workflow use, cost the most. Check the plan before making the repository private. Each build runs only when its own folder changed, and the Screens workflow only when someone starts it.
+All five workflows are free on a public repository. On a private one they come out of the monthly Actions allowance, at different rates. Linux minutes, which the checks and the step that adds a build to the source use, cost the least. Windows minutes cost more, and macOS minutes, which the iPhone build and the Screens workflow use, cost the most. Check the plan before making the repository private. The Windows build runs only when `windows/` changed, the iPhone build only when the iPhone app changed, and the Screens workflow only when someone starts it.
 
 ## The name
 
@@ -73,6 +73,14 @@ The iPhone app's name is in these places:
 - `CFBundleDisplayName`, which the Home Screen shows and which can have spaces
 - `PRODUCT_BUNDLE_IDENTIFIER`
 - the log's file name and first line, in `ios/App/LogFile.swift`
+
+Outside this repository, the iPhone app's name is in these places:
+
+- the repository's own name, kaydenpmd/Nuzzle
+- the icon's file in kaydenpmd/apps, `public/nuzzle-icon.png`, which `iconURL` in `source.config.json` names
+- the title of the deploy key on kaydenpmd/apps, "Nuzzle CI: publish to source.json"
+
+The listing in Kayden's Source takes the name from `source.config.json` at each release. The page's address, `/app/nuzzle`, comes from the bundle ID, so it stays the same when the name changes.
 
 The Windows app's name, where a person sees it:
 

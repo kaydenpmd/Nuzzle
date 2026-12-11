@@ -10,7 +10,7 @@ Its screen builds itself from what the toy can do, as "The screen" says. That is
 
 It is one app on two platforms, each with its own native screen:
 
-- **iPhone** (`ios/`): SwiftUI and Core Bluetooth. Built the way Ammy is: XcodeGen, GitHub Actions on a macOS runner, an unsigned IPA, and AltStore, SideStore or another way to sideload it.
+- **iPhone** (`ios/`): SwiftUI and Core Bluetooth. Built and released the way Ammy and Albums are: XcodeGen, GitHub Actions on a macOS runner, an unsigned IPA in a GitHub Release, and Kayden's Source, the owner's AltStore and SideStore source, where it has been an alpha since Dec 11, 2026.
 - **Windows** (`windows/`): C#, WinUI 3 and Windows' own Bluetooth API. Set up the way Issun is: .NET 9, Windows App SDK 2.6.5 and the same toolkit, a Core library with xUnit tests, one self-contained single-file `.exe`.
 
 There is no shared compiled code. The shared part is the protocol, the rules for the toy's features, the patterns and what to send when, written once in Swift and once in C#, and held together by the checks in `checks/`. See "Keeping the two apps in step".
@@ -26,10 +26,10 @@ The owner named the app Nuzzle on Dec 11, 2026. It was Tuner before, and the cod
 | `checks/model` (Python) | n/a | Yes, on the PC: 75 tests, three of them Buttplug's own Lovense cases |
 | `windows/src/Tuner.Core` | Yes, by the real SDK | Yes: its 81 tests pass under `dotnet test` with the real xUnit, the 46 sessions against the model among them |
 | `windows/src/Tuner` (WinUI) | Yes, with 0 errors and 0 warnings. So does the workflow's single-file `.exe` | Yes, against the Edge 2. **Both runs on Nov 29, 2026, froze** just after the toy turned off. On Dec 11, 2026, the build of 3281d67, with the screen built from the toy's features, ran for 37 minutes without a freeze, through four `POWEROFF`s and four dropped connections. The sliders, the patterns with their Cycle, Stop and Turn toy off did what they should. So did Linked motors, except after a drop ("The screen") |
-| `ios/` | **Never.** Syntax-only parse, which runs on the PC too | **Never**, and neither have its UI tests or the Screens workflow |
+| `ios/` | Yes, on GitHub's macOS runner since Dec 11, 2026, with no warnings from the Swift. The PC can only parse its syntax | In iOS 27.2 simulators, by the Screens workflow on Dec 11, 2026, whose four UI tests passed. **Never on an iPhone** |
 | Either app against a toy | | Windows: yes, the Edge 2 on Nov 29 and Dec 11, 2026 ("Seen on the owner's PC", below). iPhone: never |
 
-The repository's first commit, d7d4bb9, is the scaffold exactly as it left the cloud session, so everything since is a diff against it. It is on GitHub nowhere.
+The repository's first commit, d7d4bb9, is the scaffold exactly as it left the cloud session, so everything since is a diff against it. The repository is kaydenpmd/Nuzzle on GitHub, public since Dec 11, 2026.
 
 ## Build, test, run
 
@@ -54,7 +54,7 @@ The projects target .NET 9. The PC builds them with the .NET 10 SDK (10.0.404), 
 - **The log is `%LOCALAPPDATA%\Nuzzle\nuzzle.log`.** The runs from before the rename, those of Nov 29, 2026, among them, are in `%LOCALAPPDATA%\Tuner\tuner.log`. After any run, read the log before asking the owner what happened. "Rules" says what goes in it. A window that freezes writes nothing more, and a run that ends without "[window] closing" didn't close normally. Windows' Application log then has an "Application Hang" event (1002) for Nuzzle.exe, and `C:\ProgramData\Microsoft\Windows\WER\ReportArchive` has an `AppHang_Nuzzle.exe_...` folder whose `Report.wer` names what the window's thread waited on.
 - A start that fails ends the process with a message box that says where the log is (`App.FailToStart`). Left to the app's own error handler, it would leave a process with no window.
 - The first run against the real toy is the owner's. "Not yet checked on a real toy" lists what it settles.
-- The iPhone app has `-demo` too, for a simulator: a pretend Edge that is ready from the start and doesn't use Bluetooth. It answers DeviceType and the first Battery only. `-demo-toy` picks another pretend toy, with the Windows app's names and features. The Screens workflow, `.github/workflows/screens.yml`, builds the app and photographs it in iOS 27 simulators, an iPhone SE (3rd generation) and an iPhone 17e, in dark mode and in light, with and without `-demo`, and each other pretend toy at the top of its screen and scrolled to the end. `ios/TunerUITests/ScreenshotTests.swift` says what it photographs. It runs only when someone starts it, with `gh workflow run screens.yml`, because macOS minutes cost the most. It can't run until the repository is on GitHub.
+- The iPhone app has `-demo` too, for a simulator: a pretend Edge that is ready from the start and doesn't use Bluetooth. It answers DeviceType and the first Battery only. `-demo-toy` picks another pretend toy, with the Windows app's names and features. The Screens workflow, `.github/workflows/screens.yml`, builds the app and photographs it in iOS 27 simulators, an iPhone SE (3rd generation) and an iPhone 17e, in dark mode and in light, with and without `-demo`, and each other pretend toy at the top of its screen and scrolled to the end. `ios/TunerUITests/ScreenshotTests.swift` says what it photographs. It runs only when someone starts it, with `gh workflow run screens.yml`, because macOS minutes cost the most. It first ran on Dec 11, 2026 (HISTORY.md).
 - Everything in `checks/` runs on the PC: the three `python` commands under "Keeping the two apps in step", `bash checks/sandbox/run.sh` (Git Bash has what it needs), and `dotnet run --project checks/stubcheck`, which needs the sandbox's build and `dotnet build`'s and compares the sandbox's stand-ins with the real Windows types. Run stubcheck after adding to `WindowsStubs.cs`.
 - `python checks/parse_swift.py ios` is the only check the Swift gets on the PC, a syntax parse only. It needs tree-sitter and tree-sitter-swift, installed for the user with pip, so run it without `python -I`, which leaves the user's packages out.
 - When the state changes, change the table above, and put what happened at the end of `HISTORY.md`.
@@ -65,7 +65,8 @@ The projects target .NET 9. The PC builds them with the .NET 10 SDK (10.0.404), 
 ios/
   project.yml                     XcodeGen spec; no .xcodeproj is committed
   App/                            Lovense.swift, Features.swift, VibePattern.swift, Toy.swift, ContentView.swift, TunerApp.swift, LogFile.swift
-  TunerUITests/                   photographs the screen in a simulator, for screens.yml
+  App/Assets.xcassets/            the app's icon, light, dark and tinted, which scripts/make_icon.py draws
+  TunerUITests/                   photographs the screen in a simulator, for screens.yml; never in the IPA
 windows/
   Tuner.sln
   Directory.Build.props           <VersionPrefix>, the only version a human sets on this side
@@ -83,13 +84,16 @@ checks/
   sandbox/                        builds and tests the C# without Windows or NuGet (run.sh says how)
   stubcheck/                      on Windows: the sandbox's stand-ins compared with the real Windows and WinUI types
 .github/workflows/
-  build-ipa.yml                   on a push that touches ios/: unsigned IPA as an artifact
+  build-ipa.yml                   called by publish-source.yml, or started by hand: unsigned IPA as an artifact
+  publish-source.yml              on a push that changes the iPhone app: a GitHub prerelease, then the build in Kayden's Source
   build-windows.yml               on a push that touches windows/: test, then the single-file .exe as an artifact
   checks.yml                      on every push, on Linux: everything in checks/ and Tuner.Core's tests
   screens.yml                     started by hand: pictures of the iPhone's screen from iOS simulators
+scripts/make_icon.py              draws the iPhone app's three icons, run by hand; needs Pillow
+source.config.json                the iPhone app's listing in Kayden's Source
 SETUP.md                          build, install, run, rename, troubleshooting
 HISTORY.md                        how everything got this way
-README.md                         the name only so far
+README.md                         what the apps are, and how to install the iPhone app
 ```
 
 The same thing in each place:
@@ -203,7 +207,8 @@ The Windows app:
   - Stop, Turn toy off and Copy go through `MainView`'s own code, which **acts on the press first and writes the line after**. Keep that order, so that nothing stands between Stop and the stop.
 - iPhone: **everything the app does goes in `nuzzle.log`** too (`LogFile.swift`, since Dec 6, 2026). The file is in the app's Documents folder, and the Files app shows it under On My iPhone. Each run starts with a header (version, build, time zone, iOS version, options). After it come every line of the toy's log, what the screen showed and which buttons were pressed (`[screen]`, with the Windows app's names and values), and what the app did (`[app]`). It writes on a queue of its own and synchronizes the file at most once a second. Buttons are acted on first and logged after, as on Windows. **A new thing the app does gets a line** here too.
 - Interface text is plain and names nothing explicit. Both apps' wording was checked against the rulebook on Dec 5, 2026 ("Interface text", below). Neither screen has had a look audit of its own. Since Dec 6, 2026, the Windows window has Issun's layout, with the fixes from Issun's look audit of Nov 27, 2026 (`MainView.xaml` says which).
-- `README.md` is the name only. `SETUP.md` is the guide, rewritten on Dec 5, 2026, by the writing rules. Since Dec 5, 2026, both are Claude's to write ("Public-facing text" in the global CLAUDE.md). Creating a repository and making it public stay the owner's call ("Working with the owner"). When the state changes, `SETUP.md`'s status paragraph changes with the table above.
+- **A push to main that changes the iPhone app releases it** to Kayden's Source (`publish-source.yml`), as in Ammy and Albums. That is a change under `ios/`, apart from `ios/TunerUITests/`, or to `build-ipa.yml` or `publish-source.yml`. The newest commit in the push that changed `ios/` gives the release's What's New, so write that commit's message as release notes for someone using the iPhone app, as Albums' are. A change that isn't ready for the owner's phone stays out of the push. `MARKETING_VERSION` in `ios/project.yml` is the iPhone app's version, 0.1 for the alpha. The listing, `source.config.json`, goes live with the next release. Starting Publish to Kayden's Source by hand puts it live sooner, with a new build of the same app.
+- `README.md` says what the apps are and how to install the iPhone app, as Albums' README does. `SETUP.md` is the guide, rewritten on Dec 5, 2026, by the writing rules. Since Dec 5, 2026, both are Claude's to write ("Public-facing text" in the global CLAUDE.md), and so are the listing and the release notes. When the state changes, `SETUP.md`'s status paragraph changes with the table above.
 
 ## Interface text
 
@@ -233,18 +238,17 @@ Limited coding experience: comfortable running commands and reading output, not 
 
 The owner wants Claude to do the work: run the commands, commit, verify with a real check. **Confirm first** anything outside this folder or hard to undo.
 
-**There is no GitHub repository yet.** Committing here is Claude's to do. Creating a repository, choosing its name and whether it is public, and the first push are the owner's to decide, because this is not an app to publish under their name by accident. The commits here have the PC's usual git name and email, the ones on the owner's public repositories. Publishing under any other name means rewriting the history first.
+**The repository is kaydenpmd/Nuzzle on GitHub**, public since Dec 11, 2026, with the notes in, as the owner chose that day. Committing and pushing are Claude's to do, and a push can release the iPhone app ("Rules"). Making the repository private, renaming it or deleting it is the owner's call. The commits here have the PC's usual git name and email, the ones on the owner's public repositories.
 
 **Verify, don't assert.** Read the build output, the test run, the log. **The owner's run against the real toy is the instrument** for anything Bluetooth: nothing else can tell whether it works.
 
 ## Not built
 
-- A tray icon, single-instance lock, self-install, an icon of any kind, a release step in either workflow. Issun has all of these to copy from.
-- A place in Kayden's Source, the owner's AltStore and SideStore source, beside Ammy and Albums. The owner asked for the iPhone app there on Dec 6, 2026, then chose to wait for its real name, because iOS treats a changed bundle ID as a different app. The name has been Nuzzle since Dec 11, 2026, with the bundle ID `com.local.nuzzle`, so its page would be `/app/nuzzle`. It goes in as an alpha, version 0.1, because it has never been compiled. It needs a public GitHub repository, which is the owner's to create, what kaydenpmd/apps' `PUBLISHING.md` lists under "Adding an app", an icon, and a run of the Screens workflow before the first release.
+- On Windows, a tray icon, single-instance lock, self-install, an icon and a release step. Issun has all of these to copy from. A Windows release would need tags of its own, apart from the iPhone app's, which start `ios-`.
 - Every toy Buttplug supports, in phases 2 to 4 of the plan of Dec 11, 2026, with Buttplug's own Rust library inside both apps. HISTORY.md's entry on phase 1 has the plan. Each phase lands by itself and is tried on the Edge 2.
   - Phase 2: Rust on the PC, and a small Rust library of Tuner's own around Buttplug's, built with Buttplug's Bluetooth and serial parts only. A check in `checks/` fails if a network library gets in. The Windows app drives Lovense toys through it, and Buttplug's log lines go into the app's log. The old Lovense and Bluetooth code stays until a run on the toy passes.
   - Phase 3: every Bluetooth toy in Buttplug's config on Windows, and its serial ones. The old Lovense code goes. Buttplug's license, and those of the Rust libraries it brings, go under About and into SETUP.md. As Buttplug's license asks, its name stays out of the app's name, any tagline and any store text. A pressure reading gets a card of its own.
-  - Phase 4: the iPhone, which first has to compile and run as it is. GitHub's macOS runner builds the library for iOS.
+  - Phase 4: the iPhone, whose app has compiled and run in simulators since Dec 11, 2026, but not yet on an iPhone. GitHub's macOS runner builds the library for iOS.
   - Buttplug's API has no power-off and no raw writes, so Turn toy off goes with the Lovense code, unless Buttplug gains a way or the library reaches into Buttplug's internals. Buttplug doesn't act on the Edge 2's `POWEROFF`. It also reads the toy's first battery answer after power-on as 0%. The app goes on treating a first 0 as unknown.
 - Remembering the last toy and reconnecting without a scan (`retrievePeripherals` on the iPhone; on Windows, a toy that Windows itself is still connected to doesn't advertise and so is never found).
 - Patterns that keep running after the phone locks. The toy has built-in ones (`Preset:N;`, 0 stops) that run without the app.
@@ -259,15 +263,14 @@ The global CLAUDE.md's "Rechecks against new rules" lists the rules. Each line g
 - One line per paragraph, Nov 18, 2026: checked Dec 5, 2026.
 - American dates, Dec 7, 2026: checked Dec 11, 2026, in CLAUDE.md and SETUP.md, with Kayden's PC's `convert_dates.py`. HISTORY.md's entries and the commit messages keep their dates, and so does the quoted HISTORY.md heading above. Neither app's interface text has a date. Left: the dates in code comments in `WindowsStubs.cs`, `stubcheck/Program.cs`, `Platform/LogFile.cs` and `Tuner.csproj`, which change with the next real change to that code, as the rule says, and the date of Buttplug's commit, which `from_buttplug.py` builds. The files phase 1 changed have American dates.
 - American spelling, Dec 11, 2026: checked Dec 11, 2026. CLAUDE.md's four British spellings and SETUP.md's one are American now. Neither app's interface text nor the log lines had any. Left: British spellings in code comments in `App.xaml` and `WindowFit.cs`, which change with the next real change to that code, and the test name `test_every_service_in_buttplugs_config_is_recognised`, which keeps its spelling, as names do. Phase 1's changes the same day made the other five files American.
-- Hex colors written plain, Dec 7, 2026: checked Dec 11, 2026. CLAUDE.md, SETUP.md and README.md name no color by its hex code.
 - The `commit-msg` hook with vale-ai-tells, Nov 26, 2026: checked Dec 5, 2026. The hook is in `.git/hooks`.
-- Public-facing text is Claude's to write, Dec 5, 2026: checked Dec 5, 2026. SETUP.md was rewritten, and README.md is the name only.
+- Public-facing text is Claude's to write, Dec 5, 2026: checked Dec 5, 2026. SETUP.md was rewritten, and README.md was the name only until Dec 11, 2026.
 - Interface text, and the rulebook it points to, Dec 7, 2026: checked Dec 5, 2026, in both apps, and the owner said yes to the changes on Dec 6, 2026. Checked again on Dec 7, 2026, against "Ways to install", the rule the rulebook gained that day. It applies here only to SETUP.md, which names AltStore too. Left: one line on Windows, which waits for a check of which switch Windows means ("Interface text").
 - Code gets a check too, Nov 26, 2026: checked Dec 5, 2026. `/simplify` ran over the recheck's fixes.
 - The review skills, Nov 26, 2026: checked Dec 5, 2026, with SwiftUI Pro and Swift Concurrency Pro over `ios/App` and Microsoft's WinUI review over `windows/src`. What they found on screen was built on Dec 6, 2026, after the owner's yes. Left: stopping the toy at sign-out, shutdown and sleep, under "Not built".
 - A project's CLAUDE.md is the present; HISTORY.md is the past, Nov 15, 2026: checked Dec 5, 2026.
 - Log everything during development, Nov 15, 2026: checked Dec 5, 2026. Since Dec 6, 2026, the iPhone app writes a log file too, which the Files app shows.
-- Keep every project level, Nov 26, 2026: checked Dec 5, 2026, against Issun. Left: six fixes for Issun. They wait for a session there, because a change in Issun starts its own recheck. They are Copy's clipboard options, heading levels on its two heading styles, MonoBlock's named font size, and the comment on `LogTail.TrimSlack`, whose reason is wrong, because an append rewrites the whole log box too. The review of the rename on Dec 11, 2026, added two: Issun's `<Product>` line, which repeats its `<AssemblyName>` and which nothing reads, and the two places its `build.yml` writes `Issun.exe` where it could read `<AssemblyName>`.
-- Follow existing design standards, Nov 28, 2026: partly checked. The reviews of Dec 5, 2026, compared the Windows window with Issun's audited layout and WinUI's own controls, and the owner said yes to the fixes, built on Dec 6, 2026. Left: a look audit of each screen against the platform's own apps. `--screenshot` makes that possible on Windows now, and the Screens workflow will on the iPhone once the repository is on GitHub.
+- Keep every project level, Nov 26, 2026: checked Dec 5, 2026, against Issun. Left: six fixes for Issun. They wait for a session there, because a change in Issun starts its own recheck. They are Copy's clipboard options, heading levels on its two heading styles, MonoBlock's named font size, and the comment on `LogTail.TrimSlack`, whose reason is wrong, because an append rewrites the whole log box too. The review of the rename on Dec 11, 2026, added two: Issun's `<Product>` line, which repeats its `<AssemblyName>` and which nothing reads, and the two places its `build.yml` writes `Issun.exe` where it could read `<AssemblyName>`. The review of the release workflow on Dec 11, 2026, left fixes for Albums' and Ammy's copies of `publish-source.yml`, which wait for a session in each, because a change there releases a build. The download address comes from the Release's own output, the app's name in the source's commit comes from the build, and the publish job has no `if:` of its own. Albums' also needs version 3 of the release action and version 7 of checkout, which Ammy has.
+- Follow existing design standards, Nov 28, 2026: partly checked. The reviews of Dec 5, 2026, compared the Windows window with Issun's audited layout and WinUI's own controls, and the owner said yes to the fixes, built on Dec 6, 2026. Left: a look audit of each screen against the platform's own apps. `--screenshot` makes that possible on Windows, and the Screens workflow on the iPhone. Its first pictures, on Dec 11, 2026, show the cards light gray on a white page in light mode, where iOS's grouped lists put white cards on light gray, so the white knobs of the sliders hardly show. The iPhone app's icon was drawn by Apple's icon guidance in the design library, `apple/ios-app-icons/NOTES.md`.
 - Flags instead of values, Dec 7, 2026: checked Dec 5, 2026, against its version of Sept 24, 2026. The log's font size is `CaptionTextBlockFontSize`, and since Dec 6, 2026, Stop is WinUI's accent button, with no colors of its own. Checked again on Dec 11, 2026, against the change of Dec 7, 2026, which is about colors on a web page and doesn't apply, because Nuzzle has none. Left: the spacing numbers in both screens wait for the look audits. The Windows window's are Issun's, with Issun's sources.
 - Artifacts look like iOS pages, Nov 26, 2026: doesn't apply. Nuzzle has no artifacts.
