@@ -9,9 +9,8 @@
     <TargetFramework>net9.0-windows10.0.22621.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
     <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <!-- The code keeps the app's old name, Tuner. -->
     <RootNamespace>Tuner</RootNamespace>
-    <!-- The .exe's name. The code keeps Tuner, the app's name until
-         Dec 11, 2026, as RootNamespace. -->
     <AssemblyName>Nuzzle</AssemblyName>
     <UseWinUI>true</UseWinUI>
     <!-- Unpackaged, with its own copy of the Windows App SDK, so the one

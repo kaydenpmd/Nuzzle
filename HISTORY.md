@@ -186,3 +186,13 @@ The rename was the project's first change since four rules took versions it hadn
 - **Flags instead of values.** Its change of Dec 7, 2026, is about colors on a web page, and Nuzzle has none.
 
 Nothing the recheck changed is in either app, so none of it waited for the owner.
+
+## Dec 11, 2026: the review of the rename
+
+`/simplify` ran four reviewers over the rename, one each for reuse, simplification, efficiency and altitude.
+
+- **Changed.** `Directory.Build.props` no longer sets `<Product>`. The .NET SDK gives an empty Product the assembly's name, so the `.exe`'s Product still reads Nuzzle, as `dotnet msbuild -getProperty` showed, and nothing in the code reads it. `build-windows.yml` reads `<AssemblyName>` the way it reads `<VersionPrefix>`, and names the `.exe` and its artifact with it, where it wrote Nuzzle twice. Its lines, run on the PC, gave `Nuzzle-1.0.0-b22-da4abfc`. The comments the rename wrote in `project.yml`, `Tuner.csproj` and the stub check are shorter.
+- **Left as it is.** The reuse reviewer asked for one source of the name in each app: a `TunerInfo.Name` read from the assembly's Product and bound into the XAML, and `CFBundleDisplayName` read in `LogFile.swift`. The altitude reviewer weighed the same idea and advised against it. Issun, which this app copies, writes its name the same way. The XAML would need a view-model property, and the sandbox's build has no Product to read. Because the code keeps Tuner, `git grep -i nuzzle` finds every place the name is written. `LogFile.swift` stays in step with Ammy's and Albums', which write their names the same way. The log file's first line keeps its own words, though `TunerInfo.LogTitle(false)` gives the same text today, because the two lines are for different things.
+- **Efficiency.** The reviewer found nothing to change. The stub check now loads Nuzzle.dll beside the real assemblies, one of 41, and the reviewer's timings with and without it were within run-to-run noise.
+
+Issun has the same `<Product>` line and writes `Issun.exe` twice in its `build.yml`. Both wait for a session there, in CLAUDE.md's "Checked against".

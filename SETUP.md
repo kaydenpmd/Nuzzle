@@ -63,6 +63,8 @@ The app has been called Nuzzle since Dec 11, 2026. Its code still uses Tuner, th
 
 The bundle ID, `com.local.nuzzle`, has to stay the same once the app is installed anywhere, because iOS treats a changed bundle ID as a different app. The name under the icon can change in any later version.
 
+Because the code keeps Tuner, `git grep -i nuzzle` finds every place the name is written, these notes included.
+
 The iPhone app's name is in these places:
 
 - `name:` on the first line of `ios/project.yml`
@@ -77,8 +79,7 @@ The Windows app's name, where a person sees it:
 - the window's title, in `windows/src/Tuner/MainWindow.cs`
 - the page's title and the About card, in `windows/src/Tuner/Views/MainView.xaml`
 - the title and first line of the message that appears when the app can't start, in `windows/src/Tuner/App.xaml.cs`
-- `<Product>` in `windows/Directory.Build.props`
-- the `.exe`'s own name, which is `<AssemblyName>` in `windows/src/Tuner/Tuner.csproj` and the two places where `build-windows.yml` says `Nuzzle`, `publish/Nuzzle.exe` and `NAME=`
+- the `.exe`'s own name, which is `<AssemblyName>` in `windows/src/Tuner/Tuner.csproj`. The `.exe`'s Company, Product and Description fields and the name `build-windows.yml` gives its artifact come from it.
 - the log's folder and file, in `windows/src/Tuner/Platform/LogFile.cs`
 - the first line of the log file, in `windows/src/Tuner/App.xaml.cs`
 - the first line of the toy's log, in `windows/src/Tuner.Core/TunerInfo.cs`

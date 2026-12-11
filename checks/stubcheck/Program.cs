@@ -46,10 +46,8 @@ if (!File.Exists(Path.Combine(realDir, "Microsoft.WinUI.dll")))
 }
 
 // The app is self-contained, so its folder has the whole .NET runtime in it
-// and every reference resolves there. Its Tuner.Core.dll is left out, and so
-// is a Tuner.dll from a build made before the app was named Nuzzle, because
-// the stand-ins are in assemblies of those names. The app's own Nuzzle.dll
-// stays, because no stand-in has its name.
+// and every reference resolves there. A .dll whose name starts with Tuner is
+// left out, because the sandbox's Tuner.dll and Tuner.Core.dll take its place.
 var realFiles = Directory.GetFiles(realDir, "*.dll")
     .Where(file => !Path.GetFileName(file).StartsWith("Tuner", StringComparison.OrdinalIgnoreCase)).ToList();
 using var context = new MetadataLoadContext(

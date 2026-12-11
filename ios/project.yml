@@ -41,9 +41,8 @@ targets:
 
     settings:
       base:
-        # Keep it once the app is installed anywhere, because iOS treats a
-        # changed bundle ID as a different app. SETUP.md lists where the name
-        # lives.
+        # Keep this once the app is installed. iOS treats a changed bundle ID
+        # as a different app.
         PRODUCT_BUNDLE_IDENTIFIER: com.local.nuzzle
         # The only version number a human sets. The build number is a commit
         # count passed in by build-ipa.yml; the "1" is for local builds.

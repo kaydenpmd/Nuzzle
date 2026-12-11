@@ -11,12 +11,10 @@
     <FileVersion>$(VersionPrefix).$(TunerBuild)</FileVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
 
-    <!-- This sets no Authors or Company. The .NET SDK copies Authors into
-         the .exe's Company field, which Windows shows as the publisher, and
-         with neither set it uses the assembly's name. So the published
-         .exe's Company reads Nuzzle, as checked on Dec 11, 2026. Whether
-         this app carries a person's name is the owner's to decide. -->
-    <Product>Nuzzle</Product>
+    <!-- Authors, Company and Product stay unset, so the .NET SDK gives the
+         .exe's Company and Product fields the assembly's name. Windows shows
+         Company as the publisher, and whether that is a person's name is the
+         owner's to decide. -->
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
