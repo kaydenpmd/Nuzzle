@@ -1,7 +1,8 @@
 <Project>
   <PropertyGroup>
-    <!-- The only version number a human sets, and the same one as
-         MARKETING_VERSION in ios/project.yml (checks/parity.py compares them).
+    <!-- The only version number a human sets on Windows. The iPhone app's is
+         MARKETING_VERSION in ios/project.yml, which is 0.1 for its alpha. The
+         two differ, so checks/parity.py doesn't compare them.
          CI supplies TunerBuild (a commit count, so it increases on its own)
          and TunerCommit (short SHA); local builds report build 0, shown as
          "dev". Read back by TunerInfo. The same scheme as Issun's. -->
