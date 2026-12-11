@@ -175,3 +175,14 @@ The Windows log is now `%LOCALAPPDATA%\Nuzzle\nuzzle.log`. The app doesn't move 
 The stub check leaves out every assembly whose name starts with Tuner, because the sandbox's stand-ins are in assemblies named Tuner and Tuner.Core. It now loads the app's own Nuzzle.dll with the real assemblies. That does no harm, because it compares only the types outside the app's own namespaces.
 
 All the checks passed after the rename. `dotnet build` gave 0 errors and 0 warnings, and the 61 tests passed. The model's 59 tests passed, `parity.py` found the three in step, `generate_parity.py` wrote `ParityData.cs` with no change, and all 7 Swift files parsed. The sandbox build and the stub check passed. `--screenshot` drew the window with Nuzzle as its title and in the About card. A single-file publish, made as `build-windows.yml` makes it, gave `Nuzzle.exe`, with Nuzzle as its Company, Product and Description. Nobody has run the renamed app on the desktop or against the toy, and the iPhone app has still never been compiled.
+
+## Dec 11, 2026: the recheck for American dates and spelling
+
+The rename was the project's first change since four rules took versions it hadn't been checked against. American dates and Hex colors written plain are of Dec 7, 2026, American spelling is of Dec 11, 2026, and Flags instead of values changed on Dec 7, 2026.
+
+- **American dates.** `convert_dates.py`, from Kayden's PC's `american-dates` folder, rewrote 58 dates in CLAUDE.md and 1 in SETUP.md. Claude read every change in a dry run first. The script kept the quoted HISTORY.md heading "5 Dec 2026, evening" as it was. HISTORY.md's entries and the commit messages keep their dates. So do the code comments, in 18 files, until the next real change to their code, and the date of Buttplug's commit, which `from_buttplug.py` builds day first.
+- **American spelling.** CLAUDE.md's "behaviour", "recognised", "grey" and "colours" and SETUP.md's "maths" are now "behavior", "recognized", "gray", "colors" and "math". Neither app's interface text nor the log lines had a British spelling. Seven files have one in a code comment, and a test's name has "recognised", which stays because names keep their spelling.
+- **Hex colors written plain.** No Markdown file here names a color by its hex code.
+- **Flags instead of values.** Its change of Dec 7, 2026, is about colors on a web page, and Nuzzle has none.
+
+Nothing the recheck changed is in either app, so none of it waited for the owner.

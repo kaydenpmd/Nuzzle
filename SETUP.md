@@ -4,7 +4,7 @@ Nuzzle is a small remote for a Lovense toy, with an iPhone app and a Windows app
 
 It is written for the Edge 2, which has two motors. One-motor Lovense toys such as the Hush may work too, with one slider.
 
-**Status on Dec 11, 2026.** The Windows app builds, and the owner has run it against their Edge 2. Both of those runs froze the window just after the toy turned off. Neither the fix for that nor any change since has run against the toy yet, the window rebuilt on 6 Dec 2026 included. The iPhone app has never been compiled or run. `CLAUDE.md` says what is checked and what isn't.
+**Status on Dec 11, 2026.** The Windows app builds, and the owner has run it against their Edge 2. Both of those runs froze the window just after the toy turned off. Neither the fix for that nor any change since has run against the toy yet, the window rebuilt on Dec 6, 2026, included. The iPhone app has never been compiled or run. `CLAUDE.md` says what is checked and what isn't.
 
 ## Features
 
@@ -98,7 +98,7 @@ Lovense toys take plain-text commands over Bluetooth LE. The app writes a comman
 | What | iPhone (`ios/App/`) | Windows (`windows/src/`) |
 | --- | --- | --- |
 | The protocol: names, services, commands, replies | `Lovense.swift` | `Tuner.Core/Lovense.cs` |
-| Pattern shapes, as plain maths | `VibePattern.swift` | `Tuner.Core/VibePattern.cs` |
+| Pattern shapes, as plain math | `VibePattern.swift` | `Tuner.Core/VibePattern.cs` |
 | What is sent to the toy, and when | `Toy.swift` | `Tuner.Core/Toy.cs` |
 | Bluetooth: scan, connect, carry bytes | `Toy.swift` | `Tuner/Bluetooth/WindowsRadio.cs` |
 | The screen | `ContentView.swift` | `Tuner.Core/MainViewModel.cs`, `Tuner/Views/MainView.xaml` |
