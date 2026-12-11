@@ -132,7 +132,7 @@ public class MainViewModelTests
         var second = screen.Control("Vibration 2");
         Assert.True(linked.IsSwitch);
         Assert.True(linked.IsOn);
-        Assert.True(first.IsSlider);
+        Assert.False(first.IsSwitch);
         Assert.Equal((20, 1, 5), (first.Maximum, first.StepFrequency, first.LargeChange));
 
         first.Value = 6;

@@ -3,7 +3,7 @@ namespace Tuner.Core;
 /// <summary>
 /// One control in the window: the slider or the switch for one part of the
 /// toy, or Linked motors, as <see cref="Features.Controls"/> lays them out.
-/// The window's template for a control binds to this.
+/// The window's card for a control binds to this.
 ///
 /// <see cref="MainViewModel"/> makes a new set whenever the toy's features
 /// change, and keeps each in step with the toy at every tick. Which part of
@@ -29,8 +29,6 @@ public sealed class ControlViewModel : Observable
     public Control Control { get; }
 
     public string Title => Control.Title;
-
-    public bool IsSlider => Control.IsSlider;
 
     public bool IsSwitch => !Control.IsSlider;
 

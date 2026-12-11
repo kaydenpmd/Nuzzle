@@ -54,7 +54,11 @@ TARGET_TYPES = {
     "AutomationProperties.Name": "string",
     "AutomationProperties.HelpText": "string",
 }
-EVENTS = {"Click"}
+# The delegate each event handler in the views has to fit.
+EVENTS = {
+    "Click": "global::System.Action<object, global::Microsoft.UI.Xaml.RoutedEventArgs>",
+    "Invoked": "global::System.Action<global::Microsoft.UI.Xaml.Input.KeyboardAccelerator, global::Microsoft.UI.Xaml.Input.KeyboardAcceleratorInvokedEventArgs>",
+}
 
 # WinUI's own resources that the views use by name. CaptionTextBlockFontSize
 # and the three InfoBar resources were checked in the generic.xaml of the
@@ -125,7 +129,7 @@ def main() -> int:
                         if in_template:
                             problems.append(f"{path.name}: {local(element.tag)}.{attribute} is a handler in a template, which this script doesn't check")
                             continue
-                        lines.append(f"        global::System.Action<object, global::Microsoft.UI.Xaml.RoutedEventArgs> handler{count} = {value};")
+                        lines.append(f"        {EVENTS[attribute]} handler{count} = {value};")
                         count += 1
                     continue
                 where = f"{local(element.tag)}.{attribute}"

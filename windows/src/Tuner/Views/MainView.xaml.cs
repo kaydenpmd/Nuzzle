@@ -13,8 +13,9 @@ namespace Tuner.Views;
 /// The window's content: ContentView.swift's layout. Everything it shows and
 /// everything its controls do is in <see cref="MainViewModel"/>. Code-behind
 /// has only what a binding can't do: the buttons' lines in the log file, the
-/// clipboard, adding to the log box without losing the reader's place, and
-/// where focus goes when the toy is lost.
+/// clipboard, adding to the log box without losing the reader's place, a new
+/// card for each of the toy's controls, and where focus goes when the toy is
+/// lost.
 /// </summary>
 public sealed partial class MainView : UserControl
 {
@@ -28,6 +29,8 @@ public sealed partial class MainView : UserControl
         // hides are still on screen.
         viewModel.PropertyChanged += OnViewModelChanged;
         InitializeComponent();
+        ShowCards(IntensityCards, viewModel.Intensity);
+        ShowCards(StrokeCards, viewModel.Stroke);
 
         // The log box as Issun's MainView fills it, kept in step by hand.
         viewModel.LogUpdated += OnLogUpdated;
@@ -58,6 +61,15 @@ public sealed partial class MainView : UserControl
         App.Log.Write("[window] Stop pressed");
     }
 
+    // Esc. Handled keeps the accelerator from pressing the button as well,
+    // which would stop the toy a second time and write "Stop pressed".
+    private void OnStopKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs e)
+    {
+        ViewModel.Stop();
+        e.Handled = true;
+        App.Log.Write("[window] Esc pressed");
+    }
+
     private void OnPowerOff(object sender, RoutedEventArgs e)
     {
         ViewModel.PowerOff();
@@ -71,14 +83,45 @@ public sealed partial class MainView : UserControl
         App.Log.Write("[window] Copy pressed, " + (copied ? "and the log was copied" : "and the log wasn't copied"));
     }
 
+    private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(MainViewModel.Intensity):
+                ShowCards(IntensityCards, ViewModel.Intensity);
+                break;
+            case nameof(MainViewModel.Stroke):
+                ShowCards(StrokeCards, ViewModel.Stroke);
+                break;
+            case nameof(MainViewModel.IsReady) when !ViewModel.IsReady:
+                MoveFocusToLog();
+                break;
+        }
+    }
+
+    /// <summary>
+    /// A new card for each control, from SwitchCard or SliderCard in
+    /// MainView.xaml, never one that showed another control.
+    /// </summary>
+    private void ShowCards(Panel section, IReadOnlyList<ControlViewModel> controls)
+    {
+        section.Children.Clear();
+        foreach (var control in controls)
+        {
+            var card = (FrameworkElement)((DataTemplate)Resources[control.IsSwitch ? "SwitchCard" : "SliderCard"]).LoadContent();
+            card.DataContext = control;
+            section.Children.Add(card);
+        }
+    }
+
     /// <summary>
     /// When the toy is lost, the sliders, Turn toy off and Stop go. Focus on
     /// one of them would go nowhere, so it moves to the log's header, the
     /// first control that stays.
     /// </summary>
-    private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
+    private void MoveFocusToLog()
     {
-        if (e.PropertyName != nameof(MainViewModel.IsReady) || ViewModel.IsReady || XamlRoot is null)
+        if (XamlRoot is null)
             return;
         for (var element = FocusManager.GetFocusedElement(XamlRoot) as DependencyObject; element is not null; element = VisualTreeHelper.GetParent(element))
         {

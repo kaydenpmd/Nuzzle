@@ -234,9 +234,9 @@ public partial class App : Application
     {
         if (sender is not ControlViewModel control)
             return;
-        if (e.PropertyName == nameof(ControlViewModel.Value) && control.IsSlider)
+        if (e.PropertyName == nameof(ControlViewModel.Value))
             Log.Write("[window] " + control.Title + " = " + control.ValueText);
-        else if (e.PropertyName == nameof(ControlViewModel.IsOn) && control.IsSwitch)
+        else if (e.PropertyName == nameof(ControlViewModel.IsOn))
             Log.Write("[window] " + control.Title + " = " + (control.IsOn ? "On" : "Off"));
     }
 

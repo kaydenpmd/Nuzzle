@@ -20,47 +20,51 @@
          Stop is outside the ScrollViewer so that it never scrolls out of
          reach. -->
     <UserControl.Resources>
-        <!-- One of the toy's controls, as Features.Controls lays them out
-             (ControlViewModel). A switch is a SettingsCard with a
+        <!-- The two cards for the toy's controls, as Features.Controls lays
+             them out (ControlViewModel). A switch is a SettingsCard with a
              ToggleSwitch, as Linked motors was before. A level is a card with
              its title, its value at the right and a slider under them, as the
-             motors' sliders were. Each control is one or the other, so the
-             other card is collapsed.
+             motors' sliders were.
+
+             MainView.ShowCards makes a new card for each control. A card
+             binds its switch or slider both ways, so a card that had shown
+             another control would write that control's last value into the
+             new one. ItemsRepeater reused cards that way, and on Dec 11,
+             2026, a dropped connection turned Linked motors off on the
+             owner's Edge 2 (HISTORY.md).
 
              Screen readers skip the value beside the title, because the
              slider says its own value. A slider whose number counts something
              other than a percentage says what in its help text. Maximum is
              set before Value, so that a value is never cut down to the
              slider's own maximum of 100 on its way in. -->
-        <DataTemplate x:Key="ControlTemplate" x:DataType="core:ControlViewModel">
-            <Grid>
-                <tk:SettingsCard Header="{x:Bind Title, Mode=OneTime}"
-                                 Style="{StaticResource Row}"
-                                 Visibility="{x:Bind IsSwitch, Mode=OneTime}">
-                    <ToggleSwitch IsOn="{x:Bind IsOn, Mode=TwoWay}"
-                                  AutomationProperties.Name="{x:Bind Title, Mode=OneTime}" />
-                </tk:SettingsCard>
-                <Border Style="{StaticResource Card}" Visibility="{x:Bind IsSlider, Mode=OneTime}">
-                    <StackPanel>
-                        <Grid>
-                            <TextBlock Text="{x:Bind Title, Mode=OneTime}" Style="{StaticResource RowTitle}" />
-                            <TextBlock Text="{x:Bind ValueText, Mode=OneWay}"
-                                       Style="{StaticResource Caption}"
-                                       HorizontalAlignment="Right"
-                                       VerticalAlignment="Center"
-                                       AutomationProperties.AccessibilityView="Raw" />
-                        </Grid>
-                        <Slider Minimum="0"
-                                Maximum="{x:Bind Maximum, Mode=OneTime}"
-                                StepFrequency="{x:Bind StepFrequency, Mode=OneTime}"
-                                SmallChange="{x:Bind StepFrequency, Mode=OneTime}"
-                                LargeChange="{x:Bind LargeChange, Mode=OneTime}"
-                                Value="{x:Bind Value, Mode=TwoWay}"
-                                AutomationProperties.Name="{x:Bind Title, Mode=OneTime}"
-                                AutomationProperties.HelpText="{x:Bind HelpText, Mode=OneTime}" />
-                    </StackPanel>
-                </Border>
-            </Grid>
+        <DataTemplate x:Key="SwitchCard" x:DataType="core:ControlViewModel">
+            <tk:SettingsCard Header="{x:Bind Title, Mode=OneTime}" Style="{StaticResource Row}">
+                <ToggleSwitch IsOn="{x:Bind IsOn, Mode=TwoWay}"
+                              AutomationProperties.Name="{x:Bind Title, Mode=OneTime}" />
+            </tk:SettingsCard>
+        </DataTemplate>
+        <DataTemplate x:Key="SliderCard" x:DataType="core:ControlViewModel">
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <Grid>
+                        <TextBlock Text="{x:Bind Title, Mode=OneTime}" Style="{StaticResource RowTitle}" />
+                        <TextBlock Text="{x:Bind ValueText, Mode=OneWay}"
+                                   Style="{StaticResource Caption}"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Center"
+                                   AutomationProperties.AccessibilityView="Raw" />
+                    </Grid>
+                    <Slider Minimum="0"
+                            Maximum="{x:Bind Maximum, Mode=OneTime}"
+                            StepFrequency="{x:Bind StepFrequency, Mode=OneTime}"
+                            SmallChange="{x:Bind StepFrequency, Mode=OneTime}"
+                            LargeChange="{x:Bind LargeChange, Mode=OneTime}"
+                            Value="{x:Bind Value, Mode=TwoWay}"
+                            AutomationProperties.Name="{x:Bind Title, Mode=OneTime}"
+                            AutomationProperties.HelpText="{x:Bind HelpText, Mode=OneTime}" />
+                </StackPanel>
+            </Border>
         </DataTemplate>
     </UserControl.Resources>
 
@@ -144,21 +148,19 @@
                     <!-- A control for each part of the toy that is kept at a
                          level, in the order Features.Controls gives them,
                          with Linked motors first for two or more vibration
-                         motors. An ItemsRepeater, because it adds nothing of
-                         its own between the cards, for the eye or for
-                         Narrator. -->
+                         motors. MainView.ShowCards fills it. A StackPanel,
+                         because it adds nothing of its own between the cards,
+                         for the eye or for Narrator. -->
                     <StackPanel Visibility="{x:Bind ViewModel.HasIntensity}">
                         <TextBlock Text="Intensity" Style="{StaticResource SectionHeader}" />
-                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.Intensity}"
-                                       ItemTemplate="{StaticResource ControlTemplate}" />
+                        <StackPanel x:Name="IntensityCards" />
                     </StackPanel>
 
                     <!-- ───────────── Stroke ───────────── -->
                     <!-- Speed, Top and Bottom, for a toy that strokes. -->
                     <StackPanel Visibility="{x:Bind ViewModel.HasStroke}">
                         <TextBlock Text="Stroke" Style="{StaticResource SectionHeader}" />
-                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.Stroke}"
-                                       ItemTemplate="{StaticResource ControlTemplate}" />
+                        <StackPanel x:Name="StrokeCards" />
                     </StackPanel>
 
                     <!-- ───────────── Pattern ───────────── -->
@@ -275,8 +277,10 @@
              under the page's right edge, as Issun's setup buttons do.
 
              Never disabled: it has to work even if the window and the toy
-             have somehow fallen out of step. Esc presses it from anywhere in
-             the window, because an accelerator on a button invokes it. -->
+             have somehow fallen out of step. Esc stops the toy from anywhere
+             in the window, through the accelerator on the button.
+             MainView.OnStopKey does the stop itself, so that the log file can
+             tell Esc from a click. -->
         <Border x:Name="StopBar"
                 Grid.Row="1"
                 Visibility="{x:Bind ViewModel.IsReady}"
@@ -295,7 +299,7 @@
                         Style="{StaticResource AccentButtonStyle}"
                         HorizontalAlignment="Stretch">
                     <Button.KeyboardAccelerators>
-                        <KeyboardAccelerator Key="Escape" />
+                        <KeyboardAccelerator Key="Escape" Invoked="OnStopKey" />
                     </Button.KeyboardAccelerators>
                 </Button>
             </Grid>

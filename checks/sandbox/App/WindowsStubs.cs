@@ -6,7 +6,7 @@
 // Windows App SDK), with Microsoft's documentation not to hand. The real build
 // on Windows checks the app's code and not this file, so checks/stubcheck
 // compares this file with the real assemblies. Run it on Windows after adding
-// anything here. Its first run, on 29 Nov 2026 against Windows App SDK 2.6.5,
+// anything here. Its first run, on Nov 29, 2026, against Windows App SDK 2.6.5,
 // found TitleBarTheme's values one out.
 //
 // A type that can't be made with `new` on Windows has a constructor here that
@@ -668,6 +668,18 @@ namespace Microsoft.UI.Xaml.Input
 
         public static Microsoft.UI.Xaml.DependencyObject FindFirstFocusableElement(Microsoft.UI.Xaml.DependencyObject searchScope) => throw new NotImplementedException();
     }
+
+    public class KeyboardAccelerator : Microsoft.UI.Xaml.DependencyObject
+    {
+        private protected KeyboardAccelerator() { }
+    }
+
+    public sealed class KeyboardAcceleratorInvokedEventArgs
+    {
+        private KeyboardAcceleratorInvokedEventArgs() { }
+
+        public bool Handled { get; set; }
+    }
 }
 
 namespace Microsoft.UI.Xaml
@@ -771,6 +783,10 @@ namespace Microsoft.UI.Xaml
 
         public VerticalAlignment VerticalAlignment { get; set; }
 
+        public object DataContext { get; set; }
+
+        public ResourceDictionary Resources => throw new NotImplementedException();
+
         public event RoutedEventHandler Loaded;
 
         public event RoutedEventHandler Unloaded;
@@ -781,6 +797,15 @@ namespace Microsoft.UI.Xaml
         private protected ResourceDictionary() { }
 
         public bool TryGetValue(object key, out object value) => throw new NotImplementedException();
+
+        public object this[object key] => throw new NotImplementedException();
+    }
+
+    public class DataTemplate : DependencyObject
+    {
+        private protected DataTemplate() { }
+
+        public DependencyObject LoadContent() => throw new NotImplementedException();
     }
 
     public class RoutedEventArgs { }
@@ -878,7 +903,23 @@ namespace Microsoft.UI.Xaml.Controls
         public UIElement Child { get; set; }
     }
 
-    public sealed class StackPanel : FrameworkElement
+    public class Panel : FrameworkElement
+    {
+        private protected Panel() { }
+
+        public UIElementCollection Children => throw new NotImplementedException();
+    }
+
+    public sealed class UIElementCollection
+    {
+        private UIElementCollection() { }
+
+        public void Add(UIElement item) => throw new NotImplementedException();
+
+        public void Clear() => throw new NotImplementedException();
+    }
+
+    public sealed class StackPanel : Panel
     {
         private StackPanel() { }
     }
