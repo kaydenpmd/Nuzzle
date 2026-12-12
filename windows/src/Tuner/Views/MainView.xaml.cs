@@ -168,11 +168,11 @@ public sealed partial class MainView : UserControl
     /// Puts the log on the clipboard, trying five times: another program
     /// holding the clipboard for a moment makes a single try fail. When it
     /// still can't, the log file says why, and the result is false. Issun's
-    /// DesktopShell.CopyAsync does the same, kept in step by hand. Unlike
-    /// Issun's, this one keeps the text out of clipboard history and the cloud
-    /// clipboard, because the log holds every command and the toy's address,
-    /// and the cloud clipboard would send it over the network. It also counts
-    /// a refusal from Windows as a failed try.
+    /// DesktopShell.CopyAsync does the same, kept in step by hand. The text
+    /// stays out of clipboard history and the cloud clipboard, because the log
+    /// holds every command and the toy's address, and the cloud clipboard
+    /// would send it over the network. A refusal from Windows counts as a
+    /// failed try.
     /// </summary>
     private static async Task<bool> CopyAsync(string text)
     {

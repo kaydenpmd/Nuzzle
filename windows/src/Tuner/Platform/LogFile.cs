@@ -54,8 +54,7 @@ internal sealed class LogFile
     public string FilePath { get; }
 
     /// <summary>One line, stamped with the date and the time now.</summary>
-    public void Write(string text) =>
-        Queue(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture) + "  " + text);
+    public void Write(string text) => Queue(Stamp(text));
 
     /// <summary>A line that already starts with its time of day, as the toy's log lines do. Only the date is added.</summary>
     public void WriteTimed(string line) =>
@@ -104,6 +103,9 @@ internal sealed class LogFile
         _writer.Join(ClosePatience);
     }
 
+    private static string Stamp(string text) =>
+        DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture) + "  " + text;
+
     private static bool IsPowerOfTen(int number)
     {
         while (number % 10 == 0)
@@ -126,21 +128,34 @@ internal sealed class LogFile
     private void Run()
     {
         StreamWriter? file = null;
+        var lost = 0;
+        var reason = "";
         foreach (var line in _queue.GetConsumingEnumerable())
         {
             try
             {
                 file ??= Open();
+                if (lost > 0)
+                {
+                    var count = lost == 1 ? "1 line" : lost.ToString(CultureInfo.InvariantCulture) + " lines";
+                    file.WriteLine(Stamp($"[log] {count} before this one couldn't be written to this file: {reason}"));
+                    lost = 0;
+                }
                 file.WriteLine(line);
                 // Full, whoever filled it. The next line opens the file
                 // again, and Open moves a full one aside first.
                 if (file.BaseStream.Length > MaxBytes)
                     Shut(ref file);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (Exception ex)
             {
-                // There is nowhere to report a log that can't be written. This
-                // line is lost, and the next one tries the file again.
+                // There is nowhere else to report a file that can't be
+                // written. This line is lost, and the next one tries the file
+                // again and says how many were lost. Any exception, because
+                // one that ended this thread would end the app. Issun's
+                // LogFileWriter does the same.
+                lost++;
+                reason = ex.Message;
                 Shut(ref file);
             }
         }
@@ -165,8 +180,8 @@ internal sealed class LogFile
         // Opened for appending and nothing else, so Windows puts every write
         // at the end of the file whoever else has added to it, and two copies
         // of Tuner share the log line by line. With an ordinary write handle
-        // each writes where it last left off, over the other's lines: tried on
-        // 29 Nov 2026, two writers lost half of 10,000 lines that way.
+        // each writes where it last left off, over the other's lines. Two
+        // writers lost half of 10,000 lines that way in a test on Nov 29, 2026.
         var stream = info.Create(FileMode.Append, FileSystemRights.AppendData, FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.None, null);
         // AutoFlush: a line is with Windows as soon as it is written, and in
         // one piece.

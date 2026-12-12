@@ -255,6 +255,18 @@ The owner said yes to fixing the bug that the run on the Edge 2 showed in Linked
 - **Other projects.** None has the same code. Issun's setup page binds two radio buttons both ways, but nothing reuses them. FluentFlyout is someone else's project, and the design library's templates have no WinUI code.
 - **Still to check on the toy.** That Linked motors stays as it was through a dropped connection, and that Esc stops the toy.
 
+## Dec 12, 2026: Issun's log writer and Copy, kept level
+
+A session working in Issun brought five of the six fixes this file left for Issun into Issun's build 222 (kaydenpmd/Issun, c5fee07): Copy's clipboard options, MonoBlock's named font size, the comment on `LogTail.TrimSlack`, Issun's `<Product>` line, and its `build.yml` reading `<AssemblyName>`. Heading levels on Issun's two heading styles change what Narrator reads, so they wait for the owner's yes.
+
+Issun writes its log from a thread of its own now, with a copy of `Platform/LogFile.cs` that counts the lines it couldn't write. `Platform/LogFile.cs` took that count back. A line that fails is still lost, and the next line that reaches the file comes after a `[log]` line such as "3 lines before this one couldn't be written to this file", followed by the error's message. Any exception counts as a failed write, where only IOException and UnauthorizedAccessException were caught before, because an exception that ended the writer's thread would end the app. `Stamp` puts the time on both lines. The comment on `MainView.CopyAsync` no longer says Issun's Copy differs, because Issun's keeps its text out of clipboard history and the cloud clipboard too.
+
+The checks were on the PC. `dotnet build windows/Tuner.sln` gave 0 warnings and 0 errors with cargo on the PATH, the 82 C# tests passed, and a `--screenshot` run wrote its four lines to `nuzzle.log`, with no `[log]` line.
+
+The owner asked the same day whether Issun's page title, its own name under a title bar with the same name, is the standard on Windows. It isn't, and Nuzzle's window has the same layout. Windows' own pages are titled with the page's name, under a title bar that names the app (design library, `audits/issun-2026-11-27/NOTES.md`, "Mistakes found"). A change waits for the owner's choice.
+
+This work wasn't pushed. The main branch is four commits ahead of GitHub, and 5aad644 changes `ios/App/Toy.swift`, so a push would release an iPhone build before the owner's run of phase 2 on the Edge 2.
+
 ## Dec 17, 2026: dates for versions, Xcode 27, the listing's pictures and AppDrop
 
 The owner asked on Dec 17, 2026, for dates as versions on every app: "change all my versioning to yyyy.mm.dd with a dev label on all my apps. no build number, at least not right there in the version number", and later that day, "take the build number OUT". The same message asked for Xcode 27 and for pictures of each app on its page at apps.kaydenpmd.net. That afternoon the owner asked to "put albums and nuzzle on appdrop and put the appdrop link with the other buttons at the top of each app's page".
