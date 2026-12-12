@@ -7,8 +7,8 @@
              x:DefaultBindMode="OneWay"
              IsTabStop="False">
 
-    <!-- The whole window, top to bottom: the page's name, what the toy is
-         doing, and, once a toy is ready, the controls for what it can do and
+    <!-- The whole window, top to bottom: what the toy is doing, and, once a
+         toy is ready, the controls for what it can do and
          its patterns. Then the log and About, with Stop under the page.
          ContentView.swift's screen, laid out as Issun's window is: a Windows
          Settings page, with the fixes from Issun's look audit of Nov 27, 2026
@@ -89,11 +89,12 @@
                  windows11-settings-content-width). No theme resource gives a
                  page's width, so it is typed. The Grid only centers the
                  column. Issun's MainView.xaml says why that needs a Grid. -->
+            <!-- No page title, because it would repeat the title bar's Nuzzle.
+                 The page starts 13 epx under the title bar, where Windows
+                 Settings starts its page's title. Issun's MainView.xaml gives
+                 the reasons and the measurements for both. -->
             <Grid>
             <StackPanel Margin="24,13,24,24" MaxWidth="1000">
-
-                <!-- ───────────── The page's name ───────────── -->
-                <TextBlock Text="Nuzzle" Style="{StaticResource PageTitle}" Margin="0,0,0,19" />
 
                 <!-- ───────────── Status ───────────── -->
                 <!-- A SettingsCard with the status as its header and the

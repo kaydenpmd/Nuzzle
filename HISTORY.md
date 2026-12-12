@@ -267,6 +267,12 @@ The owner asked the same day whether Issun's page title, its own name under a ti
 
 This work wasn't pushed. The main branch is four commits ahead of GitHub, and 5aad644 changes `ios/App/Toy.swift`, so a push would release an iPhone build before the owner's run of phase 2 on the Edge 2.
 
+## Dec 12, 2026: no page title in the Windows window
+
+The owner answered "do all of it" to taking the page title out of Nuzzle's window and Issun's. `MainView.xaml` no longer has Nuzzle under the title bar's Nuzzle, and the page starts with the status card, 13 epx under the title bar, where Windows Settings starts its page's title. The `PageTitle` style went too, since nothing else used it. Issun's build 225 (kaydenpmd/Issun, 1735845) took out its own title the same day, and gave its section headers heading level 2, as Nuzzle's have.
+
+`dotnet build windows/Tuner.sln` had no warnings, and `dotnet test` passed 82 of 82. This PC's own session was disconnected, so `--screenshot` refused, and a self-contained build rendered in Windows Sandbox instead, in dark mode, with `--demo-phase running` and with no phase. The commit stays on this PC with the five unpushed commits before it.
+
 ## Dec 17, 2026: dates for versions, Xcode 27, the listing's pictures and AppDrop
 
 The owner asked on Dec 17, 2026, for dates as versions on every app: "change all my versioning to yyyy.mm.dd with a dev label on all my apps. no build number, at least not right there in the version number", and later that day, "take the build number OUT". The same message asked for Xcode 27 and for pictures of each app on its page at apps.kaydenpmd.net. That afternoon the owner asked to "put albums and nuzzle on appdrop and put the appdrop link with the other buttons at the top of each app's page".
