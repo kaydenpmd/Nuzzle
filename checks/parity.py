@@ -217,8 +217,9 @@ def main() -> int:
             number(find(c_log, r"const int Limit\s*=\s*(\d+)", "Limit", "ToyLog.cs")),
             ToyLog.LIMIT)
 
-    # This one has no model: it is Bluetooth's. The two apps' versions differ
-    # since the iPhone app went out as an alpha, 0.1, so they aren't compared.
+    # This one has no model: it is Bluetooth's. The two apps' versions aren't
+    # compared, because CI makes the iPhone app's from the date of the commit
+    # it builds, and its source holds only the dev label.
     print("Outside the model")
     swift_timeout = number(find(s_toy, r"\.now\(\) \+ (\d+)\) \{ \[weak self\] in\s*guard let self, self\.session == session, self\.link != \.ready", "the connect timeout", "Toy.swift"))
     csharp_timeout = number(find(c_radio, r"ConnectTimeout\s*=\s*TimeSpan\.FromSeconds\((\d+)\)", "ConnectTimeout", "WindowsRadio.cs"))

@@ -13,6 +13,8 @@ concurrency:
 jobs:
   build:
     uses: ./.github/workflows/build-ipa.yml
+    with:
+      simulator: true
 
   photograph:
     needs: build
@@ -40,9 +42,8 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 30
     env:
-      # The bundle ID never changes (ios/project.yml), and the site knows the app as nuzzle.
+      # The bundle ID never changes (ios/project.yml).
       BUNDLE: com.local.nuzzle
-      SLUG: nuzzle
 
     steps:
       - uses: actions/checkout@v7
@@ -89,12 +90,7 @@ jobs:
           done
           xcrun simctl ui "$UDID" appearance dark
           { echo "device type: $TYPE"; echo "runtime: $RUNTIME"; echo "UI test built and run with:"; xcodebuild -version; } > out/device.txt
-          # Apple's 9:41, with full bars and a full battery, as Ammy's pictures/status_bar.sh sets it.
-          if xcrun simctl status_bar "$UDID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --operatorName "" --batteryState discharging --batteryLevel 100; then
-            echo "status bar time: 9:41" >> out/device.txt
-          else
-            echo "the status bar wasn't set" >> out/device.txt
-          fi
+          bash pictures/status_bar.sh "$UDID" >> out/device.txt
           cat out/device.txt
 
       - name: Build the UI test
@@ -167,7 +163,7 @@ jobs:
           save_log out/nuzzle.log
           ls out
           [ -f out/main.png ] || { echo "::error::No picture of the main screen. gh run rerun --failed runs this class again."; exit 1; }
-          cp out/main.png "out/$SLUG-${{ matrix.tag }}.png"
+          cp out/main.png "out/nuzzle-${{ matrix.tag }}.png"
           SIZE=$(sips -g pixelWidth -g pixelHeight out/main.png | awk '/pixelWidth/ {w = $2} /pixelHeight/ {h = $2} END {print w "x" h}')
           echo "picture: $SIZE, for a class that takes ${{ matrix.size }}" | tee -a out/device.txt
           [ "$SIZE" = "${{ matrix.size }}" ] || echo "::warning::The picture is $SIZE, a size the App Store doesn't take for ${{ matrix.tag }}."

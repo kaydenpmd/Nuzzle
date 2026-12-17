@@ -132,8 +132,8 @@ jobs:
               if xcrun simctl bootstatus "$UDID" -b; then break; fi
               sleep 10
             done
-            # Apple's own 9:41, a full battery and full bars.
-            xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
+            # Apple's own 9:41, a full battery and full bars, as the listing's pictures have them.
+            bash "$GITHUB_WORKSPACE/pictures/status_bar.sh" "$UDID"
             # Dark first. A fresh simulator asks about Bluetooth once, so only the dark run sees the question.
             for MODE in dark light; do
               run_test "$TAG" "$UDID" "$MODE"

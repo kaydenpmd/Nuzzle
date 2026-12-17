@@ -1,6 +1,6 @@
 name: Build unsigned IPA
 
-# The same build Ammy and Albums use: XcodeGen, then xcodebuild with signing off, then Payload/ zipped into an .ipa for SideStore and AltStore. A second build of the same code, for the iOS Simulator, is what listing-pictures.yml photographs.
+# The same build Ammy and Albums use: XcodeGen, then xcodebuild with signing off, then Payload/ zipped into an .ipa for SideStore and AltStore. listing-pictures.yml asks for a second build of the same code, for the iOS Simulator, which it photographs. A release doesn't make that one.
 #
 # The iOS app lives in ios/. Every run step below starts there.
 
@@ -10,6 +10,11 @@ on:
   # Kept so a build can be made by hand without releasing it.
   workflow_dispatch:
   workflow_call:
+    inputs:
+      simulator:
+        description: "Also build the app for the iOS Simulator, as listing-pictures.yml needs it."
+        type: boolean
+        default: false
     outputs:
       app:
         description: "The app's name, as read out of ios/project.yml."
@@ -140,8 +145,10 @@ jobs:
 
       # The same code built for the iOS Simulator, with its own derived data
       # so it can't overwrite the device build above, as Ammy builds it. A
-      # simulator can't run the .ipa, which is built for a phone.
+      # simulator can't run the .ipa, which is built for a phone. Only
+      # listing-pictures.yml asks for it, so a release doesn't wait for it.
       - name: Build for simulator
+        if: inputs.simulator
         run: |
           xcodebuild \
             -project "${{ steps.ver.outputs.app }}.xcodeproj" \
@@ -160,6 +167,7 @@ jobs:
       # The .app at the root of the zip, with no Payload/ around it. -y keeps
       # symbolic links as they are.
       - name: Package for the simulator
+        if: inputs.simulator
         run: |
           cd build-sim/Build/Products/Release-iphonesimulator
           zip -qry "$GITHUB_WORKSPACE/ios/${{ steps.ver.outputs.name }}-simulator.zip" "${{ steps.ver.outputs.app }}.app"
@@ -167,6 +175,7 @@ jobs:
       # archive: false, as for the .ipa. Such an artifact is named after its
       # file, so listing-pictures.yml downloads <name>-simulator.zip.
       - uses: actions/upload-artifact@v7
+        if: inputs.simulator
         with:
           name: ${{ steps.ver.outputs.name }}-simulator
           path: ios/${{ steps.ver.outputs.name }}-simulator.zip

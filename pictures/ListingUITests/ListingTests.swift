@@ -3,15 +3,18 @@ import XCTest
 /// Takes Nuzzle's pictures for its listing: the main screen with the demo's pretend Edge running, as the Windows app's --screenshot shows its pretend toy running (windows/src/Tuner/Startup/Screenshot.cs), with the sliders three fifths of the way along and Wave chosen. It is Ammy's pictures/ListingUITests/ListingTests.swift, cut down to Nuzzle's demo, which needs no receiver and no Bluetooth.
 ///
 /// listing-pictures.yml installs Nuzzle as a release is built and passes in LISTING_OUT, the folder for the picture, its accessibility tree and a log of every step.
+///
+/// Ammy's and Albums' pictures/ListingUITests/ListingTests.swift have the same log and capture. A fix to one of them goes to all three.
 final class ListingTests: XCTestCase {
-    private var outDir: URL { ProcessInfo.processInfo.environment["LISTING_OUT"].map { URL(filePath: $0) } ?? .temporaryDirectory }
+    private let environment = ProcessInfo.processInfo.environment
+    private var outDir: URL { environment["LISTING_OUT"].map { URL(filePath: $0) } ?? .temporaryDirectory }
 
     private static let nuzzle = "com.local.nuzzle"
 
-    /// Adds a line to log.txt, which every try adds to.
+    /// Adds a line to log.txt, which every try and every test of the run adds to.
     private func log(_ line: String) {
         print("[listing] \(line)")
-        let text = Date.now.formatted(.iso8601.time(includingFractionalSeconds: true)) + " " + line + "\n"
+        let text = Date.now.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)) + " " + line + "\n"
         let url = outDir.appending(path: "log.txt")
         if let handle = try? FileHandle(forWritingTo: url) {
             _ = try? handle.seekToEnd()
