@@ -4,6 +4,9 @@ name: Listing pictures
 
 on:
   workflow_dispatch:
+  # Lab only, never merged. GitHub starts a workflow by hand only once main has it.
+  push:
+    branches: [listing-pictures-lab]
 
 # A newer run replaces one still going on the same branch.
 concurrency:
