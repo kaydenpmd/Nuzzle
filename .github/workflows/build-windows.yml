@@ -15,6 +15,7 @@ on:
       - "windows/**"
       - ".github/workflows/build-windows.yml"
       - ".github/version.sh"
+      - ".github/day-number.sh"
   workflow_dispatch:
 
 env:
@@ -49,9 +50,11 @@ jobs:
 
       # Since Dec 17, 2026, the version is the date of the commit being built,
       # with the dev label Directory.Build.props sets, such as 2026.12.17-dev,
-      # as the iPhone app's is (build-ipa.yml). There's no build number, and
-      # the short SHA tells two builds of one day apart (.github/version.sh,
-      # a copy of Issun's).
+      # as the iPhone app's is (build-ipa.yml). There's no build number. A
+      # day's later releases would add their number after the date, such as
+      # 2026.12.17.1-dev, but the Windows app has no releases yet, so its
+      # version is the date. The short SHA ties a build to its commit
+      # (.github/version.sh, a copy of Issun's).
       - name: Work out the version
         id: ver
         run: |
@@ -86,7 +89,7 @@ jobs:
             -p:PublishSingleFile=true \
             -p:IncludeNativeLibrariesForSelfExtract=true \
             -p:EnableCompressionInSingleFile=true \
-            -p:VersionPrefix=${{ steps.ver.outputs.date }} \
+            -p:VersionPrefix=${{ steps.ver.outputs.prefix }} \
             -p:TunerCommit=${{ steps.ver.outputs.sha }} \
             -o publish
           mv "publish/${{ steps.ver.outputs.app }}.exe" "${{ steps.ver.outputs.name }}.exe"
