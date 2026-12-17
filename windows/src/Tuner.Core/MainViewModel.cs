@@ -187,7 +187,7 @@ public sealed class MainViewModel : Observable
     /// </summary>
     public bool KeepAwake { get => _keepAwake; private set => Set(ref _keepAwake, value); }
 
-    public string Version => TunerInfo.Display;
+    public string Version => TunerInfo.Version;
 
     // -- What the window can change. Each control changes its own part of the toy (ControlViewModel).
 

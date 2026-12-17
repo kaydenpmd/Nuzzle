@@ -50,7 +50,7 @@ public partial class App : Application
         // stamp says when.
         var args = Environment.GetCommandLineArgs().Skip(1).ToArray();
         _options = StartupOptions.Parse(args);
-        Log.Write("==== Nuzzle " + TunerInfo.Display + ", commit " + TunerInfo.Commit
+        Log.Write("==== Nuzzle " + TunerInfo.Version + ", commit " + TunerInfo.Commit
             + ", UTC" + DateTimeOffset.Now.ToString("zzz", CultureInfo.InvariantCulture)
             + ", options: " + (args.Length > 0 ? string.Join(" ", args) : "none"));
         Log.Write("[app] " + Environment.OSVersion.VersionString + ", .NET " + Environment.Version + ", " + Environment.ProcessPath);

@@ -1,15 +1,19 @@
 <Project>
   <PropertyGroup>
-    <!-- The only version number a human sets on Windows. The iPhone app's is
-         MARKETING_VERSION in ios/project.yml, which is 0.1 for its alpha. The
-         two differ, so checks/parity.py doesn't compare them.
-         CI supplies TunerBuild (a commit count, so it increases on its own)
-         and TunerCommit (short SHA); local builds report build 0, shown as
-         "dev". Read back by TunerInfo. The same scheme as Issun's. -->
-    <VersionPrefix>1.0.0</VersionPrefix>
-    <TunerBuild Condition="'$(TunerBuild)' == ''">0</TunerBuild>
+    <!-- The version is the date of the commit being built, with this dev
+         label, such as 2026.12.17-dev, the owner's choice of Dec 17, 2026.
+         build-windows.yml passes the date as VersionPrefix, and a build
+         without one is 0.0.0-dev. There's no build number, as the owner
+         asked. CI also passes TunerCommit, the short SHA, which tells two
+         builds of one day apart, and a build without one is "local". Read
+         back by TunerInfo. Windows wants four numbers in a file version, so
+         the date's is followed by 0. It is Issun's scheme, and the iPhone
+         app's version is made the same way from its own label, in
+         ios/project.yml. -->
+    <VersionPrefix>0.0.0</VersionPrefix>
+    <VersionSuffix>dev</VersionSuffix>
     <TunerCommit Condition="'$(TunerCommit)' == ''">local</TunerCommit>
-    <FileVersion>$(VersionPrefix).$(TunerBuild)</FileVersion>
+    <FileVersion>$(VersionPrefix).0</FileVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
 
     <!-- Authors, Company and Product stay unset, so the .NET SDK gives the
@@ -22,7 +26,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <AssemblyMetadata Include="TunerBuild" Value="$(TunerBuild)" />
     <AssemblyMetadata Include="TunerCommit" Value="$(TunerCommit)" />
   </ItemGroup>
 </Project>
