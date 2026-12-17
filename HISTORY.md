@@ -263,3 +263,11 @@ The owner asked on Dec 17, 2026, for dates as versions on every app: "change all
 **The subtitle.** The owner asked for the listing's subtitle to read "Remote for sex toys". It was "Alpha remote for Lovense toys".
 
 **A number for a day's later releases.** The owner asked for a number when a day has more than one release, in the form 2026.12.17.1-dev (global HISTORY.md, Dec 17, 2026). `build-ipa.yml` asks `.github/day-number.sh`, a copy of Ammy's, which counts the `ios-v` release tags of that date and label on origin, and hands the release its tag. A release made again from the same commit keeps its number. Each release also puts its build on the AppDrop link the site offers, which the owner said yes to that day.
+
+## Dec 17, 2026: the Windows and Android apps on the site
+
+The owner asked: "windows and android screenshots for nuzzle on my site please. just include all platforms for every app in general". Nuzzle's page had shown the iPhone app alone.
+
+**Windows.** `pictures/windows/run.ps1` is Issun's sandbox picture step cut down to Nuzzle. It publishes the window as `build-windows.yml` does, starts Windows Sandbox with a screen of 1440 x 900 view pixels, puts the desktop in Windows' dark theme with its icons hidden, opens Nuzzle with `--demo`, and sets every switch on, every slider to three fifths and Wave, as `--demo-phase running` does. Linked motors was already on in the demo. The first run, `20261217-124627` in `%LOCALAPPDATA%\NuzzleSandbox`, chose Wave through UI Automation, which left the keyboard's focus box around Steady. The second, `20261217-124901`, clicked Wave with the mouse after moving the pointer with SetCursorPos, which left Wave drawn as it is under the pointer. The third, `20261217-125121`, moved the pointer with real mouse input, and its picture is the site's. Each run took about two minutes.
+
+**Android.** The Android app is on the branch `claude/android-01dab3`, in another session's folder. A detached checkout of its f6db475 in this session's scratchpad ran `:app:updateDebugScreenshotTestDefaultTestSuite` in 73 s, with the JDK and SDK that the branch's CLAUDE.md names, and drew all 13 of `Pictures.kt`'s pictures. The site's is `PhoneEdgeRunning`, 1079 x 2339 px, with no status bar, because Android's renderer draws none.
