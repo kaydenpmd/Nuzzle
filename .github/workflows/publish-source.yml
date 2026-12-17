@@ -14,6 +14,7 @@ on:
       - "ios/**"
       - "!ios/TunerUITests/**"
       - ".github/workflows/build-ipa.yml"
+      - ".github/select-xcode.sh"
       - ".github/workflows/publish-source.yml"
   # To publish by hand, for example after editing source.config.json, which doesn't release on its own.
   workflow_dispatch:
