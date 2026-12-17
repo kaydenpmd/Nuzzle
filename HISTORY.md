@@ -277,3 +277,7 @@ The owner asked: "windows and android screenshots for nuzzle on my site please. 
 Nuzzle 2026.12.17.1-dev, tag `ios-v2026.12.17.1-dev-2ccf75d`, has the grouped list, the subtitle "Remote for sex toys" and the day's number. Its release notes are c8b6069's message, because the notes come from the newest commit that changes `ios/`. Kayden's Source and the site's AppDrop link have it.
 
 The iPhone pictures on the site are from run 50127377475 of c8b6069, which shows the same screen as the release. On the first attempt, GitHub found no runner for the build job, so the pictures waited for the second. The Windows and Android pictures stayed as they were, site commit 4f116bc.
+
+## Dec 17, 2026: no label on AppDrop builds
+
+With no `--label`, AppDrop's command labels a build with the git branch of the folder it runs in (`gitBranch` in version 0.12.0's `lib.mjs`), and AppDrop's page shows the label after the app's name. The release step ran it in the checkout of `main`, so Nuzzle's link reads "Nuzzle (main)", as Ammy's reads "Ammy (main)", and the owner asked that day: "how much of this dumb shit in parentheses was added by you". The release step now runs the command from the runner's temp folder, where it sends no label. A link keeps its label when a build comes without one, as Ammy's 2026.12.17.3-dev showed, and no version of the command up to 0.14.0 clears one, so Nuzzle's link still reads "Nuzzle (main)". A new link made outside a repository would have none, which waits for the owner.

@@ -157,4 +157,7 @@ jobs:
             echo "::notice::The site's public/site.json has no AppDrop link for Nuzzle, so no build went to AppDrop."
             exit 0
           fi
-          npx --yes appdrop@0.12.0 "${{ steps.ipa.outputs.path }}" --update "$LINK"
+          # In a git repository, the command labels the build with the branch, and AppDrop's page shows the label after the app's name, as "Nuzzle (main)". Run outside the checkout, it sends no label (Dec 17, 2026).
+          IPA=$(realpath "${{ steps.ipa.outputs.path }}")
+          cd "$RUNNER_TEMP"
+          npx --yes appdrop@0.12.0 "$IPA" --update "$LINK"
