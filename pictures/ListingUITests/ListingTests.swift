@@ -4,18 +4,18 @@ import XCTest
 ///
 /// listing-pictures.yml installs Nuzzle as a release is built and passes in LISTING_OUT, the folder for the picture, its accessibility tree and a log of every step.
 final class ListingTests: XCTestCase {
-    private var outDir: URL { URL(fileURLWithPath: ProcessInfo.processInfo.environment["LISTING_OUT"] ?? NSTemporaryDirectory()) }
+    private var outDir: URL { ProcessInfo.processInfo.environment["LISTING_OUT"].map { URL(filePath: $0) } ?? .temporaryDirectory }
 
     private static let nuzzle = "com.local.nuzzle"
 
     /// Adds a line to log.txt, which every try adds to.
     private func log(_ line: String) {
         print("[listing] \(line)")
-        let text = String(format: "%.3f ", Date().timeIntervalSince1970) + line + "\n"
-        let url = outDir.appendingPathComponent("log.txt")
+        let text = Date.now.formatted(.iso8601.time(includingFractionalSeconds: true)) + " " + line + "\n"
+        let url = outDir.appending(path: "log.txt")
         if let handle = try? FileHandle(forWritingTo: url) {
-            handle.seekToEndOfFile()
-            handle.write(Data(text.utf8))
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: Data(text.utf8))
             try? handle.close()
         } else {
             try? text.write(to: url, atomically: true, encoding: .utf8)
@@ -26,8 +26,8 @@ final class ListingTests: XCTestCase {
     @MainActor
     private func capture(_ app: XCUIApplication, _ name: String) {
         let data = XCUIScreen.main.screenshot().pngRepresentation
-        try? data.write(to: outDir.appendingPathComponent(name + ".png"))
-        try? app.debugDescription.write(to: outDir.appendingPathComponent(name + "__tree.txt"), atomically: true, encoding: .utf8)
+        try? data.write(to: outDir.appending(path: name + ".png"))
+        try? app.debugDescription.write(to: outDir.appending(path: name + "__tree.txt"), atomically: true, encoding: .utf8)
         log("picture \(name)")
     }
 
@@ -51,8 +51,14 @@ final class ListingTests: XCTestCase {
         }
         slider.adjust(toNormalizedSliderPosition: 0.6)
         wave.tap()
-        Thread.sleep(forTimeInterval: 2)
-        log("Vibration 1 at \(slider.value as? String ?? "no value"), Wave chosen: \(wave.isSelected)")
+        // XCTest waits for the app to go idle before it reads an element, so once Wave reads as selected, its animation is over. If Wave isn't chosen, the job ends with no picture rather than one of another pattern.
+        let chosen = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: wave)
+        guard XCTWaiter().wait(for: [chosen], timeout: 5) == .completed else {
+            capture(app, "unfinished")
+            XCTFail("Wave wasn't chosen")
+            return
+        }
+        log("Vibration 1 at \(slider.value as? String ?? "no value"), Wave chosen")
         capture(app, "main")
         app.terminate()
         log("done")
