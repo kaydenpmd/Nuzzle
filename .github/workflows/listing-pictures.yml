@@ -1,0 +1,179 @@
+name: Listing pictures
+
+# Nuzzle's pictures for its listing on apps.kaydenpmd.net: the main screen with the demo's pretend Edge running, one picture for each of the App Store's iPhone screenshot classes that a device running iOS 17, Nuzzle's minimum, belongs to, in dark mode, with the status bar at Apple's own 9:41. It is Ammy's listing-pictures.yml, cut down to the iPhone and to Nuzzle's demo (pictures/ListingUITests/ListingTests.swift), which needs no receiver and no Bluetooth. Nuzzle is built as a release is built (build-ipa.yml). Run it on main after a change to what Nuzzle shows has been released, and copy the pictures to the site in kaydenpmd/apps (its scripts/screenshots.py). A job with no picture fails, and gh run rerun --failed runs only that class again, on a fresh runner. It releases nothing.
+
+on:
+  workflow_dispatch:
+
+# A newer run replaces one still going on the same branch.
+concurrency:
+  group: listing-pictures-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: ./.github/workflows/build-ipa.yml
+
+  photograph:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        # Ammy's iPhone classes: one for each display class in App Store Connect's screenshot specifications (developer.apple.com/help/app-store-connect/reference/screenshot-specifications, read for Ammy on Dec 16, 2026) that has a device running iOS 17. The tag is the class, as Apple names it, and size is one of the sizes Apple takes for it. pattern finds the newest device of the class that the runner's iOS 27 can make. The iPhone with Home Button (large display), the 4-inch and the 3.5-inch classes have no device that runs iOS 17. iPhone Duo is left out, as in Ammy, because a run can't unfold its simulator (Ammy's HISTORY.md, Dec 17, 2026).
+        include:
+          - tag: iphone-dynamic-island-large
+            pattern: 'iPhone \d+ Pro Max'
+            size: 1320x2868
+          - tag: iphone-face-id-large
+            pattern: 'iPhone 14 Plus'
+            size: 1284x2778
+          # The one iPhone class App Store Connect requires.
+          - tag: iphone-dynamic-island-medium
+            pattern: 'iPhone \d+ Pro'
+            size: 1206x2622
+          - tag: iphone-face-id-medium
+            pattern: 'iPhone \d+e'
+            size: 1170x2532
+          - tag: iphone-home-button-medium
+            pattern: 'iPhone SE \(3rd generation\)'
+            size: 750x1334
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      # The bundle ID never changes (ios/project.yml), and the site knows the app as nuzzle.
+      BUNDLE: com.local.nuzzle
+      SLUG: nuzzle
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # The newest release, never a beta or a release candidate.
+      - name: Select Xcode
+        run: bash .github/select-xcode.sh 27
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Create and boot the simulator
+        id: sim
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          # The runner's iOS 27 runtimes, newest first. A runtime made for one device, such as iOS-27-2-iPhone19-4, is left out, as in screens.yml.
+          RUNTIMES=$(xcrun simctl list runtimes -j | python3 -c '
+          import json, re, sys
+          rs = [r for r in json.load(sys.stdin)["runtimes"] if r["platform"] == "iOS" and r["isAvailable"] and r["version"].split(".")[0] == "27" and re.search(r"\.iOS-\d+-\d+$", r["identifier"])]
+          rs.sort(key=lambda r: [int(p) for p in r["version"].split(".") if p.isdigit()], reverse=True)
+          print("\n".join(r["identifier"] for r in rs))')
+          xcrun simctl list runtimes > out/runtimes.txt
+          xcrun simctl list devicetypes -j > out/devicetypes.json
+          # Newest first, by the numbers in the name, until one can be made on a runtime.
+          TYPES=$(PATTERN='${{ matrix.pattern }}' python3 -c '
+          import json, os, re
+          ts = [t for t in json.load(open("out/devicetypes.json"))["devicetypes"] if re.fullmatch(os.environ["PATTERN"], t["name"])]
+          ts.sort(key=lambda t: [int(n) for n in re.findall(r"\d+", t["name"])], reverse=True)
+          print("\n".join(t["identifier"] for t in ts))')
+          UDID=""
+          for RUNTIME in $RUNTIMES; do
+            for TYPE in $TYPES; do
+              if UDID=$(xcrun simctl create "Listing ${{ matrix.tag }}" "$TYPE" "$RUNTIME" 2>/dev/null); then break 2; fi
+              UDID=""
+            done
+          done
+          [ -n "$UDID" ] || { echo "no device matching '${{ matrix.pattern }}' can be made on iOS 27"; cat out/runtimes.txt; exit 1; }
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          # bootstatus -b boots the device first.
+          for attempt in 1 2 3; do
+            if xcrun simctl bootstatus "$UDID" -b; then break; fi
+            sleep 10
+          done
+          xcrun simctl ui "$UDID" appearance dark
+          { echo "device type: $TYPE"; echo "runtime: $RUNTIME"; echo "UI test built and run with:"; xcodebuild -version; } > out/device.txt
+          # Apple's 9:41, with full bars and a full battery, as Ammy's pictures/status_bar.sh sets it.
+          if xcrun simctl status_bar "$UDID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --operatorName "" --batteryState discharging --batteryLevel 100; then
+            echo "status bar time: 9:41" >> out/device.txt
+          else
+            echo "the status bar wasn't set" >> out/device.txt
+          fi
+          cat out/device.txt
+
+      - name: Build the UI test
+        run: |
+          cd pictures
+          xcodegen generate
+          xcodebuild build-for-testing \
+            -project NuzzleListingPictures.xcodeproj -scheme Host \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath dd \
+            CODE_SIGNING_ALLOWED=NO > ../out/build.log 2>&1 || {
+              grep -E -B3 -A12 "error:" ../out/build.log | head -250
+              tail -5 ../out/build.log
+              exit 1
+            }
+          grep -E "warning:|BUILD" ../out/build.log | sort -u | tail -40
+
+      # build-ipa.yml uploads the simulator build as a bare zip, with archive: false, and such an artifact is named after its file, .zip included.
+      - uses: actions/download-artifact@v7
+        with:
+          name: ${{ needs.build.outputs.name }}-simulator.zip
+          path: nuzzle-download
+
+      # download-artifact may unpack the zip or keep it. Either way the app ends up in nuzzle-app, with its program marked executable again.
+      - name: Unpack Nuzzle
+        run: |
+          set -euo pipefail
+          mkdir -p nuzzle-app
+          ZIP=$(find nuzzle-download -name '*.zip' -print -quit)
+          if [ -n "$ZIP" ]; then ditto -x -k "$ZIP" nuzzle-app; else ditto nuzzle-download nuzzle-app; fi
+          APP="nuzzle-app/${{ needs.build.outputs.app }}.app"
+          EXE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
+          chmod +x "$APP/$EXE"
+          { echo "Nuzzle: ${{ needs.build.outputs.name }}, built by build-ipa.yml with:"; plutil -p "$APP/Info.plist" | grep -E "DTSDKName|DTXcode\"|DTPlatformVersion|CFBundleVersion|CFBundleShortVersionString|GitCommit"; } | tee -a out/device.txt
+
+      - name: Photograph
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          # A test that fails still leaves its pictures and logs, so nothing here stops the step until its end, which fails it when there's no picture.
+          set +e
+          set -uo pipefail
+          # run_test LOG runs testMainScreen, and succeeds when it passed.
+          run_test() {
+            TEST_RUNNER_LISTING_OUT="$PWD/out" xcodebuild test-without-building \
+              -project pictures/NuzzleListingPictures.xcodeproj -scheme Host \
+              -destination "id=$UDID" \
+              -derivedDataPath pictures/dd \
+              -only-testing:ListingUITests/ListingTests/testMainScreen \
+              CODE_SIGNING_ALLOWED=NO > "$1" 2>&1 || echo "xcodebuild exited $?"
+            grep -E "Test Case|error:" "$1" | tail -10
+            grep -qF "testMainScreen]' passed" "$1"
+          }
+          install_nuzzle() {
+            xcrun simctl install "$UDID" "nuzzle-app/${{ needs.build.outputs.app }}.app" || echo "Nuzzle wasn't installed"
+          }
+          # Nuzzle's log, copied before an uninstall takes it.
+          save_log() {
+            DATA=$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data) && cp "$DATA/Documents/nuzzle.log" "$1"
+          }
+          install_nuzzle
+          if ! run_test out/xcodebuild-1.log; then
+            # One more try, with Nuzzle installed again, for a launch that XCUITest lost, which fails the test at once.
+            xcrun simctl terminate "$UDID" "$BUNDLE" > /dev/null 2>&1
+            save_log out/nuzzle-try-1.log
+            xcrun simctl uninstall "$UDID" "$BUNDLE"
+            install_nuzzle
+            run_test out/xcodebuild-2.log
+          fi
+          save_log out/nuzzle.log
+          ls out
+          [ -f out/main.png ] || { echo "::error::No picture of the main screen. gh run rerun --failed runs this class again."; exit 1; }
+          cp out/main.png "out/$SLUG-${{ matrix.tag }}.png"
+          SIZE=$(sips -g pixelWidth -g pixelHeight out/main.png | awk '/pixelWidth/ {w = $2} /pixelHeight/ {h = $2} END {print w "x" h}')
+          echo "picture: $SIZE, for a class that takes ${{ matrix.size }}" | tee -a out/device.txt
+          [ "$SIZE" = "${{ matrix.size }}" ] || echo "::warning::The picture is $SIZE, a size the App Store doesn't take for ${{ matrix.tag }}."
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: listing-${{ matrix.tag }}
+          path: out
