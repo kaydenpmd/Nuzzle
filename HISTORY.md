@@ -281,3 +281,7 @@ The iPhone pictures on the site are from run 50127377475 of c8b6069, which shows
 ## Dec 17, 2026: no label on AppDrop builds
 
 With no `--label`, AppDrop's command labels a build with the git branch of the folder it runs in (`gitBranch` in version 0.12.0's `lib.mjs`), and AppDrop's page shows the label after the app's name. The release step ran it in the checkout of `main`, so Nuzzle's link reads "Nuzzle (main)", as Ammy's reads "Ammy (main)", and the owner asked that day: "how much of this dumb shit in parentheses was added by you". The release step now runs the command from the runner's temp folder, where it sends no label. A link keeps its label when a build comes without one, as Ammy's 2026.12.17.3-dev showed, and no version of the command up to 0.14.0 clears one, so Nuzzle's link still reads "Nuzzle (main)". A new link made outside a repository would have none, which waits for the owner.
+
+## Dec 17, 2026: Stop's bar in the log sheet
+
+The log sheet had Stop in a `safeAreaInset` with the system background behind it, so on iOS 26 the log ended at a solid band, where the main screen's list scrolls under a `safeAreaBar` and fades at the bar's edge. Claude proposed the same bar for the log, and the owner answered "yes". The log sheet now uses the main screen's `stopBar`, which takes the background that the button sits on before iOS 26: the grouped background on the main screen and the plain one in the log. The listing's pictures show only the main screen, so none was taken again.

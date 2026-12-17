@@ -144,7 +144,7 @@ Both apps build their controls from the toy's features, by the rules in `checks/
 
 - The status, a card on Windows and the first section on the iPhone, is the same for every toy. Turn toy off shows only for a toy that the app can turn off, which today means a Lovense toy.
 - Each part gets one control, in the config's order, titled for what it does and numbered when the toy has two of a kind. A battery is a reading, and shows with the status.
-- On the iPhone the screen is a grouped list, as Settings shows a device's controls, since Dec 17, 2026, when the owner said yes to it. Stop is a bar over the foot of the list, `safeAreaBar` from iOS 26 and `safeAreaInset` before.
+- On the iPhone the screen is a grouped list, as Settings shows a device's controls, since Dec 17, 2026, when the owner said yes to it. Stop is a bar over the foot of the list, `safeAreaBar` from iOS 26 and `safeAreaInset` before, and the log sheet has the same bar, which the owner said yes to later that day (`stopBar` in `ContentView.swift`).
 - Heat, light or spray that is only on or off gets a switch. Anything else gets a slider in the toy's own steps. A range longer than 100 gets 100 steps and shows as a percentage. Heat in degrees shows °C.
 - Linked motors shows first, for two or more vibration motors, and moves them all. A rotation that turns either way gets a Reverse rotation switch.
 - A stroker, `hw_position_with_duration` or `position`, gets a Stroke section with Speed, from 0 to 120 strokes a minute in steps of 5, and Top and Bottom, in percent. The pump moves it between them, one move every 30/speed seconds. A stroker's `oscillate` isn't shown.

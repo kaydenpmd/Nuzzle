@@ -32,7 +32,7 @@ struct ContentView: View {
             }
         }
         // Over the foot of the list, so it stays on screen while the list scrolls.
-        .stopBar(stop)
+        .stopBar(stop, background: Color(.systemGroupedBackground))
         .sheet(isPresented: $showingLog, onDismiss: { LogFile.write("[screen] Log closed") }) {
             LogView(log: toy.log, stop: stop)
                 // A sheet is a presentation of its own, so it gets Magic Tap too.
@@ -378,13 +378,7 @@ struct LogView: View {
             }
             // The newest line is at the bottom.
             .defaultScrollAnchor(.bottom)
-            .safeAreaInset(edge: .bottom) {
-                if let stop {
-                    StopButton(action: stop)
-                        // The log would show through around the button.
-                        .background(.background)
-                }
-            }
+            .stopBar(stop, background: .background)
             .navigationTitle("Log")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -412,11 +406,12 @@ struct LogView: View {
 }
 
 private extension View {
-    /// Stop over the foot of the list, while a toy is ready. From iOS 26 it's
-    /// a bar, which fades the list under it as the system's own bars do.
-    /// Before iOS 26 it sits on the list's own background.
+    /// Stop over the foot of the screen, while a toy is ready, on the main
+    /// screen and in the log. From iOS 26 it's a bar, which fades what scrolls
+    /// under it as the system's own bars do. Before iOS 26 it sits on
+    /// `background`, the screen's own, so nothing shows through around it.
     @ViewBuilder
-    func stopBar(_ stop: (() -> Void)?) -> some View {
+    func stopBar(_ stop: (() -> Void)?, background: some ShapeStyle) -> some View {
         if #available(iOS 26.0, *) {
             safeAreaBar(edge: .bottom) {
                 if let stop {
@@ -427,7 +422,7 @@ private extension View {
             safeAreaInset(edge: .bottom) {
                 if let stop {
                     StopButton(action: stop)
-                        .background(Color(.systemGroupedBackground))
+                        .background(background)
                 }
             }
         }
