@@ -73,7 +73,7 @@ ios/
   TunerUITests/                   photographs the screen in a simulator, for screens.yml; never in the IPA
 windows/
   Tuner.sln
-  Directory.Build.props           <VersionPrefix>, the only version a human sets on this side
+  Directory.Build.props           <VersionSuffix>, the dev label, the one part of the version a person sets on this side
   src/Tuner.Core/                 everything that isn't a window or Bluetooth; plain .NET, nothing Windows in it
   src/Tuner/                      the WinUI window, the Bluetooth layer, --screenshot in Startup/, and the app's icon in Assets/, which scripts/make_windows_icon.py draws
   tests/Tuner.Core.Tests/         xUnit; ParityData.cs is generated, don't edit it

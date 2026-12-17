@@ -14,6 +14,7 @@ on:
       - "global.json"
       - "windows/**"
       - ".github/workflows/build-windows.yml"
+      - ".github/version.sh"
   workflow_dispatch:
 
 env:
@@ -47,25 +48,15 @@ jobs:
           global-json-file: global.json
 
       # Since Dec 17, 2026, the version is the date of the commit being built,
-      # in its committer's time zone, with the dev label Directory.Build.props
-      # sets, such as 2026.12.17-dev, as the iPhone app's is (build-ipa.yml).
-      # MSBuild is given the date and asked for the project's whole version,
-      # so the label is read from where the build reads it. There's no build
-      # number, as the owner asked, and the short SHA tells two builds of one
-      # day apart. It is Issun's .github/version.sh.
+      # with the dev label Directory.Build.props sets, such as 2026.12.17-dev,
+      # as the iPhone app's is (build-ipa.yml). There's no build number, and
+      # the short SHA tells two builds of one day apart (.github/version.sh,
+      # a copy of Issun's).
       - name: Work out the version
         id: ver
         run: |
           set -euo pipefail
-          DATE=$(git log -1 --format=%cd --date=format:%Y.%m.%d HEAD)
-          # dotnet on Windows ends the line with CRLF; the CR has to go or it
-          # ends up in the filename.
-          VERSION=$(dotnet msbuild src/Tuner/Tuner.csproj -getProperty:Version -p:VersionPrefix="$DATE")
-          VERSION=${VERSION//$'\r'/}
-          if ! [[ "$VERSION" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}(-[0-9A-Za-z.]+)?$ ]]; then
-            echo "::error::Could not work out the version from the commit's date (got '${VERSION}')."
-            exit 1
-          fi
+          source "$GITHUB_WORKSPACE/.github/version.sh" src/Tuner/Tuner.csproj
           # The .exe takes its name from <AssemblyName>, so a rename changes
           # only that.
           APP=$(dotnet msbuild src/Tuner/Tuner.csproj -getProperty:AssemblyName)
@@ -74,13 +65,9 @@ jobs:
             echo "::error::Could not read <AssemblyName> from windows/src/Tuner/Tuner.csproj."
             exit 1
           fi
-          SHA=$(git rev-parse --short HEAD)
           NAME="${APP}-${VERSION}-${SHA}"
           {
             echo "app=${APP}"
-            echo "date=${DATE}"
-            echo "version=${VERSION}"
-            echo "sha=${SHA}"
             echo "name=${NAME}"
           } >> "$GITHUB_OUTPUT"
           echo "Building ${NAME}"

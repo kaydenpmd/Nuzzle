@@ -7,6 +7,5 @@
   <ItemGroup>
     <Compile Include="$(Windows)src/Tuner.Core/**/*.cs" Exclude="$(Windows)src/Tuner.Core/obj/**;$(Windows)src/Tuner.Core/bin/**" />
     <InternalsVisibleTo Include="Tuner.Core.Tests" />
-    <AssemblyMetadata Include="TunerCommit" Value="local" />
   </ItemGroup>
 </Project>
