@@ -23,10 +23,10 @@ targets:
         CFBundleDisplayName: Nuzzle
         # The log's first line reads the version and the commit
         # (LogFile.swift). CI sets MARKETING_VERSION to the commit's date with
-        # the dev label, CURRENT_PROJECT_VERSION to the date alone, because
-        # the bundle version takes only numbers, and GIT_COMMIT to the short
-        # SHA, which tells two builds of one day apart. There's no build
-        # number, and build-ipa.yml says why.
+        # the dev label, CURRENT_PROJECT_VERSION to the date without the
+        # label, because the bundle version takes only numbers, and GIT_COMMIT
+        # to the short SHA. A day's later releases add their number after the
+        # date in both. There's no build number, and build-ipa.yml says why.
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         GitCommit: $(GIT_COMMIT)
@@ -57,8 +57,9 @@ targets:
         # human sets a version. build-ipa.yml makes it from the date of the
         # commit it builds and the label after the hyphen here, the dev label
         # the owner gives every app of theirs, such as 2026.12.17-dev. This is
-        # the one place the label is set. There's no build number, and the
-        # bundle version is the date alone.
+        # the one place the label is set. There's no build number. The bundle
+        # version is the date, with a day's later releases' number after it,
+        # such as 2026.12.17.1.
         MARKETING_VERSION: "0.0.0-dev"
         CURRENT_PROJECT_VERSION: "0.0.0"
         GIT_COMMIT: local

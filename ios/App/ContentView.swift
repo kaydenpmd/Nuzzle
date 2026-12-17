@@ -7,34 +7,34 @@ struct ContentView: View {
     @State private var showingLog = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(spacing: 16) {
-                    statusCard
-                    if toy.link == .ready {
-                        if !intensityControls.isEmpty {
-                            intensityCard
-                        }
-                        if !strokeControls.isEmpty {
-                            strokeCard
-                        }
-                        // Patterns move the vibration motors, so they are
-                        // only there for a toy that vibrates.
-                        if toy.hasPatterns {
-                            patternCard
-                        }
-                    }
-                    footer
-                }
-                .padding()
-            }
-            // Outside the scroll view so it never scrolls out of reach.
+        // A grouped list, as Settings shows a device's controls, since
+        // Dec 17, 2026, when the owner said yes to it. It was cards in a
+        // scroll view.
+        Form {
+            statusSection
             if toy.link == .ready {
-                StopButton(action: pressStop)
+                if !intensityControls.isEmpty {
+                    intensitySection
+                }
+                if !strokeControls.isEmpty {
+                    strokeSection
+                }
+                // Patterns move the vibration motors, so they are
+                // only there for a toy that vibrates.
+                if toy.hasPatterns {
+                    patternSection
+                }
+            }
+            logSection
+            // Only a Lovense toy can be told to turn off.
+            if toy.canPowerOff {
+                turnOffSection
             }
         }
+        // Over the foot of the list, so it stays on screen while the list scrolls.
+        .stopBar(stop)
         .sheet(isPresented: $showingLog, onDismiss: { LogFile.write("[screen] Log closed") }) {
-            LogView(log: toy.log, stop: toy.link == .ready ? pressStop : nil)
+            LogView(log: toy.log, stop: stop)
                 // A sheet is a presentation of its own, so it gets Magic Tap too.
                 .accessibilityAction(.magicTap) { magicTap() }
         }
@@ -84,40 +84,32 @@ struct ContentView: View {
 
     // MARK: Status
 
-    private var statusCard: some View {
-        GroupBox {
-            VStack(alignment: .leading) {
-                HStack(spacing: 12) {
-                    // The title says the same in words.
-                    Image(systemName: statusSymbol)
-                        .font(.title2)
-                        .foregroundStyle(toy.link == .ready ? Color.accentColor : Color.secondary)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(statusTitle)
-                            .font(.headline)
-                        if let detail = statusDetail {
-                            Text(detail)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
+    private var statusSection: some View {
+        Section {
+            HStack(spacing: 12) {
+                // The title says the same in words.
+                Image(systemName: statusSymbol)
+                    .font(.title2)
+                    .foregroundStyle(toy.link == .ready ? Color.accentColor : Color.secondary)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(statusTitle)
+                        .font(.headline)
+                    if let detail = statusDetail {
+                        Text(detail)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
                     }
-                    Spacer(minLength: 0)
                 }
-                // VoiceOver reads the title and the detail as one.
-                .accessibilityElement(children: .combine)
+            }
+            // VoiceOver reads the title and the detail as one.
+            .accessibilityElement(children: .combine)
 
-                // Apple's Writing page asks for a button that goes to a
-                // setting, not directions to it. This opens the app's own
-                // page in Settings, where the Bluetooth switch is.
-                if toy.link == .notAllowed {
-                    Button {
-                        openSettings()
-                    } label: {
-                        Text("Open Settings")
-                            .minimumHitRegion(alignment: .leading)
-                    }
-                }
+            // Apple's Writing page asks for a button that goes to a
+            // setting, not directions to it. This opens the app's own
+            // page in Settings, where the Bluetooth switch is.
+            if toy.link == .notAllowed {
+                Button("Open Settings", action: openSettings)
             }
         }
     }
@@ -167,28 +159,23 @@ struct ContentView: View {
 
     private var strokeControls: [Control] { toy.controls.filter(\.isStroke) }
 
-    private var intensityCard: some View {
-        GroupBox("Intensity") {
-            VStack(spacing: 16) {
-                ForEach(intensityControls) { control in
-                    controlView(control)
-                }
+    private var intensitySection: some View {
+        Section("Intensity") {
+            ForEach(intensityControls) { control in
+                controlView(control)
             }
-            .padding(.top, 4)
         }
     }
 
-    private var strokeCard: some View {
-        GroupBox("Stroke") {
-            VStack(alignment: .leading, spacing: 16) {
-                ForEach(strokeControls) { control in
-                    controlView(control)
-                }
-                Text("Strokes run while this screen is showing.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+    private var strokeSection: some View {
+        Section {
+            ForEach(strokeControls) { control in
+                controlView(control)
             }
-            .padding(.top, 4)
+        } header: {
+            Text("Stroke")
+        } footer: {
+            Text("Strokes run while this screen is showing.")
         }
     }
 
@@ -234,25 +221,25 @@ struct ContentView: View {
 
     // MARK: Pattern
 
-    private var patternCard: some View {
-        GroupBox("Pattern") {
-            VStack(alignment: .leading, spacing: 16) {
-                Picker("Pattern", selection: $toy.pattern) {
-                    ForEach(VibePattern.allCases) { choice in
-                        Text(choice.title).tag(choice)
-                    }
-                }
-                .pickerStyle(.segmented)
-
-                if toy.pattern != .steady {
-                    LevelSlider(title: "Cycle", level: $toy.period, range: 0.5...8, step: 0.5,
-                                shown: Text("\(toy.period, specifier: "%.1f") s"), spoken: spokenPeriod)
-                    Text("Patterns run while this screen is showing. A steady level keeps going when the phone locks.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+    private var patternSection: some View {
+        Section {
+            Picker("Pattern", selection: $toy.pattern) {
+                ForEach(VibePattern.allCases) { choice in
+                    Text(choice.title).tag(choice)
                 }
             }
-            .padding(.top, 4)
+            .pickerStyle(.segmented)
+
+            if toy.pattern != .steady {
+                LevelSlider(title: "Cycle", level: $toy.period, range: 0.5...8, step: 0.5,
+                            shown: Text("\(toy.period, specifier: "%.1f") s"), spoken: spokenPeriod)
+            }
+        } header: {
+            Text("Pattern")
+        } footer: {
+            if toy.pattern != .steady {
+                Text("Patterns run while this screen is showing. A steady level keeps going when the phone locks.")
+            }
         }
     }
 
@@ -271,29 +258,21 @@ struct ContentView: View {
 
     // MARK: Bottom
 
-    private var footer: some View {
-        HStack {
-            Button {
-                showingLog = true
-                LogFile.write("[screen] Log pressed")
-            } label: {
-                Text("Log")
-                    .minimumHitRegion(alignment: .leading)
-            }
-            Spacer()
-            // Only a Lovense toy can be told to turn off.
-            if toy.canPowerOff {
-                Button(role: .destructive) {
-                    toy.powerOff()
-                    LogFile.write("[screen] Turn Toy Off pressed")
-                } label: {
-                    Text("Turn Toy Off")
-                        .minimumHitRegion(alignment: .trailing)
-                }
-            }
+    private var logSection: some View {
+        Section {
+            Button("Log", action: pressLog)
         }
-        .font(.subheadline)
-        .padding(.horizontal, 4)
+    }
+
+    private var turnOffSection: some View {
+        Section {
+            Button("Turn Toy Off", role: .destructive, action: pressTurnOff)
+        }
+    }
+
+    /// Stop, while a toy is ready to be stopped.
+    private var stop: (() -> Void)? {
+        toy.link == .ready ? pressStop : nil
     }
 
     // MARK: What the person did
@@ -309,6 +288,16 @@ struct ContentView: View {
     private func magicTap() {
         toy.stop()
         LogFile.write("[screen] Stop by Magic Tap")
+    }
+
+    private func pressLog() {
+        showingLog = true
+        LogFile.write("[screen] Log pressed")
+    }
+
+    private func pressTurnOff() {
+        toy.powerOff()
+        LogFile.write("[screen] Turn Toy Off pressed")
     }
 
     private func openSettings() {
@@ -423,12 +412,24 @@ struct LogView: View {
 }
 
 private extension View {
-    /// At least 44 by 44 points to tap, the hit region Apple's Human Interface
-    /// Guidelines ask of a button (Buttons, "Make buttons easy for people to
-    /// use"). SwiftUI has no named value for it. It goes on a button's label,
-    /// because the label's shape is what can be tapped.
-    func minimumHitRegion(alignment: Alignment) -> some View {
-        frame(minWidth: 44, minHeight: 44, alignment: alignment)
-            .contentShape(.rect)
+    /// Stop over the foot of the list, while a toy is ready. From iOS 26 it's
+    /// a bar, which fades the list under it as the system's own bars do.
+    /// Before iOS 26 it sits on the list's own background.
+    @ViewBuilder
+    func stopBar(_ stop: (() -> Void)?) -> some View {
+        if #available(iOS 26.0, *) {
+            safeAreaBar(edge: .bottom) {
+                if let stop {
+                    StopButton(action: stop)
+                }
+            }
+        } else {
+            safeAreaInset(edge: .bottom) {
+                if let stop {
+                    StopButton(action: stop)
+                        .background(Color(.systemGroupedBackground))
+                }
+            }
+        }
     }
 }

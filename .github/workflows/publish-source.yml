@@ -4,7 +4,7 @@ name: Publish to Kayden's Source
 #
 # Writing there takes the SOURCE_DEPLOY_KEY secret. It is an SSH deploy key that can push to kaydenpmd/apps and nothing else, titled "Nuzzle CI: publish to source.json" there. If it is ever removed or rotated, the Release still publishes and only the "Add to the source" step fails.
 #
-# No human sets a version. Since Dec 17, 2026, build-ipa.yml makes it from the date of the commit it builds, with the dev label in ios/project.yml, such as 2026.12.17-dev. A day's first release is a new version, and each later one that day is another build of it, told apart by its commit alone, because there's no build number. The source keeps only the newest build of each version. AltStore and SideStore compare versions, so they don't offer a day's later builds to someone who has that day's first.
+# No human sets a version. Since Dec 17, 2026, build-ipa.yml makes it from the date of the commit it builds, with the dev label in ios/project.yml, such as 2026.12.17-dev, and a day's later releases add their number after the date, such as 2026.12.17.1-dev (.github/day-number.sh). There's no build number. Every release has a version of its own, so AltStore and SideStore offer each one as an update. The source keeps only an app's newest build.
 
 on:
   push:
@@ -38,8 +38,8 @@ jobs:
     # No Xcode from here on, and Linux minutes are the cheap ones.
     runs-on: ubuntu-latest
     env:
-      # GitHub Releases need a tag, and nothing reads it back. "ios-" keeps the iPhone app's tags apart from any the Windows app gets in this repository, and the commit keeps a day's builds apart.
-      TAG: ios-v${{ needs.build.outputs.marketing }}-${{ needs.build.outputs.commit }}
+      # GitHub Releases need a tag, and .github/day-number.sh reads the tags back to number a day's releases. build-ipa.yml makes it, with "ios-" in front, which keeps the iPhone app's tags apart from any the Windows app gets in this repository.
+      TAG: ${{ needs.build.outputs.tag }}
 
     steps:
       # The whole history, because the changelog below looks for the newest commit that changed the app. In a shallow clone, the one commit there seems to change every path.
@@ -143,3 +143,18 @@ jobs:
           done
           echo "::error::Couldn't push source.json to kaydenpmd/apps after 3 attempts."
           exit 1
+
+      # Since Dec 17, 2026, when the owner said yes to each release putting its build on the app's AppDrop link, each release replaces the build on the link Nuzzle's page on apps.kaydenpmd.net offers, read from the site's public/site.json, as the page reads it. AppDrop's command reads the link's key from APPDROP_MANAGE_KEY, a repository secret, and keeps the key out of what it prints. Version 0.12.0 was read before it was used here, so read a newer one before moving to it. Ammy and Albums have the same step.
+      - name: Put the build on AppDrop
+        # An upload takes seconds. A stalled one would hold up the releases queued behind this one.
+        timeout-minutes: 5
+        env:
+          APPDROP_MANAGE_KEY: ${{ secrets.APPDROP_MANAGE_KEY }}
+        run: |
+          set -euo pipefail
+          LINK=$(jq -r '.appdrop.nuzzle // empty' source-repo/public/site.json)
+          if [ -z "$LINK" ]; then
+            echo "::notice::The site's public/site.json has no AppDrop link for Nuzzle, so no build went to AppDrop."
+            exit 0
+          fi
+          npx --yes appdrop@0.12.0 "${{ steps.ipa.outputs.path }}" --update "$LINK"
