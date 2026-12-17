@@ -37,6 +37,14 @@
          Issun builds with, so the two apps' cards are the same cards. -->
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.6.5" />
     <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.2.251219" />
+    <!-- Microsoft's WinUI analyzer, which the WinUI plugin's code review reads:
+         it warns at build time about runtime pitfalls the compiler allows,
+         such as a nested x:Bind path with no FallbackValue. Added Dec 17,
+         2026, as in Issun. It ships nothing in the .exe. -->
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinUIAnalyzer" Version="0.8.0">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
   </ItemGroup>
 
   <ItemGroup>
