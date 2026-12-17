@@ -4,7 +4,7 @@ name: Publish to Kayden's Source
 #
 # Writing there takes the SOURCE_DEPLOY_KEY secret. It is an SSH deploy key that can push to kaydenpmd/apps and nothing else, titled "Nuzzle CI: publish to source.json" there. If it is ever removed or rotated, the Release still publishes and only the "Add to the source" step fails.
 #
-# MARKETING_VERSION in ios/project.yml is the only version number a human sets for the iPhone app. Leave it alone and every push publishes another build of the same version; the source keeps only the newest build of each version.
+# No human sets a version. Since Dec 17, 2026, build-ipa.yml makes it from the date of the commit it builds, with the dev label in ios/project.yml, such as 2026.12.17-dev. A day's first release is a new version, and each later one that day is another build of it, told apart by its commit alone, because there's no build number. The source keeps only the newest build of each version. AltStore and SideStore compare versions, so they don't offer a day's later builds to someone who has that day's first.
 
 on:
   push:
@@ -37,8 +37,8 @@ jobs:
     # No Xcode from here on, and Linux minutes are the cheap ones.
     runs-on: ubuntu-latest
     env:
-      # GitHub Releases need a tag, and nothing reads it back. "ios-" keeps the iPhone app's tags apart from any the Windows app gets in this repository.
-      TAG: ios-v${{ needs.build.outputs.marketing }}-b${{ needs.build.outputs.build }}
+      # GitHub Releases need a tag, and nothing reads it back. "ios-" keeps the iPhone app's tags apart from any the Windows app gets in this repository, and the commit keeps a day's builds apart.
+      TAG: ios-v${{ needs.build.outputs.marketing }}-${{ needs.build.outputs.commit }}
 
     steps:
       # The whole history, because the changelog below looks for the newest commit that changed the app. In a shallow clone, the one commit there seems to change every path.
@@ -75,7 +75,7 @@ jobs:
             | grep -viE '^(Co-Authored-By|Claude-Session|Signed-off-by): ' \
             > changelog.txt || true
           if ! grep -q '[^[:space:]]' changelog.txt; then
-            echo "Version ${{ needs.build.outputs.marketing }} (build ${{ needs.build.outputs.build }})" > changelog.txt
+            echo "Version ${{ needs.build.outputs.marketing }}" > changelog.txt
           fi
           echo "--- changelog ---"
           cat changelog.txt
@@ -86,7 +86,8 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.TAG }}
-          name: ${{ env.TAG }}
+          # The version alone, with no build number, as people see it.
+          name: ${{ needs.build.outputs.app }} ${{ needs.build.outputs.marketing }}
           body_path: changelog.txt
           files: ${{ steps.ipa.outputs.path }}
           fail_on_unmatched_files: true
@@ -122,7 +123,6 @@ jobs:
               --source public/source.json \
               --ipa "$GITHUB_WORKSPACE/${{ steps.ipa.outputs.path }}" \
               --version "${{ needs.build.outputs.marketing }}" \
-              --build-version "${{ needs.build.outputs.build }}" \
               --download-url "$DOWNLOAD_URL" \
               --changelog-file "$GITHUB_WORKSPACE/changelog.txt"
 
@@ -131,7 +131,7 @@ jobs:
               echo "source.json unchanged; nothing to push."
               exit 0
             fi
-            git commit -q -m "source: publish ${{ needs.build.outputs.app }} ${{ needs.build.outputs.marketing }} (build ${{ needs.build.outputs.build }})"
+            git commit -q -m "source: publish ${{ needs.build.outputs.app }} ${{ needs.build.outputs.marketing }} (${{ needs.build.outputs.commit }})"
             # Cloudflare Pages redeploys in a minute or two.
             if git push -q origin HEAD:main; then
               echo "Pushed to kaydenpmd/apps on attempt $ATTEMPT."

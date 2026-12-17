@@ -31,13 +31,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # The runner's newest Xcode 27 release, never a beta or a release candidate, as build-ipa.yml chooses it.
       - name: Select Xcode
         run: |
           ls -d /Applications/Xcode*.app
-          X=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | grep -vi beta | sort -V | tail -1 || true)
-          [ -n "$X" ] || X=/Applications/Xcode.app
-          sudo xcode-select -s "$X"
-          xcodebuild -version
+          bash "$GITHUB_WORKSPACE/.github/select-xcode.sh" 27
 
       # The app's name is read out of project.yml, as build-ipa.yml reads it, so a rename there needs nothing here.
       - name: Work out the name

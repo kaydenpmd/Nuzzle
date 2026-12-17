@@ -1,6 +1,6 @@
 name: Build unsigned IPA
 
-# The same build Ammy and Albums use: XcodeGen, then xcodebuild with signing off, then Payload/ zipped into an .ipa for SideStore and AltStore.
+# The same build Ammy and Albums use: XcodeGen, then xcodebuild with signing off, then Payload/ zipped into an .ipa for SideStore and AltStore. A second build of the same code, for the iOS Simulator, is what listing-pictures.yml photographs.
 #
 # The iOS app lives in ios/. Every run step below starts there.
 
@@ -18,11 +18,11 @@ on:
         description: "The artifact's name, which is also the .ipa's file name without the extension."
         value: ${{ jobs.build.outputs.name }}
       marketing:
-        description: "MARKETING_VERSION, as read out of ios/project.yml."
+        description: "The version, the commit's date with the dev label, such as 2026.12.17-dev."
         value: ${{ jobs.build.outputs.marketing }}
-      build:
-        description: "CURRENT_PROJECT_VERSION, which is the commit count (git rev-list --count HEAD)."
-        value: ${{ jobs.build.outputs.build }}
+      commit:
+        description: "The short SHA of the commit built, which tells two builds of one day apart."
+        value: ${{ jobs.build.outputs.commit }}
 
 defaults:
   run:
@@ -30,43 +30,62 @@ defaults:
 
 jobs:
   build:
-    runs-on: macos-26
+    # Xcode 27, which Ammy has built with since Dec 17, 2026. screens.yml
+    # uses it too, so its pictures show what a released build shows.
+    runs-on: xcode-27
 
     outputs:
       app: ${{ steps.ver.outputs.app }}
       name: ${{ steps.ver.outputs.name }}
       marketing: ${{ steps.ver.outputs.marketing }}
-      build: ${{ steps.ver.outputs.build }}
+      commit: ${{ steps.ver.outputs.commit }}
 
     steps:
-      # fetch-depth: 0 because the build number below is a commit count, and a
-      # shallow clone would count 1 every time.
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
       # The app's name is read out of project.yml so renaming it there is the
       # whole job; nothing in this file needs to change.
       #
-      # The build number counts every commit in the repository, not only the
-      # ones under ios/, so one number names the same commit on both platforms.
+      # Since Dec 17, 2026, the version is the date of the commit being built,
+      # in its committer's time zone, with the dev label every one of the
+      # owner's apps carries, such as 2026.12.17-dev: "change all my
+      # versioning to yyyy.mm.dd with a dev label on all my apps. no build
+      # number, at least not right there in the version number". Later that
+      # day the owner took the build number out altogether: "take the build
+      # number OUT". Two builds of one day share the version, and the short
+      # SHA tells them apart and ties an installed build back to its commit.
+      # The bundle version, which takes only numbers, is the date alone, such
+      # as 2026.12.17. This is Ammy's step, with the name read in.
       - name: Work out the name and version
         id: ver
         run: |
           set -euo pipefail
           APP=$(sed -nE 's/^name: *([A-Za-z0-9_-]+).*/\1/p' project.yml | head -1)
-          MARKETING=$(sed -nE 's/.*MARKETING_VERSION: *"?([^"]+)"?.*/\1/p' project.yml | head -1)
-          SHA=$(git rev-parse --short HEAD)
-          BUILD=$(git rev-list --count HEAD)
-          if [ -z "$APP" ] || [ -z "$MARKETING" ]; then
-            echo "::error::Couldn't read the name or MARKETING_VERSION out of ios/project.yml."
+          if [ -z "$APP" ]; then
+            echo "::error::Couldn't read the name out of ios/project.yml."
             exit 1
           fi
+          # The dev label is the part of project.yml's MARKETING_VERSION after 0.0.0, such as -dev in 0.0.0-dev, the one place it's set. Any other value stops the build, so a label lost to a change of quotes can't release a version without it.
+          VALUE=$(grep -m1 -E '^ *MARKETING_VERSION:' project.yml | sed -E 's/^ *MARKETING_VERSION: *//; s/ *#.*$//' | tr -d "\"'")
+          if ! [[ "$VALUE" =~ ^0\.0\.0(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::ios/project.yml's MARKETING_VERSION is \"${VALUE}\", where 0.0.0 with an optional label, such as 0.0.0-dev, belongs."
+            exit 1
+          fi
+          LABEL=${VALUE#0.0.0}
+          DATE=$(git log -1 --format=%cd --date=format:%Y.%m.%d HEAD)
+          MARKETING="${DATE}${LABEL}"
+          SHA=$(git rev-parse --short HEAD)
+          NAME="${APP}-${MARKETING}-${SHA}"
           echo "app=${APP}" >> "$GITHUB_OUTPUT"
           echo "marketing=${MARKETING}" >> "$GITHUB_OUTPUT"
-          echo "build=${BUILD}" >> "$GITHUB_OUTPUT"
-          echo "name=${APP}-${MARKETING}-b${BUILD}-${SHA}" >> "$GITHUB_OUTPUT"
-          echo "Building ${APP}-${MARKETING}-b${BUILD}-${SHA}"
+          echo "bundle=${DATE}" >> "$GITHUB_OUTPUT"
+          echo "commit=${SHA}" >> "$GITHUB_OUTPUT"
+          echo "name=${NAME}" >> "$GITHUB_OUTPUT"
+          echo "Building ${NAME}"
+
+      # The runner's newest Xcode 27 release, never a beta or a release candidate.
+      - name: Select Xcode
+        run: bash "$GITHUB_WORKSPACE/.github/select-xcode.sh" 27
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -83,7 +102,8 @@ jobs:
             -sdk iphoneos \
             -derivedDataPath build \
             MARKETING_VERSION=${{ steps.ver.outputs.marketing }} \
-            CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.build }} \
+            CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.bundle }} \
+            GIT_COMMIT=${{ steps.ver.outputs.commit }} \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
@@ -116,4 +136,39 @@ jobs:
         with:
           name: ${{ steps.ver.outputs.name }}-release
           path: ios/${{ steps.ver.outputs.name }}.ipa
+          if-no-files-found: error
+
+      # The same code built for the iOS Simulator, with its own derived data
+      # so it can't overwrite the device build above, as Ammy builds it. A
+      # simulator can't run the .ipa, which is built for a phone.
+      - name: Build for simulator
+        run: |
+          xcodebuild \
+            -project "${{ steps.ver.outputs.app }}.xcodeproj" \
+            -scheme "${{ steps.ver.outputs.app }}" \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -derivedDataPath build-sim \
+            MARKETING_VERSION=${{ steps.ver.outputs.marketing }} \
+            CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.bundle }} \
+            GIT_COMMIT=${{ steps.ver.outputs.commit }} \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            ONLY_ACTIVE_ARCH=NO
+
+      # The .app at the root of the zip, with no Payload/ around it. -y keeps
+      # symbolic links as they are.
+      - name: Package for the simulator
+        run: |
+          cd build-sim/Build/Products/Release-iphonesimulator
+          zip -qry "$GITHUB_WORKSPACE/ios/${{ steps.ver.outputs.name }}-simulator.zip" "${{ steps.ver.outputs.app }}.app"
+
+      # archive: false, as for the .ipa. Such an artifact is named after its
+      # file, so listing-pictures.yml downloads <name>-simulator.zip.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.ver.outputs.name }}-simulator
+          path: ios/${{ steps.ver.outputs.name }}-simulator.zip
+          archive: false
           if-no-files-found: error

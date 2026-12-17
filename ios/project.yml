@@ -21,8 +21,15 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Nuzzle
+        # The log's first line reads the version and the commit
+        # (LogFile.swift). CI sets MARKETING_VERSION to the commit's date with
+        # the dev label, CURRENT_PROJECT_VERSION to the date alone, because
+        # the bundle version takes only numbers, and GIT_COMMIT to the short
+        # SHA, which tells two builds of one day apart. There's no build
+        # number, and build-ipa.yml says why.
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        GitCommit: $(GIT_COMMIT)
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -46,10 +53,15 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.local.nuzzle
         # App/Assets.xcassets. scripts/make_icon.py draws its three icons.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        # The only version number a human sets. The build number is a commit
-        # count passed in by build-ipa.yml; the "1" is for local builds.
-        MARKETING_VERSION: "0.1"
-        CURRENT_PROJECT_VERSION: "1"
+        # Placeholders for a build made outside CI. Since Dec 17, 2026, no
+        # human sets a version. build-ipa.yml makes it from the date of the
+        # commit it builds and the label after the hyphen here, the dev label
+        # the owner gives every app of theirs, such as 2026.12.17-dev. This is
+        # the one place the label is set. There's no build number, and the
+        # bundle version is the date alone.
+        MARKETING_VERSION: "0.0.0-dev"
+        CURRENT_PROJECT_VERSION: "0.0.0"
+        GIT_COMMIT: local
         # 1 is iPhone.
         TARGETED_DEVICE_FAMILY: "1"
         # The Swift language mode, not a compiler version. Valid values are
