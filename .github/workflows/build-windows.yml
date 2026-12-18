@@ -11,6 +11,7 @@ on:
     branches: [main]
     # Only what can change the .exe.
     paths:
+      - "global.json"
       - "windows/**"
       - ".github/workflows/build-windows.yml"
   workflow_dispatch:
@@ -41,9 +42,13 @@ jobs:
         with:
           fetch-depth: 0
 
+      # This installs the newest .NET 10 SDK, and global.json keeps every
+      # dotnet command below on a .NET 10 SDK, 10.0.405 or newer, as Issun's
+      # build.yml does. Without global.json, dotnet takes the newest SDK on
+      # the runner, which was .NET 11's on Dec 17, 2026.
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 9.0.x
+          global-json-file: global.json
 
       # The build number counts every commit in the repository, not only the
       # ones under windows/, so one number names the same commit on both
@@ -86,7 +91,7 @@ jobs:
 
       # Before publishing, so a failing test stops the build. It builds the
       # tests and Tuner.Core only: `dotnet test` on a solution leaves a project
-      # that isn't a test project unbuilt (seen on the owner's PC, 29 Nov
+      # that isn't a test project unbuilt (seen on the owner's PC, Nov 29,
       # 2026). The publish step below is what builds the window.
       - name: Test
         run: dotnet test Tuner.sln

@@ -5,7 +5,7 @@
 // constructor, deriving from it).
 //
 // The stand-ins were written from memory, and the real compiler only checks
-// the app's code, not them. On 29 Nov 2026 this found TitleBarTheme's values
+// the app's code, not them. On Nov 29, 2026, this found TitleBarTheme's values
 // one out, which the build could never have shown.
 //
 // On Windows, from the repository's root, after both builds it reads:
@@ -32,7 +32,7 @@ if (root is null)
     return 2;
 }
 var stubDir = args.Length > 0 ? args[0] : Path.Combine(root, "checks", "sandbox", "App", "bin", "Debug", "net10.0");
-var realDir = args.Length > 1 ? args[1] : Path.Combine(root, "windows", "src", "Tuner", "bin", "Debug", "net9.0-windows10.0.22621.0", "win-x64");
+var realDir = args.Length > 1 ? args[1] : Path.Combine(root, "windows", "src", "Tuner", "bin", "Debug", "net10.0-windows10.0.22621.0", "win-x64");
 var stubPath = Path.Combine(stubDir, "Tuner.dll");
 if (!File.Exists(stubPath))
 {

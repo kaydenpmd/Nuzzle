@@ -4,7 +4,7 @@
        what is sent to the toy when. Plain .NET with nothing Windows in it, so
        it is tested without a window and builds on any machine. -->
   <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Tuner.Core</RootNamespace>
   </PropertyGroup>
 

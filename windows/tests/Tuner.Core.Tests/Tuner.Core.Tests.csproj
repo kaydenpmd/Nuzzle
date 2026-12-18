@@ -2,7 +2,7 @@
 
   <!-- The same test packages, at the same versions, as Issun.Core.Tests. -->
   <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
