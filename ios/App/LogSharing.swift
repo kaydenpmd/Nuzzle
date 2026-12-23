@@ -90,9 +90,7 @@ enum LogSharing {
     /// came later, which Ammy's try after a push counts its 6 hours from.
     private static let lastSentKey = "LogSharingLastSent"
     private static let numberKey = "LogSharingCopy"
-    private static var defaults: UserDefaults {
-        app.defaultsSuite().flatMap { UserDefaults(suiteName: $0) } ?? .standard
-    }
+    private static let defaults = app.defaultsSuite().flatMap { UserDefaults(suiteName: $0) } ?? .standard
 
     /// Whether this run's first line is in the outbox. On `queue` only.
     nonisolated(unsafe) private static var runWritten = false
@@ -221,8 +219,7 @@ enum LogSharing {
         if let kept = defaults.string(forKey: numberKey), kept.count == 16 {
             return kept
         }
-        let digits = String(UInt64.random(in: .min ... .max), radix: 16)
-        let made = String(repeating: "0", count: 16 - digits.count) + digits
+        let made = String(format: "%016llx", UInt64.random(in: .min ... .max))
         defaults.set(made, forKey: numberKey)
         return made
     }()
@@ -239,14 +236,7 @@ enum LogSharing {
 
     /// On `queue` only.
     private static func append(_ text: String, to descriptor: Int32) {
-        Array(text.utf8).withUnsafeBytes { buffer in
-            var done = 0
-            while done < buffer.count {
-                let written = write(descriptor, buffer.baseAddress! + done, buffer.count - done)
-                guard written > 0 else { return }
-                done += written
-            }
-        }
+        try? FileHandle(fileDescriptor: descriptor).write(contentsOf: Data(text.utf8))
     }
 
     /// Drops the oldest half of a file past `limit`, as often as it takes.
@@ -366,12 +356,10 @@ enum LogSharing {
         let manager = FileManager.default
         if let lines = try? String(contentsOf: outbox, encoding: .utf8),
            lines.split(separator: "\n").contains(where: { !isRun($0) }) {
-            if let handle = try? FileHandle(forWritingTo: waiting) {
-                _ = try? handle.seekToEnd()
-                try? handle.write(contentsOf: Data(lines.utf8))
-                try? handle.close()
-            } else {
-                _ = manager.createFile(atPath: waiting.path, contents: Data(lines.utf8), attributes: [.posixPermissions: 0o600])
+            let descriptor = open(waiting.path, O_WRONLY | O_APPEND | O_CREAT, 0o600)
+            if descriptor >= 0 {
+                append(lines, to: descriptor)
+                close(descriptor)
             }
             try? manager.removeItem(at: outbox)
             startOutbox()
@@ -392,11 +380,12 @@ enum LogSharing {
     /// Posts `body` and gives the answer's status, or nil when none came.
     private static func post(_ body: Data) async -> Int? {
         guard let url = URL(string: receiver + "/" + app.address) else { return nil }
-        var request = URLRequest(url: url, timeoutInterval: timeout)
+        var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("text/plain; charset=utf-8", forHTTPHeaderField: "Content-Type")
         let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = timeout
+        // The limit for the whole try, 30 s, comes before the system's limit
+        // of 60 s without data, so the request needs no limit of its own.
         configuration.timeoutIntervalForResource = timeout
         let session = URLSession(configuration: configuration)
         defer { session.finishTasksAndInvalidate() }

@@ -44,7 +44,9 @@ enum LogFile {
     /// the Log Sharing question says, and never its Bluetooth name.
     static func write(_ text: String, shared: LogMessage? = nil, at date: Date = Date()) {
         _ = header
-        enqueue(text, shared: LogSharing.isWriting ? shared?.shared : nil, at: date)
+        // A pattern writes up to 40 lines a second with no `shared`, so the
+        // setting is read only for a line that has one.
+        enqueue(text, shared: shared.flatMap { LogSharing.isWriting ? $0.shared : nil }, at: date)
     }
 
     /// A line for this log alone, as every line is without `shared`.
