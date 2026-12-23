@@ -34,9 +34,14 @@ struct ContentView: View {
         // 2026, when the owner asked for it: "add a title to the top of
         // nuzzle on ios btw".
         .navigationTitle("Nuzzle")
-        .modifier(StopBarStack(stop: stop))
         // Magic Tap, VoiceOver's two-finger double tap, stops the toy. With no
         // toy ready it changes nothing, because the pump writes nothing then.
+        // Each page of the stack has its own, because each page is in a
+        // hosting controller of its own, which an action outside the stack
+        // may not reach, as the bar's room doesn't (BarRoom). The one outside
+        // the stack is for Stop, which is the stack's from iOS 26.
+        .accessibilityAction(.magicTap) { magicTap() }
+        .modifier(StopBarStack(stop: stop))
         .accessibilityAction(.magicTap) { magicTap() }
         // Every line of `recorded` goes in the log file when the screen
         // appears, and each line again whenever it changes. The first call
@@ -156,8 +161,9 @@ struct ContentView: View {
     private var statusDetail: String? {
         switch toy.link {
         case .bluetoothOff: return "Turn it on in Control Center or Settings."
-        // The words of the question iOS asked, so the reason is the same.
-        case .notAllowed: return "The app uses Bluetooth to find your toy and send it the levels you set."
+        // The reason iOS gave when it asked, read from the same key, so the
+        // two always say the same.
+        case .notAllowed: return Bundle.main.object(forInfoDictionaryKey: "NSBluetoothAlwaysUsageDescription") as? String
         case .unsupported: return nil
         case .searching: return "Turn the toy on and keep it close."
         case .connecting: return nil
@@ -461,9 +467,12 @@ struct LogView: View {
     let stop: (() -> Void)?
 
     var body: some View {
+        // Made once for the page and for Share, because a pattern adds up to
+        // 40 lines a second while the page shows.
+        let text = log.text
         ScrollView {
             if !log.lines.isEmpty {
-                Text(log.text)
+                Text(text)
                     .font(.system(.footnote, design: .monospaced))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
@@ -488,7 +497,7 @@ struct LogView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                ShareLink(item: log.text)
+                ShareLink(item: text)
             }
         }
         .onAppear { LogFile.write("[screen] Log opened") }
