@@ -29,6 +29,13 @@ struct ContentView: View {
             if toy.canPowerOff {
                 turnOffSection
             }
+            // The last section, as Ammy's is: Share Log with Developer above
+            // Version, since Dec 23, 2026, as the owner asked: "and actually
+            // put diagnostic data with version".
+            Section {
+                LogSharingToggle()
+                LabeledContent("Version", value: Bundle.main.displayVersion)
+            }
         }
         // The large title, as Ammy's main screen has its name, since Dec 22,
         // 2026, when the owner asked for it: "add a title to the top of
@@ -711,4 +718,14 @@ extension CGFloat {
     /// Screen Time, and Ammy's. Measured, since the system exposes no value for
     /// it, in iOS 27.2 on the SE (Ammy's look audit of Dec 16, 2026).
     static let rowLineGap: CGFloat = 4
+}
+
+extension Bundle {
+    /// The version, as the Version row shows it: the date of the commit CI
+    /// built, with the dev label, such as "2026.12.23-dev" (build-ipa.yml).
+    /// A day's later releases have their number after the date. It's Ammy's
+    /// `displayVersion`.
+    var displayVersion: String {
+        infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+    }
 }

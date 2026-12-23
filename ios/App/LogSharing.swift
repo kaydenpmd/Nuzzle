@@ -25,12 +25,15 @@ import UIKit
 /// LogFile.swift has what's its own, in `LogSharing.app`, and decides which
 /// lines it shares. A fix to one goes to the others.
 ///
-/// Nothing is sent before the person has answered the page that says the app
-/// shares its log, or asks whether it may (`LogSharingPage`). The answer is
-/// the setting Share Log with Developer, on the app's page in the Settings
-/// app. The app sends when it comes to the front and when it leaves the
-/// screen, at most once an hour. A log that doesn't get through waits for the
-/// next try, so the app never needs to know whether the developer's PC is on.
+/// Nothing is written to the outbox or sent before the person says yes on the
+/// page that asks whether the app may share its log (`LogSharingPage`). The
+/// answer is the setting Share Log with Developer, beside the app's version:
+/// in the last section of the main screen in Ammy and Nuzzle
+/// (`LogSharingToggle`), and on the app's page in the Settings app in Albums,
+/// whose screen has no rows. The app sends when it comes to the front and
+/// when it leaves the screen, at most once an hour. A log that doesn't get
+/// through waits for the next try, so the app never needs to know whether the
+/// developer's PC is on.
 enum LogSharing {
     /// What's the app's own.
     struct App: Sendable {
@@ -38,9 +41,6 @@ enum LogSharing {
         let name: String
         /// The receiver's address for the app, such as "ammy/ios".
         let address: String
-        /// Whether the app asks before it shares, as Nuzzle does, or says
-        /// that it shares, as Ammy and Albums do.
-        let asksFirst: Bool
         /// The page's text, the design's words for the app.
         let text: String
         /// Whether the app keeps a number for its copy, which tells two
@@ -58,9 +58,8 @@ enum LogSharing {
         let defaultsSuite: @Sendable () -> String?
     }
 
-    /// The setting's key in UserDefaults, which Settings.bundle shows as
-    /// Share Log with Developer. It has no value until the person answers
-    /// the page. The listing's pictures and the tests start the app with
+    /// The setting's key in UserDefaults, which the switch Share Log with
+    /// Developer shows. It has no value until the person answers the page. The listing's pictures and the tests start the app with
     /// `-ShareLog NO`, so that the page stays away and nothing is sent.
     static let settingKey = "ShareLog"
     /// Where the logs go. The tests point it at a receiver of their own.
@@ -70,6 +69,11 @@ enum LogSharing {
     static let limit = 1_000_000
     /// The least time between two tries.
     static let interval: TimeInterval = 60 * 60
+    /// The least time since the last log that got through, for a try that
+    /// Ammy makes from the background after a push goes through. Cloudflare's
+    /// free plan takes 1,000 logs a day, and a try every hour would take 24
+    /// of them for one phone (logs/NOTES.md).
+    static let backgroundInterval: TimeInterval = 6 * 60 * 60
     /// How long a try waits for the receiver.
     static let timeout: TimeInterval = 30
     /// What starts the first line of each run, which the PC names the log by.
@@ -82,6 +86,7 @@ enum LogSharing {
     /// through. It stays until the receiver has it.
     static let waiting = app.folder().appendingPathComponent("log-waiting.txt")
     private static let lastTryKey = "LogSharingLastTry"
+    private static let lastSentKey = "LogSharingLastSent"
     private static let numberKey = "LogSharingCopy"
     private static var defaults: UserDefaults {
         app.defaultsSuite().flatMap { UserDefaults(suiteName: $0) } ?? .standard
@@ -91,8 +96,8 @@ enum LogSharing {
     nonisolated(unsafe) private static var runWritten = false
     /// Whether this process is an app extension, such as Albums' share
     /// extension. An extension can't read the setting, which is in the app's
-    /// own defaults, so it only adds lines to the outbox the app keeps, and
-    /// never makes, deletes or sends one.
+    /// own defaults, so it adds lines to the outbox whenever the app keeps
+    /// one, and never makes, deletes or sends one.
     private static let isExtension = Bundle.main.bundleURL.pathExtension == "appex"
 
     // MARK: The setting
@@ -104,17 +109,18 @@ enum LogSharing {
         UserDefaults.standard.object(forKey: settingKey) == nil ? nil : UserDefaults.standard.bool(forKey: settingKey)
     }
 
-    /// Whether shared lines go to the outbox: once the person has said yes,
-    /// and before they have answered in an app that says it shares. Nothing
-    /// is sent before they answer, and Don't Share deletes what was written.
+    /// Whether shared lines go to the outbox: once the person has said yes.
+    /// An app extension writes them whenever the app keeps an outbox, which
+    /// it does only while the setting is on (`add`).
     static var isWriting: Bool {
-        answer ?? !app.asksFirst
+        isExtension || answer == true
     }
 
-    /// Saves the person's answer to the page and puts the outbox in step.
-    static func setAnswer(_ share: Bool) {
+    /// Saves the person's answer, from the page or the switch, and puts the
+    /// outbox in step. `place` says where they gave it, for the app's log.
+    static func setAnswer(_ share: Bool, from place: String) {
         UserDefaults.standard.set(share, forKey: settingKey)
-        LogFile.writeUnshared("[logs] \(share ? "sharing" : "not sharing"), as the person answered the Log Sharing page")
+        LogFile.writeUnshared("[logs] \(share ? "sharing" : "not sharing"), as the person chose \(place)")
         apply()
     }
 
@@ -122,8 +128,9 @@ enum LogSharing {
     /// first line, when there's none and shared lines should go to it, and
     /// none at all when they shouldn't. Turning the setting off deletes the
     /// outbox at once, and the log that waits too. LogFile calls this before
-    /// its first line, and the app calls it each time it comes to the front,
-    /// because the Settings app may have changed the setting meanwhile.
+    /// its first line, and `setAnswer` after each answer. Albums calls it
+    /// each time it comes to the front too, because its switch is in the
+    /// Settings app, which may have changed the setting meanwhile.
     static func apply() {
         guard !isExtension else { return }
         let writing = isWriting
@@ -274,11 +281,13 @@ enum LogSharing {
     /// Sends the log if the person said yes and the last try was an hour ago
     /// or more. The app calls this when it comes to the front and when it
     /// leaves the screen. iOS gives an app a few seconds after it leaves the
-    /// screen, which `beginBackgroundTask` asks for.
+    /// screen, which `beginBackgroundTask` asks for. Ammy, which works in the
+    /// background for days, also calls it after a push goes through, with
+    /// `sinceLastSent` of `backgroundInterval`.
     @available(iOSApplicationExtension, unavailable)
     @MainActor
-    static func sendIfDue() {
-        guard takeTry() else { return }
+    static func sendIfDue(sinceLastSent wait: TimeInterval = 0) {
+        guard takeTry(sinceLastSent: wait) else { return }
         let hold = BackgroundHold()
         hold.task = UIApplication.shared.beginBackgroundTask(withName: "Log sharing") {
             MainActor.assumeIsolated { hold.end() }
@@ -303,11 +312,16 @@ enum LogSharing {
     }
     #endif
 
-    /// Whether a try is due. If it is, this one's time is kept, and the next
-    /// waits an hour from it.
-    static func takeTry(now: Date = Date()) -> Bool {
+    /// Whether a try is due: the person said yes, the last try was an hour
+    /// ago or more, and the last log that got through was `sinceLastSent` ago
+    /// or more. If it is, this one's time is kept, and the next waits an hour
+    /// from it.
+    static func takeTry(now: Date = Date(), sinceLastSent wait: TimeInterval = 0) -> Bool {
         guard answer == true else { return false }
         if let last = defaults.object(forKey: lastTryKey) as? Date, now.timeIntervalSince(last) < interval {
+            return false
+        }
+        if wait > 0, let sent = defaults.object(forKey: lastSentKey) as? Date, now.timeIntervalSince(sent) < wait {
             return false
         }
         defaults.set(now, forKey: lastTryKey)
@@ -329,6 +343,7 @@ enum LogSharing {
         switch status {
         case .some(200..<300):
             await onQueue { _ = try? FileManager.default.removeItem(at: waiting) }
+            defaults.set(Date(), forKey: lastSentKey)
             LogFile.writeUnshared("[logs] sent \(kilobytes) KB in \(milliseconds) ms")
         case .some(let status):
             LogFile.writeUnshared("[logs] the receiver answered \(status) after \(milliseconds) ms, so \(kilobytes) KB wait for the next try")
@@ -378,21 +393,19 @@ enum LogSharing {
         configuration.timeoutIntervalForResource = timeout
         let session = URLSession(configuration: configuration)
         defer { session.finishTasksAndInvalidate() }
-        return await withCheckedContinuation { continuation in
-            session.uploadTask(with: request, from: body) { _, response, _ in
-                continuation.resume(returning: (response as? HTTPURLResponse)?.statusCode)
-            }.resume()
-        }
+        let answer = try? await session.upload(for: request, from: body)
+        return (answer?.1 as? HTTPURLResponse)?.statusCode
     }
 }
 
 #if canImport(SwiftUI) && canImport(UIKit)
-/// The page over the app that says it shares its log, or, in an app that
-/// asks first, asks whether it may. Apple's guidelines say not to show an
-/// alert when an app starts, so it's a page, as iOS shows during setup: a
-/// large title, the text and two buttons at the bottom, the first one
-/// prominent. Nobody has captured iOS's own page, so it's built from
-/// SwiftUI's own parts, as the design library's
+/// The page over the whole screen that asks whether the app may share its
+/// log, the first time it opens, as the owner asked on Dec 23, 2026: "for my
+/// ios apps i think i would want a whole screen for it on first open too".
+/// Apple's guidelines say not to show an alert when an app starts, so it's a
+/// page, as iOS shows during setup: a large title, the text and two buttons at
+/// the bottom, the first one prominent. Nobody has captured iOS's own page, so
+/// it's built from SwiftUI's own parts, as the design library's
 /// cross-platform/log-sharing/NOTES.md says.
 struct LogSharingPage: View {
     let answer: (Bool) -> Void
@@ -411,7 +424,6 @@ struct LogSharingPage: View {
             .modifier(LogSharingButtons(answer: answer, bottomSafeArea: bottomSafeArea))
         }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomSafeArea = $0 }
-        .interactiveDismissDisabled()
         .onAppear { LogFile.writeUnshared("[screen] Log Sharing page shown") }
     }
 }
@@ -419,11 +431,14 @@ struct LogSharingPage: View {
 /// The page's two buttons, stacked over its foot where iOS puts the wide
 /// Continue of its Welcome and What's New sheets: 38 pt from each side and
 /// from the bottom of the screen, and at most 326 pt wide in a regular-width
-/// window, as on the iPad. They are 10 pt apart, as on a HomePod setup sheet,
-/// the one page with two such buttons that was measured. The system exposes
-/// none of these numbers. They were measured for Ammy's own bar, in iOS 27
-/// simulators and on the owner's iPhone SE (design library,
-/// apple/ios-bottom-bar-widths, and Ammy's look audit of Dec 16, 2026, A5).
+/// window, as on the iPad. The system exposes none of these numbers. They
+/// were measured for Ammy's own bar, in iOS 27 simulators and on the owner's
+/// iPhone SE (design library, apple/ios-bottom-bar-widths, and Ammy's look
+/// audit of Dec 16, 2026, A5). They are 10 pt apart, as on a HomePod setup
+/// sheet, the one page of iOS's own with two such buttons that was measured:
+/// a tinted glass button over a gray one, both 50 pt tall, the system's large
+/// size. The words' weights are Ammy's, Semibold for the prominent button, as
+/// Start's, and Medium for the other, as Stop's.
 private struct LogSharingButtons: ViewModifier {
     let answer: (Bool) -> Void
     /// The window's bottom safe area, which the bottom gap counts from.
@@ -442,44 +457,74 @@ private struct LogSharingButtons: ViewModifier {
 
     private var buttons: some View {
         VStack(spacing: 10) {
-            prominent
+            Button {
+                LogFile.writeUnshared("[screen] Share with Developer pressed on the Log Sharing page")
+                answer(true)
+            } label: {
+                Text("Share with Developer")
+                    .fontWeight(.semibold)
+                    .frame(maxWidth: .infinity)
+            }
+            .modifier(PageButtonStyle(prominent: true))
             Button {
                 LogFile.writeUnshared("[screen] Don’t Share pressed on the Log Sharing page")
                 answer(false)
             } label: {
                 Text("Don’t Share")
+                    .fontWeight(.medium)
                     .frame(maxWidth: .infinity)
             }
-            .controlSize(.large)
+            .modifier(PageButtonStyle(prominent: false))
         }
+        .controlSize(.large)
         .frame(maxWidth: horizontalSizeClass == .regular ? 326 : nil)
         .padding(.horizontal, 38)
         .padding(.bottom, max(0, 38 - bottomSafeArea))
     }
+}
 
-    @ViewBuilder
-    private var prominent: some View {
-        let title = LogSharing.app.asksFirst ? "Share with Developer" : "Continue"
-        let button = Button {
-            LogFile.writeUnshared("[screen] \(title) pressed on the Log Sharing page")
-            answer(true)
-        } label: {
-            Text(title)
-                .fontWeight(.semibold)
-                .frame(maxWidth: .infinity)
-        }
-        .controlSize(.large)
+/// The system's glass button, tinted when `prominent`, or before iOS 26 its
+/// bordered one.
+private struct PageButtonStyle: ViewModifier {
+    let prominent: Bool
+
+    func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            button.buttonStyle(.glassProminent)
+            if prominent {
+                content.buttonStyle(.glassProminent)
+            } else {
+                content.buttonStyle(.glass)
+            }
         } else {
-            button.buttonStyle(.borderedProminent)
+            if prominent {
+                content.buttonStyle(.borderedProminent)
+            } else {
+                content.buttonStyle(.bordered)
+            }
         }
     }
 }
 
+/// The switch Share Log with Developer, right above Version in the last
+/// section of the main screen in Ammy and Nuzzle, as the owner asked on Dec
+/// 23, 2026: "and actually put diagnostic data with version". Albums' screen
+/// has no rows, so its switch is on its page in the Settings app, from its
+/// Settings.bundle.
+struct LogSharingToggle: View {
+    @AppStorage(LogSharing.settingKey) private var share = false
+
+    var body: some View {
+        // The binding calls setAnswer only for the person's own change,
+        // which it logs. An answer on the page moves the switch by itself,
+        // through UserDefaults, and isn't logged twice.
+        Toggle("Share Log with Developer", isOn: Binding(get: { share }, set: { LogSharing.setAnswer($0, from: "with Share Log with Developer") }))
+    }
+}
+
 extension View {
-    /// Shows the log sharing page over the app until the person has answered
-    /// it, which the listing's pictures and the tests do with `-ShareLog NO`.
+    /// Shows the log sharing page over the whole screen until the person has
+    /// answered it, which the listing's pictures and the tests do with
+    /// `-ShareLog NO`.
     func logSharingPage() -> some View {
         modifier(LogSharingPageShown())
     }
@@ -489,9 +534,9 @@ private struct LogSharingPageShown: ViewModifier {
     @State private var showing = LogSharing.answer == nil
 
     func body(content: Content) -> some View {
-        content.sheet(isPresented: $showing) {
+        content.fullScreenCover(isPresented: $showing) {
             LogSharingPage { share in
-                LogSharing.setAnswer(share)
+                LogSharing.setAnswer(share, from: "on the Log Sharing page")
                 showing = false
             }
         }
