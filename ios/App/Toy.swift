@@ -745,6 +745,12 @@ extension Toy {
     static let pretendBattery = 85
 
     private func startDemo() {
+        // Lab only: with `-demo-toy none` the demo finds no toy, so the
+        // screen stays on Looking for a toy, for a picture of the spinner.
+        if Toy.demoToy == "none" {
+            log.add("No pretend toy, so the app keeps looking")
+            return
+        }
         if let pretend = Toy.pretendToys.first(where: { $0.key == Toy.demoToy })?.value {
             log.add("A pretend \(pretend.name), with no Bluetooth")
             let features = Features.parse(pretend.spec)

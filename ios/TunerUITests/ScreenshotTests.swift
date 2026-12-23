@@ -106,6 +106,7 @@ final class ScreenshotTests: XCTestCase {
     @MainActor
     func testScreens() {
         photographWithoutDemo()
+        photographSearching()
         photographDemo()
         photographPretendToys()
         log("done")
@@ -134,6 +135,15 @@ final class ScreenshotTests: XCTestCase {
         if tap(app.buttons["Log"].firstMatch, "Log") {
             capture(app, "log-empty")
         }
+        app.terminate()
+    }
+
+    /// Lab only: the demo with no toy, which keeps looking for one.
+    @MainActor
+    private func photographSearching() {
+        let app = launch(["-demo", "-demo-toy", "none"])
+        Thread.sleep(forTimeInterval: 1)
+        capture(app, "demo-searching")
         app.terminate()
     }
 
