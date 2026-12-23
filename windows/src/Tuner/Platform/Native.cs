@@ -11,6 +11,9 @@ internal static class Native
 
     public const uint MB_ICONERROR = 0x00000010;
 
+    // For a second launch (Startup/SingleInstance.cs).
+    public const int ASFW_ANY = -1;
+
     // For --screenshot's window, which never reaches the screen (Startup/Screenshot.cs).
     public const int GWL_EXSTYLE = -20;
     public const int WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000, WS_EX_APPWINDOW = 0x40000;
@@ -28,6 +31,9 @@ internal static class Native
     /// <summary>Windows' own message box, with OK. The one way to say something before there is a window to say it in.</summary>
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern int MessageBoxW(nint hwnd, string text, string caption, uint type);
+
+    [DllImport("user32.dll")]
+    public static extern bool AllowSetForegroundWindow(int processId);
 
     [DllImport("kernel32.dll")]
     public static extern uint SetThreadExecutionState(uint esFlags);

@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml;
 using Tuner.Bluetooth;
 using Tuner.Core;
 using Tuner.Platform;
+using Tuner.Presentation;
 using Tuner.Startup;
 using WinRT.Interop;
 
@@ -16,9 +17,8 @@ namespace Tuner;
 /// app has to do for itself: tick, keep its log on disk, and stop the toy on
 /// the way out. <see cref="StartupOptions"/> lists what the command line takes.
 ///
-/// It follows the shape of Issun's App.xaml.cs, without the tray, the
-/// installer and the single-instance lock that Issun needs and this doesn't
-/// yet.
+/// It follows the shape of Issun's App.xaml.cs, without the tray and the
+/// installer that Issun needs and this doesn't yet.
 /// </summary>
 public partial class App : Application
 {
@@ -36,6 +36,7 @@ public partial class App : Application
     ];
 
     private readonly StartupOptions _options;
+    private SingleInstance? _instance;
     private MainWindow? _window;
     private MainViewModel? _viewModel;
     private Toy? _toy;
@@ -130,7 +131,17 @@ public partial class App : Application
             }
             if (_options.Problems.Count > 0)
                 throw new ArgumentException(string.Join("\n", _options.Problems));
+            _instance = SingleInstance.TryAcquire(_options.Demo ? "Nuzzle-demo" : "Nuzzle");
+            if (_instance is null)
+            {
+                Log.Write("[app] Nuzzle is already open, so this copy asked it to come forward and ended");
+                Log.Close();
+                Environment.Exit(0);
+                return;
+            }
             Launch();
+            var dispatcher = DispatcherQueue.GetForCurrentThread();
+            _instance.Listen(() => dispatcher.TryEnqueue(BringForward));
         }
         catch (Exception ex)
         {
@@ -182,6 +193,15 @@ public partial class App : Application
         _radio.Start();
         _window.Activate();
         Log.Write("[app] started");
+    }
+
+    /// <summary>Nuzzle was opened again while it was open.</summary>
+    private void BringForward()
+    {
+        if (_quitting || _window is null)
+            return;
+        Log.Write("[window] brought forward, because Nuzzle was opened again");
+        WindowFit.Bring(_window);
     }
 
     /// <summary>
@@ -266,6 +286,9 @@ public partial class App : Application
         _timer?.Stop();
         _viewModel?.Stop();
         Power.KeepAwake(false);
+        // Opened again from here on, Nuzzle starts anew, because this window
+        // is going.
+        _instance?.Dispose();
         try
         {
             if (_radio is not null)

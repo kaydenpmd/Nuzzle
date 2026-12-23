@@ -54,6 +54,15 @@ public static class WindowFit
         appWindow.MoveAndResize(new RectInt32(area.X + (area.Width - w) / 2, area.Y + (area.Height - h) / 2, w, h));
     }
 
+    /// <summary>Brings a window forward, restoring it if minimized.</summary>
+    public static void Bring(Window window)
+    {
+        if (window.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
+            presenter.Restore();
+        window.AppWindow.Show();
+        window.Activate();
+    }
+
     /// <summary>
     /// Both icons at the window's DPI, as Issun sets them: the big one is the
     /// taskbar's and Alt+Tab's, the small one the title bar's. At 150% they

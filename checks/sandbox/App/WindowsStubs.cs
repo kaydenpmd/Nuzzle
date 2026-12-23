@@ -535,6 +535,13 @@ namespace Microsoft.UI.Windowing
         private protected AppWindowPresenter() { }
     }
 
+    public enum OverlappedPresenterState
+    {
+        Maximized,
+        Minimized,
+        Restored,
+    }
+
     public sealed class OverlappedPresenter : AppWindowPresenter
     {
         private OverlappedPresenter() { }
@@ -542,6 +549,10 @@ namespace Microsoft.UI.Windowing
         public int? PreferredMinimumWidth { get; set; }
 
         public int? PreferredMinimumHeight { get; set; }
+
+        public OverlappedPresenterState State => throw new NotImplementedException();
+
+        public void Restore() => throw new NotImplementedException();
     }
 
     public sealed class AppWindow
@@ -563,6 +574,8 @@ namespace Microsoft.UI.Windowing
         public void MoveAndResize(RectInt32 rect) => throw new NotImplementedException();
 
         public void ResizeClient(SizeInt32 size) => throw new NotImplementedException();
+
+        public void Show() => throw new NotImplementedException();
 
         public void Show(bool activateWindow) => throw new NotImplementedException();
     }
