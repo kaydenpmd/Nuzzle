@@ -107,6 +107,8 @@ final class ScreenshotTests: XCTestCase {
     func testScreens() {
         photographWithoutDemo()
         photographSearching()
+        photographShortLog()
+        photographUnlinked()
         photographDemo()
         photographPretendToys()
         log("done")
@@ -144,6 +146,30 @@ final class ScreenshotTests: XCTestCase {
         let app = launch(["-demo", "-demo-toy", "none"])
         Thread.sleep(forTimeInterval: 1)
         capture(app, "demo-searching")
+        app.terminate()
+    }
+
+    /// Lab only: the log's page right after the demo's Edge connects, when
+    /// the log is shorter than the page.
+    @MainActor
+    private func photographShortLog() {
+        let app = launch(["-demo"])
+        if tap(app.buttons["Log"].firstMatch, "Log") {
+            capture(app, "demo-log-short")
+        }
+        app.terminate()
+    }
+
+    /// Lab only: the demo with Linked Motors off, which gives each motor a
+    /// slider of its own. The list is then longer than a Face ID iPhone's
+    /// screen too, and its foot is under Stop as the app opens. The switch
+    /// isn't saved, so the next launch has it on again.
+    @MainActor
+    private func photographUnlinked() {
+        let app = launch(["-demo"])
+        if tap(app.switches["Linked Motors"].switches.firstMatch, "Linked Motors") {
+            capture(app, "demo-unlinked")
+        }
         app.terminate()
     }
 

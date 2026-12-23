@@ -346,7 +346,10 @@ struct ContentView: View {
 /// somehow fallen out of step. It's built as Ammy's Stop is, a glass button
 /// of the system's large size with its word in Medium, as the owner asked on
 /// Dec 23, 2026, that the apps match. It stays red, because it's the one
-/// control on the screen that has to stand out.
+/// control on the screen that has to stand out. In iOS 27.2 the system drew a
+/// strip behind the filled button that Stop was until then, with a line along
+/// the strip's top, and it draws nothing behind the glass one, as it draws
+/// nothing behind Ammy's buttons (the bar lab, run 51295478009).
 struct StopButton: View {
     let action: () -> Void
 
@@ -490,8 +493,9 @@ struct LogView: View {
                 )
             }
         }
-        // The newest line is at the bottom.
+        // The page opens at its newest line, at the bottom.
         .defaultScrollAnchor(.bottom)
+        .modifier(ShortLogAtTop())
         .stopBarPage(stop, background: .background)
         .navigationTitle("Log")
         .navigationBarTitleDisplayMode(.inline)
@@ -505,12 +509,26 @@ struct LogView: View {
     }
 }
 
+/// From iOS 18, a log shorter than its page starts at the top of the page, as
+/// the Windows app's log does, while the page still opens at its newest line.
+/// It's Apple's own example for `defaultScrollAnchor(_:for:)`. iOS 17 has no
+/// anchor for the alignment alone, so there a short log is at the foot.
+private struct ShortLogAtTop: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.defaultScrollAnchor(.topLeading, for: .alignment)
+        } else {
+            content
+        }
+    }
+}
+
 private extension View {
     /// Stop over the foot of the screen, while a toy is ready. From iOS 26
-    /// it's a bar on the main screen's stack, which fades what scrolls under
-    /// it as the system's own bars do. Before iOS 26 each page of the stack
-    /// has one, on `background`, the page's own, so nothing shows through
-    /// around it.
+    /// it's a bar on the main screen's stack with no background, as Ammy's
+    /// bar has none, and the rows show under Stop. Before iOS 26 each page of
+    /// the stack has one, on `background`, the page's own, so nothing shows
+    /// through around it.
     func stopBar<Background: ShapeStyle>(_ stop: (() -> Void)?, background: Background, height: Binding<CGFloat>? = nil) -> some View {
         modifier(StopBar(stop: stop, background: background, height: height))
     }
@@ -593,13 +611,12 @@ private struct StopBar<Background: ShapeStyle>: ViewModifier {
 /// HISTORY.md). The bar stays where it is while the log's page slides in
 /// over the list. The stack's bar doesn't give its room to the pages inside
 /// the stack (FB23732628), so each page gets the bar's height in UIKit's own
-/// safe area, from `BarRoom`, as Ammy's main screen does. The list takes it from there as it
-/// takes the home indicator's, keeps its own room below its last row on top
-/// of that, and fades out under Stop with the system's own edge effect. iOS
-/// receives the room too, and rests Picture in Picture above it. Until Dec 23,
-/// 2026, the list had the bar's height as `safeAreaPadding`, which iOS never
-/// sees: the rows showed under Stop with a hard edge (the bar lab, run
-/// 51295478009), and Picture in Picture could cover Stop, as it covered
+/// safe area, from `BarRoom`, as Ammy's main screen does. The list takes it
+/// as it takes the home indicator's, and the list's usual room below the
+/// last row comes on top of that. iOS receives the room too, and rests
+/// Picture in Picture above it. Until Dec 23, 2026, the list had the bar's
+/// height as `safeAreaPadding`, which changes SwiftUI's layout and not
+/// UIKit's safe area, so Picture in Picture could cover Stop, as it covered
 /// Ammy's bar (Ammy's HISTORY.md, Nov 18, 2026). Before iOS 26 the bar is the
 /// list's, from `stopBar`, because `safeAreaInset` doesn't make the title
 /// jump.
