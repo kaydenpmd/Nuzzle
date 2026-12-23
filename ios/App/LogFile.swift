@@ -19,6 +19,13 @@ import Foundation
 ///
 /// Past 5 MB the file moves to nuzzle.log.old and a new one starts, as the
 /// Windows app's log does. One old file is kept.
+///
+/// Log sharing (LogSharing.swift) gets a line only when its call gives the
+/// words to share, once the person has said it may. Every other line is in
+/// this log alone. Ammy and Albums share every line with its private values
+/// taken out, and Nuzzle doesn't, so that a line about the toy that someone
+/// adds later isn't shared by mistake (logs/NOTES.md in the site's
+/// repository).
 enum LogFile {
     private static let maxBytes: UInt64 = 5 * 1024 * 1024
     private static let queue = DispatchQueue(label: "com.local.nuzzle.log", qos: .utility)
@@ -31,15 +38,28 @@ enum LogFile {
     private static var syncPending = false
 
     /// One line, stamped with `date`. The first call of a run puts the run's
-    /// first line in ahead of it.
-    static func write(_ text: String, at date: Date = Date()) {
+    /// first line in ahead of it. Log sharing gets `shared`, the words the
+    /// call gives for the line, and nothing else of it. They never say what
+    /// the toy does or is told to do. They may name the toy's model, which
+    /// the Log Sharing question says, and never its Bluetooth name.
+    static func write(_ text: String, shared: LogMessage? = nil, at date: Date = Date()) {
         _ = header
-        enqueue(text, at: date)
+        enqueue(text, shared: LogSharing.isWriting ? shared?.shared : nil, at: date)
+    }
+
+    /// A line for this log alone, as every line is without `shared`.
+    /// LogSharing.swift, which Ammy and Albums have too, writes its own
+    /// lines this way.
+    static func writeUnshared(_ text: String, at date: Date = Date()) {
+        write(text, at: date)
     }
 
     /// The first line of every run says what is running, as the Windows app's
-    /// does. Its own stamp says when.
+    /// does. Its own stamp says when. Log sharing's outbox is put in step
+    /// with the setting first, so it's there for the first line that goes to
+    /// it.
     private static let header: Void = {
+        LogSharing.apply()
         let info = Bundle.main.infoDictionary ?? [:]
         let version = info["CFBundleShortVersionString"] as? String ?? "unknown"
         let commit = info["GitCommit"] as? String ?? "local"
@@ -54,9 +74,13 @@ enum LogFile {
         DateFormatter(fixedFormat: "'UTC'xxx").string(from: Date()) + " " + TimeZone.current.identifier
     }
 
-    private static func enqueue(_ text: String, at date: Date) {
+    private static func enqueue(_ text: String, shared: String? = nil, at date: Date) {
         queue.async {
-            append(stamp.string(from: date) + "  " + text + "\n")
+            let stamped = stamp.string(from: date) + "  "
+            append(stamped + text + "\n")
+            if let shared {
+                LogSharing.add(stamped + shared)
+            }
         }
     }
 
@@ -128,4 +152,20 @@ extension DateFormatter {
         locale = Locale(identifier: "en_US_POSIX")
         dateFormat = fixedFormat
     }
+}
+
+extension LogSharing {
+    /// Nuzzle's part of log sharing. It asks first, and its copy has no
+    /// number, so that nobody can put its logs together into a record of when
+    /// one person used a toy. The text is the one in logs/NOTES.md in the
+    /// site's repository.
+    static let app = App(
+        name: "Nuzzle",
+        address: "nuzzle/ios",
+        asksFirst: true,
+        text: "Help improve Nuzzle by sharing its log with the developer. The log says when Nuzzle connected, your toy’s model, and what went wrong. It never says what the toy was doing. You can change your decision later in Settings.",
+        numbersItsCopy: false,
+        folder: { .applicationSupportDirectory },
+        defaultsSuite: { nil }
+    )
 }
