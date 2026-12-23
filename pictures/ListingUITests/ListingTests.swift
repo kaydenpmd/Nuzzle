@@ -53,6 +53,16 @@ final class ListingTests: XCTestCase {
             return
         }
         slider.adjust(toNormalizedSliderPosition: 0.6)
+        // On a short screen Stop can cover Wave, and a tap there presses Stop, as it did on the SE in the bar lab, run 51295478009. So the list moves Wave clear of Stop first, and goes back to its top before the picture.
+        var drags = 0
+        while wave.frame.maxY > stop.frame.minY - 8 && drags < 4 {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -120)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            drags += 1
+        }
+        if drags > 0 {
+            log("dragged the list \(drags) times, Wave at \(wave.frame), Stop at \(stop.frame)")
+        }
         wave.tap()
         // XCTest waits for the app to go idle before it reads an element, so once Wave reads as selected, its animation is over. If Wave isn't chosen, the job ends with no picture rather than one of another pattern.
         let chosen = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: wave)
@@ -62,6 +72,10 @@ final class ListingTests: XCTestCase {
             return
         }
         log("Vibration at \(slider.value as? String ?? "no value"), Wave chosen")
+        if drags > 0 {
+            app.swipeDown()
+            Thread.sleep(forTimeInterval: 1.5)
+        }
         capture(app, "main")
         app.terminate()
         log("done")
