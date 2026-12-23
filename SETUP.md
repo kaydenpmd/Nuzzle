@@ -4,7 +4,7 @@ Nuzzle is a small remote for Lovense toys, with an iPhone app and a Windows app.
 
 It has been tried with the Edge 2, which has two motors. With Linked motors off, Vibration 1 is its inner motor, and Vibration 2 its outer one. Other Lovense toys may work too, with a slider for each vibration motor.
 
-**Status on Dec 11, 2026.** The Windows app builds, and it has run against an Edge 2 three times. The runs on Nov 29, 2026, both froze the window just after the toy turned off. The run on Dec 11, 2026, with the screen built from the toy's features, didn't freeze. It showed one bug, fixed the same day but not yet tried on the toy. Linked motors could turn itself off after the connection dropped. The iPhone app is an alpha in Kayden's Source. GitHub builds it, and it has run in iOS simulators, but not yet on an iPhone or with a toy. `CLAUDE.md` says what is checked and what isn't.
+**Status on Dec 11, 2026.** The Windows app builds, and it has run against an Edge 2 three times. The runs on Nov 29, 2026, both froze the window just after the toy turned off. The run on Dec 11, 2026, with the screen built from the toy's features, didn't freeze. It showed one bug, fixed the same day but not yet tried on the toy. Linked motors could turn itself off after the connection dropped. The window changed on Dec 23, 2026, and hasn't run against the toy since. The iPhone app is an alpha in Kayden's Source. GitHub builds it, and it has run in iOS simulators, but not yet on an iPhone or with a toy. `CLAUDE.md` says what is checked and what isn't.
 
 ## Features
 
@@ -39,6 +39,7 @@ Things to know:
 - A toy that the Lovense app on a phone is connected to doesn't appear anywhere else. Close that app, or turn off the phone's Bluetooth, first.
 - Nuzzle uses Windows' own Bluetooth, so it needs an ordinary Bluetooth adapter. A Lovense USB dongle isn't one, and Nuzzle can't use it.
 - The PC and its screen stay awake while the toy is running, and closing the window stops the toy first.
+- Only one Nuzzle runs at a time. Opening it again brings its window forward.
 
 ## iPhone
 
@@ -121,7 +122,7 @@ Lovense toys take plain-text commands over Bluetooth LE. The app writes a comman
 Open the log and read, share or copy what it says. On the iPhone it's behind the **Log** button, and the file `nuzzle.log` in the Files app has the same lines and more. On Windows it's the **Log** section of the window, and the file `%LOCALAPPDATA%\Nuzzle\nuzzle.log`, which **Open log folder** there shows in File Explorer, has the same lines and more. The lines to look for, in order: `Found LVS-…`, `Connected`, `Services: …`, `Using service …`, `→ DeviceType;`, `← P:…`.
 
 - **Stuck on "Looking for a toy".** The toy is off, out of range, or connected to something else, such as the Lovense app on a phone.
-- **"No Bluetooth on this PC".** The PC has no Bluetooth that can connect to Bluetooth LE devices. A Bluetooth 4.0 or newer USB adapter fixes that.
+- **"This app needs a Bluetooth 4.0 or newer adapter, and this PC doesn't have one."** A USB adapter for Bluetooth 4.0 or newer fixes that.
 - **`Found`, and then `No answer from … after 15 seconds`.** Windows saw the toy and couldn't connect to it. Turn the toy off and on, and try again closer to the PC.
 
 ## The checks

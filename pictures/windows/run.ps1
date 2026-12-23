@@ -35,10 +35,14 @@ $running = (wsb list) | Where-Object { $_ -match '^[0-9a-f-]{36}$' }
 if ($running) { throw "A sandbox is already running ($running). Windows Sandbox runs one at a time, so close it first." }
 
 # Built as build-windows.yml builds it, one self-contained .exe that runs on a
-# PC with nothing installed first.
-Note "publishing the Windows app from $repo"
+# PC with nothing installed first. The version is the commit's date, as in CI,
+# because the About card can be in the picture.
+$date = (git -C $repo log -1 --format=%cd --date=format:%Y.%m.%d HEAD).Trim()
+$sha = (git -C $repo rev-parse --short HEAD).Trim()
+Note "publishing the Windows app, $date ($sha), from $repo"
 $said = dotnet publish (Join-Path $repo "windows\src\Tuner\Tuner.csproj") -c Release -r win-x64 --self-contained `
-    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o $pub
+    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
+    -p:VersionPrefix=$date -p:TunerCommit=$sha -o $pub
 if ($LASTEXITCODE) { $said | Where-Object { $_ -match "error" } | ForEach-Object { Write-Host $_ }; throw "dotnet publish failed" }
 Copy-Item (Join-Path $pub "Nuzzle.exe") $in
 Copy-Item (Join-Path $PSScriptRoot "in-sandbox.ps1") $in

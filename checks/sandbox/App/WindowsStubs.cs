@@ -6,8 +6,8 @@
 // Windows App SDK), with Microsoft's documentation not to hand. The real build
 // on Windows checks the app's code and not this file, so checks/stubcheck
 // compares this file with the real assemblies. Run it on Windows after adding
-// anything here. Its first run, on Nov 29, 2026, against Windows App SDK 2.6.5,
-// found TitleBarTheme's values one out.
+// anything here. Its first run, on Nov 29, 2026, against Windows App SDK
+// 2.6.5, found TitleBarTheme's values one out.
 //
 // A type that can't be made with `new` on Windows has a constructor here that
 // isn't public, so the sandbox refuses what Windows would.

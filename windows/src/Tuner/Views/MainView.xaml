@@ -14,10 +14,10 @@
          is: a Windows Settings page, with the fixes from Issun's look audit of
          Nov 27, 2026 (design-research\audits\issun-2026-11-27).
 
-         Tuner itself hasn't had a look audit. Its margins and styles are
-         Issun's, and Issun's files say where each was measured. The two
-         windows were compared part by part on Dec 23, 2026 (HISTORY.md), and a
-         part that both have is a change to both.
+         This window hasn't had a look audit of its own. Its margins and
+         styles are Issun's, and Issun's files say where each was measured. The
+         two windows were compared part by part on Dec 23, 2026 (HISTORY.md). A
+         change to a part that both have goes into both.
 
          Stop is outside the ScrollViewer so that it never scrolls out of
          reach. -->
@@ -115,7 +115,7 @@
                      Settings' System > About page. It is there only for a toy
                      that can be told to turn off, which means a Lovense toy.
                      The whole card goes while Bluetooth is off, not allowed or
-                     missing, because Tuner isn't looking for a toy then.
+                     missing, because Nuzzle isn't looking for a toy then.
 
                      In the button's place is a spinner while Nuzzle looks for
                      a toy or connects to one, the one in Issun's Status row
