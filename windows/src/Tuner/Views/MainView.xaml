@@ -117,6 +117,10 @@
                      The whole card goes while Bluetooth is off, not allowed or
                      missing, because Tuner isn't looking for a toy then.
 
+                     In the button's place is a spinner while Nuzzle looks for
+                     a toy or connects to one, the one in Issun's Status row
+                     while it waits (its PairingCards.xaml).
+
                      The title is read out when it changes, wherever focus is.
                      The detail isn't, so that each new battery reading isn't
                      read out. -->
@@ -130,10 +134,15 @@
                         <TextBlock Text="{x:Bind ViewModel.StatusTitle}" TextWrapping="Wrap"
                                    v:Announce.Changes="Polite" />
                     </tk:SettingsCard.Header>
-                    <Button x:Name="PowerOffButton"
-                            Content="Turn toy off"
-                            Click="OnPowerOff"
-                            Visibility="{x:Bind ViewModel.CanTurnOff}" />
+                    <Grid>
+                        <ProgressRing IsActive="{x:Bind ViewModel.IsWaiting}" Width="16" Height="16"
+                                      MinWidth="16" MinHeight="16" VerticalAlignment="Center"
+                                      Visibility="{x:Bind ViewModel.IsWaiting}" />
+                        <Button x:Name="PowerOffButton"
+                                Content="Turn toy off"
+                                Click="OnPowerOff"
+                                Visibility="{x:Bind ViewModel.CanTurnOff}" />
+                    </Grid>
                 </tk:SettingsCard>
 
                 <!-- Everything from here to the log is only there for a toy

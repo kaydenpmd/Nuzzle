@@ -49,6 +49,7 @@ TARGET_TYPES = {
     "SmallChange": "double",
     "LargeChange": "double",
     "IsOn": "bool",
+    "IsActive": "bool",
     "IsExpanded": "bool",
     "IsChecked": "bool?",
     "SelectedIndex": "int",

@@ -93,6 +93,7 @@ public sealed class MainViewModel : Observable
     private bool _hasStatus;
     private string _statusTitle = "";
     private string _statusDetail = "";
+    private bool _isWaiting;
     private bool _isReady;
     private bool _canTurnOff;
     private IReadOnlyList<Feature> _featuresShown = [];
@@ -137,6 +138,9 @@ public sealed class MainViewModel : Observable
     public string StatusTitle { get => _statusTitle; private set => Set(ref _statusTitle, value); }
 
     public string StatusDetail { get => _statusDetail; private set => Set(ref _statusDetail, value); }
+
+    /// <summary>Looking for a toy or connecting to one. A spinner in the status card shows it.</summary>
+    public bool IsWaiting { get => _isWaiting; private set => Set(ref _isWaiting, value); }
 
     /// <summary>The sliders, the patterns and Stop are only there for a toy that is ready.</summary>
     public bool IsReady { get => _isReady; private set => Set(ref _isReady, value); }
@@ -333,6 +337,7 @@ public sealed class MainViewModel : Observable
                 : "Connected"),
         };
         HasStatus = StatusTitle.Length > 0;
+        IsWaiting = link is Link.Searching or Link.Connecting;
 
         IsReady = ready;
         CanTurnOff = _toy.CanPowerOff;

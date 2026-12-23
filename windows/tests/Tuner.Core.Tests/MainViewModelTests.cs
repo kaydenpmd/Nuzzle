@@ -68,18 +68,21 @@ public class MainViewModelTests
         Assert.Equal("Looking for a toy", vm.StatusTitle);
         Assert.Equal("Turn the toy on and keep it close.", vm.StatusDetail);
         Assert.True(vm.HasStatus);
+        Assert.True(vm.IsWaiting);
         Assert.Equal("", vm.Problem);
         Assert.False(vm.IsReady);
 
         screen.Run(1.5);
         Assert.Equal("Connecting to LVS-Edge36", vm.StatusTitle);
         Assert.Equal("", vm.StatusDetail);
+        Assert.True(vm.IsWaiting);
         Assert.False(vm.IsReady);
 
         screen.Run(0.7);
         Assert.Equal("Lovense Edge", vm.StatusTitle);
         Assert.Equal("Connected", vm.StatusDetail);
         Assert.True(vm.IsReady);
+        Assert.False(vm.IsWaiting);
         Assert.True(vm.CanTurnOff);
         Assert.Equal("Linked motors, Vibration", Titles(vm.Intensity));
         Assert.True(vm.HasIntensity);
