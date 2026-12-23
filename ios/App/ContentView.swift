@@ -318,20 +318,45 @@ struct ContentView: View {
 
 /// Stop, at the foot of the screen and at the foot of the log. Never
 /// disabled, because it has to work even if the screen and the toy have
-/// somehow fallen out of step.
+/// somehow fallen out of step. It's built as Ammy's Stop is, a glass button
+/// of the system's large size with its word in Medium, as the owner asked on
+/// Dec 23, 2026, that the apps match. It stays red, because it's the one
+/// control on the screen that has to stand out.
 struct StopButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        let button = Button(action: action) {
             Text("Stop")
-                .font(.headline)
+                .fontWeight(.medium)
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
         .controlSize(.large)
         .tint(.red)
-        .padding()
+        if #available(iOS 26.0, *) {
+            button.buttonStyle(.glassProminent)
+        } else {
+            button.buttonStyle(.borderedProminent)
+        }
+    }
+}
+
+/// Stop's place over the foot of the screen, which is Ammy's buttons' place:
+/// where iOS puts its own wide bottom button, 38 pt from each side and from
+/// the bottom of the screen, and no wider than 326 pt in a regular-width
+/// window. The system exposes none of these numbers, and Ammy's AmmyApp.swift
+/// says where each was measured (`edgeGap`, `sideGap` and `regularWidth`).
+private struct StopPlacement: ViewModifier {
+    /// The window's bottom safe area, which the bottom gap counts from.
+    let bottomSafeArea: CGFloat
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: horizontalSizeClass == .regular ? 326 : nil)
+            .padding(.top)
+            .padding(.bottom, max(0, 38 - bottomSafeArea))
+            .padding(.horizontal, 38)
     }
 }
 
@@ -472,18 +497,38 @@ private extension View {
     /// what scrolls under it as the system's own bars do. Before iOS 26 it
     /// sits on `background`, the screen's own, so nothing shows through
     /// around it.
+    func stopBar<Background: ShapeStyle>(_ stop: (() -> Void)?, background: Background) -> some View {
+        modifier(StopBar(stop: stop, background: background))
+    }
+}
+
+private struct StopBar<Background: ShapeStyle>: ViewModifier {
+    let stop: (() -> Void)?
+    let background: Background
+    /// The window's bottom safe area, which Stop's bottom gap counts from.
+    @State private var bottomSafeArea: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        bar(on: content)
+            // Read outside the bar, which adds its own height to the safe
+            // area of whatever it's on.
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomSafeArea = $0 }
+    }
+
     @ViewBuilder
-    func stopBar(_ stop: (() -> Void)?, background: some ShapeStyle) -> some View {
+    private func bar(on content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            safeAreaBar(edge: .bottom) {
+            content.safeAreaBar(edge: .bottom) {
                 if let stop {
                     StopButton(action: stop)
+                        .modifier(StopPlacement(bottomSafeArea: bottomSafeArea))
                 }
             }
         } else {
-            safeAreaInset(edge: .bottom) {
+            content.safeAreaInset(edge: .bottom) {
                 if let stop {
                     StopButton(action: stop)
+                        .modifier(StopPlacement(bottomSafeArea: bottomSafeArea))
                         .background(background)
                 }
             }
@@ -505,6 +550,8 @@ private struct StopBarStack: ViewModifier {
     let stop: (() -> Void)?
     /// Stop's height, measured while it shows.
     @State private var barHeight: CGFloat = 0
+    /// The window's bottom safe area, which Stop's bottom gap counts from.
+    @State private var bottomSafeArea: CGFloat = 0
 
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
@@ -514,9 +561,13 @@ private struct StopBarStack: ViewModifier {
             .safeAreaBar(edge: .bottom) {
                 if let stop {
                     StopButton(action: stop)
+                        .modifier(StopPlacement(bottomSafeArea: bottomSafeArea))
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
                 }
             }
+            // Read outside the bar, which adds its own height to the safe
+            // area of whatever it's on.
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomSafeArea = $0 }
         } else {
             NavigationStack {
                 content.stopBar(stop, background: Color(.systemGroupedBackground))
