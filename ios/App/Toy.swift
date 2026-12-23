@@ -15,13 +15,15 @@ final class ToyLog: ObservableObject {
 
     var text: String { lines.joined(separator: "\n") }
 
-    func add(_ text: String) {
+    /// Log sharing gets `shared`, the words the call gives for the line, and
+    /// nothing else of it (LogFile.swift).
+    func add(_ text: String, shared: LogMessage? = nil) {
         let now = Date()
         lines.append("\(clock.string(from: now))  \(text)")
         if lines.count > limit {
             lines.removeFirst(lines.count - limit)
         }
-        LogFile.write(text, at: now)
+        LogFile.write(text, shared: shared, at: now)
     }
 }
 
@@ -431,7 +433,7 @@ final class Toy: NSObject, ObservableObject {
     private func search() {
         guard central.state == .poweredOn else { return }
         link = .searching
-        log.add("Searching")
+        log.add("Searching", shared: "Searching")
         // No service filter: third-generation toys advertise one of about
         // forty service UUIDs. The name is the simpler thing to match.
         central.scanForPeripherals(withServices: nil, options: nil)
@@ -474,13 +476,22 @@ final class Toy: NSObject, ObservableObject {
         stroke = Features.strokeFeature(features)
     }
 
-    private func abandon(_ reason: String) {
-        log.add(reason)
+    /// Ends the connection and searches again. `shared` is what log sharing
+    /// gets of the reason, without the toy's Bluetooth name.
+    private func abandon(_ reason: String, shared: LogMessage) {
+        log.add(reason, shared: shared)
         if let peripheral {
             central.cancelPeripheralConnection(peripheral)
         }
         reset()
         search()
+    }
+
+    /// The toy's model in a shared line: its name from Lovense.swift's list,
+    /// never the code the toy sent, which could be anything.
+    private static func sharedModel(_ model: String) -> LogMessage {
+        guard let name = Lovense.friendlyName(model: model) else { return "a model Nuzzle doesn't know" }
+        return "a Lovense \(name, privacy: .public)"
     }
 
     /// Asks the toy what it is, up to five times half a second apart, the
@@ -491,7 +502,8 @@ final class Toy: NSObject, ObservableObject {
             model = Lovense.model(fromBluetoothName: bluetoothName) ?? ""
             know(Lovense.features(model: model))
             let guess = model.isEmpty ? "a one-motor toy" : "model " + model
-            log.add("No DeviceType answer. Treating it as " + guess)
+            let shared: LogMessage = model.isEmpty ? "a one-motor toy" : Self.sharedModel(model)
+            log.add("No DeviceType answer. Treating it as " + guess, shared: "No DeviceType answer. Treating it as \(shared)")
             becomeReady()
             return
         }
@@ -517,8 +529,14 @@ final class Toy: NSObject, ObservableObject {
     }
 
     private func handle(_ message: String) {
-        log.add("← \(message)")
-        switch Lovense.parse(message) {
+        let reply = Lovense.parse(message)
+        // Of what the toy says, log sharing gets its model alone.
+        if case .deviceType(let model, _) = reply {
+            log.add("← \(message)", shared: "The toy is \(Self.sharedModel(model))")
+        } else {
+            log.add("← \(message)")
+        }
+        switch reply {
         case .deviceType(let model, let firmware):
             // A toy that turns out to be another model than the one guessed
             // from its name starts again from zero.
@@ -534,7 +552,7 @@ final class Toy: NSObject, ObservableObject {
             // The toy is turning off. Windows hadn't noticed one 8.75 seconds
             // after the app's own PowerOff; (Nov 29, 2026), so the connection
             // ends here, as it does on Windows.
-            abandon("Turned off")
+            abandon("Turned off", shared: "Turned off")
         case .ok, .error, .other:
             break
         }
@@ -600,32 +618,34 @@ extension Toy: CBCentralManagerDelegate {
         self.peripheral = peripheral
         bluetoothName = name
         link = .connecting(name)
-        log.add("Found \(name)")
+        log.add("Found \(name)", shared: "Found a toy")
         central.connect(peripheral, options: nil)
 
         // connect() never times out on its own.
         let session = self.session
         DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
             guard let self, self.session == session, self.link != .ready else { return }
-            self.abandon("No answer from \(name) after 15 seconds")
+            self.abandon("No answer from \(name) after 15 seconds", shared: "No answer from the toy after 15 seconds")
         }
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         guard peripheral === self.peripheral else { return }
-        log.add("Connected")
+        log.add("Connected", shared: "Connected")
         peripheral.delegate = self
         peripheral.discoverServices(nil)
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
         guard peripheral === self.peripheral else { return }
-        abandon("Couldn't connect: \(error?.localizedDescription ?? "no reason given")")
+        let shared: LogMessage = error.map { "Couldn't connect: \($0)" } ?? "Couldn't connect: no reason given"
+        abandon("Couldn't connect: \(error?.localizedDescription ?? "no reason given")", shared: shared)
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         guard peripheral === self.peripheral else { return }
-        log.add("Disconnected" + (error.map { ": \($0.localizedDescription)" } ?? ""))
+        let shared: LogMessage = error.map { "Disconnected: \($0)" } ?? "Disconnected"
+        log.add("Disconnected" + (error.map { ": \($0.localizedDescription)" } ?? ""), shared: shared)
         reset()
         search()
     }
@@ -638,13 +658,13 @@ extension Toy: CBPeripheralDelegate {
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         guard peripheral === self.peripheral else { return }
         if let error {
-            abandon("Couldn't connect: \(error.localizedDescription)")
+            abandon("Couldn't connect: \(error.localizedDescription)", shared: "Couldn't connect: \(error)")
             return
         }
         let services = peripheral.services ?? []
         log.add("Services: " + services.map { $0.uuid.uuidString }.joined(separator: ", "))
         guard !services.isEmpty else {
-            abandon("The toy offered no services")
+            abandon("The toy offered no services", shared: "The toy offered no services")
             return
         }
         // If none of them is a known Lovense service, look inside all of
@@ -658,7 +678,8 @@ extension Toy: CBPeripheralDelegate {
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
         guard peripheral === self.peripheral, tx == nil else { return }
         if let error {
-            log.add("Couldn't read the characteristics of service \(service.uuid.uuidString): \(error.localizedDescription)")
+            log.add("Couldn't read the characteristics of service \(service.uuid.uuidString): \(error.localizedDescription)",
+                    shared: "Couldn't read the characteristics of a service: \(error)")
             return
         }
         let characteristics = service.characteristics ?? []
@@ -677,7 +698,7 @@ extension Toy: CBPeripheralDelegate {
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
         guard peripheral === self.peripheral, characteristic.uuid == rx?.uuid else { return }
         if let error {
-            log.add("Couldn't listen for replies: \(error.localizedDescription)")
+            log.add("Couldn't listen for replies: \(error.localizedDescription)", shared: "Couldn't listen for replies: \(error)")
         }
         identifyTries = 0
         identify()

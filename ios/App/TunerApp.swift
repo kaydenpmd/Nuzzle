@@ -18,6 +18,7 @@ struct TunerApp: App {
         WindowGroup {
             ContentView()
                 .environmentObject(toy)
+                .logSharingPage()
         }
         // ScenePhase's own case names: active, inactive and background.
         .onChange(of: scenePhase) { _, phase in
@@ -25,6 +26,9 @@ struct TunerApp: App {
             if phase == .active {
                 SigningExpiry.log()
             }
+            // Log sharing sends when Nuzzle comes to the front and when it
+            // leaves the screen, at most once an hour.
+            if phase != .inactive { LogSharing.sendIfDue() }
         }
     }
 }
