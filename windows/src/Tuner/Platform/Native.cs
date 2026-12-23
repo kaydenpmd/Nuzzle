@@ -20,6 +20,7 @@ internal static class Native
     public const int SM_CXICON = 11, SM_CXSMICON = 49;
     public const uint WM_SETICON = 0x80;
     public const nint ICON_SMALL = 0, ICON_BIG = 1;
+    public const int GCLP_HICON = -14, GCLP_HICONSM = -34;
 
     [DllImport("user32.dll")]
     public static extern uint GetDpiForWindow(nint hwnd);
@@ -51,6 +52,9 @@ internal static class Native
 
     [DllImport("user32.dll")]
     public static extern nint SendMessageW(nint hwnd, uint message, nint wParam, nint lParam);
+
+    [DllImport("user32.dll", EntryPoint = "SetClassLongPtrW")]
+    public static extern nint SetClassLongPtr(nint hwnd, int index, nint value);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     private static extern nint GetModuleHandleW(string? name);

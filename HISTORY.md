@@ -331,3 +331,23 @@ The Windows app had no icon, so its title bar and its taskbar button showed Wind
 Microsoft's WinUI review found nothing to fix. Its analyzer didn't run, because main doesn't have the package yet.
 
 **Checks.** `dotnet build windows/Tuner.sln` gave no warnings and no errors, and all 81 tests passed. The model's 75 tests, `parity.py`, `parse_swift.py` and `bash checks/sandbox/run.sh` passed. Stubcheck compared 104 stand-in types and 241 of their members with the 41 real assemblies, and it printed "No differences".
+
+## Dec 22, 2026: the taskbar's icon after a slow start
+
+A picture of 671b4ed in Windows' light theme, taken in Windows Sandbox at 9:49 PM on Dec 22, 2026, showed Nuzzle's icon in the title bar and Windows' default picture on the taskbar button. The log said 13 seconds earlier that both icons were set. The other three starts in the sandbox that evening had the right icon in both places.
+
+**Why.** The taskbar gets a new window's icon by sending it WM_GETICON, and in the test below it stopped waiting for the answer after 300 to 600 ms. When there is no icon from the window, Microsoft's page on that message says to try the one of the window's class next, and then Windows' default picture. WinUI's window class has no icon. `WindowFit.SetIcons` runs before the window opens, so the window had its icons, but its thread was still busy with the first drawing and didn't answer in time.
+
+**The test.** Three builds of the app were held up on purpose for 0, 300, 600, 1200 and 3000 ms right after the window opened. Each was started ten times in the sandbox, twice at each length, and its taskbar button was photographed 5 seconds after the window answered again.
+
+- 671b4ed had Windows' default picture in all six starts of 600 ms or more, and its own icon in the other four.
+- A build that sent the icons again once its thread was free had the right icon in all ten.
+- So did a build that also put them on the window's class.
+
+In one more start of each, held up for 3 seconds, the button was photographed after the first second too. Only the third build had the right icon by then. The other two had Windows' default picture, and got their own icon after the window answered.
+
+**The fix.** `SetIcons` puts both icons on the window's class too, with `SetClassLongPtr`. In the sandbox's next four starts, two in the light theme and two in the dark one, the title bar and the taskbar had the right icon. The icons read back from the window and from its class are the `.ico`'s 48 and 24 px pictures, with no pixel different. Issun sets its icons as 671b4ed did, so its taskbar button may have the same fault. The fix for it is in CLAUDE.md, under "Checked against".
+
+**The site's picture.** `pictures/windows/run.ps1` took it again with this build, in the run `20261222-220612`. Its icons are the same to the pixel as in the 9:09 PM picture, and it isn't on the site yet.
+
+**Checks.** `dotnet build windows/Tuner.sln` gave no warnings and no errors, and all 81 tests passed. The model's 75 tests, `parity.py`, `parse_swift.py` and `bash checks/sandbox/run.sh` passed, and stubcheck printed "No differences".
