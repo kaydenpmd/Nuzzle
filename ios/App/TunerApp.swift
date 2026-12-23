@@ -12,6 +12,11 @@ struct TunerApp: App {
         // ahead of this one.
         LogFile.write("[app] started")
         SigningExpiry.log()
+        // LAB (log-sharing-ios-lab): never merged. The lab gives an address that answers nothing, so the log stays on the simulator.
+        if let lab = UserDefaults.standard.string(forKey: "labLogReceiver") {
+            LogSharing.receiver = lab
+            LogFile.write("[lab] log sharing sends to \(lab)")
+        }
     }
 
     var body: some Scene {
