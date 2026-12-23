@@ -150,10 +150,12 @@ public class MainViewModelTests
         screen.Run(0.1);
         Assert.Equal("Vibrate1:6; Vibrate2:6;", screen.Take());
 
-        // Off, each motor's own slider comes back at its level.
+        // Off, each motor's own slider comes back at its level. The switch is
+        // the same object, so the window keeps its card and the focus on it.
         linked.IsOn = false;
         Assert.Equal("Linked motors, Vibration 1, Vibration 2", Titles(vm.Intensity));
-        Assert.False(screen.Control("Linked motors").IsOn);
+        Assert.Same(linked, screen.Control("Linked motors"));
+        Assert.False(linked.IsOn);
         var first = screen.Control("Vibration 1");
         var second = screen.Control("Vibration 2");
         Assert.Equal((6, 6), (first.Value, second.Value));
@@ -164,8 +166,9 @@ public class MainViewModelTests
 
         // On again, the slider shows the stronger motor's level, and nothing
         // moves until it does. The binding sending 11 back isn't a move.
-        screen.Control("Linked motors").IsOn = true;
+        linked.IsOn = true;
         Assert.Equal("Linked motors, Vibration", Titles(vm.Intensity));
+        Assert.Same(linked, screen.Control("Linked motors"));
         both = screen.Control("Vibration");
         Assert.Equal(11, both.Value);
         both.Value = 11;
@@ -177,7 +180,7 @@ public class MainViewModelTests
 
         vm.Stop();
         Assert.Equal(0, both.Value);
-        Assert.True(screen.Control("Linked motors").IsOn);  // Stop leaves the switch that links the motors as it was
+        Assert.True(linked.IsOn);  // Stop leaves the switch that links the motors as it was
         Assert.False(vm.KeepAwake);
         Assert.Equal("Vibrate1:0; Vibrate2:0;", screen.Take());
     }
@@ -189,6 +192,7 @@ public class MainViewModelTests
         var screen = new Screen();
         var vm = screen.ViewModel;
         screen.Run(3);
+        var linked = screen.Control("Linked motors");
         screen.Control("Vibration").Value = 9;
         screen.Run(0.1);
         screen.Take();
@@ -201,6 +205,7 @@ public class MainViewModelTests
         screen.Run(5);
         Assert.True(vm.IsReady);
         Assert.Equal("Linked motors, Vibration", Titles(vm.Intensity));
+        Assert.NotSame(linked, screen.Control("Linked motors"));  // and so a new card (HISTORY.md, Dec 11, 2026)
         Assert.True(screen.Control("Linked motors").IsOn);
         Assert.Equal(0, screen.Control("Vibration").Value);
         Assert.False(vm.KeepAwake);
@@ -317,6 +322,13 @@ public class MainViewModelTests
         vm.Stop();
         Assert.False(heat.IsOn);
         Assert.False(vm.KeepAwake);
+
+        // Turning the switch makes only the motors' sliders again.
+        var oscillation = screen.Control("Oscillation");
+        screen.Control("Linked motors").IsOn = false;
+        Assert.Equal("Linked motors, Vibration 1, Vibration 2, Oscillation, Heat", Titles(vm.Intensity));
+        Assert.Same(oscillation, screen.Control("Oscillation"));
+        Assert.Same(heat, screen.Control("Heat"));
     }
 
     [Fact]

@@ -13,9 +13,8 @@ namespace Tuner.Views;
 /// The window's content: ContentView.swift's layout. Everything it shows and
 /// everything its controls do is in <see cref="MainViewModel"/>. Code-behind
 /// has only what a binding can't do: the buttons' lines in the log file, the
-/// clipboard, adding to the log box without losing the reader's place, a new
-/// card for each of the toy's controls, and where focus goes when the toy is
-/// lost.
+/// clipboard, adding to the log box without losing the reader's place, a card
+/// for each of the toy's controls, and where focus goes when the toy is lost.
 /// </summary>
 public sealed partial class MainView : UserControl
 {
@@ -100,17 +99,27 @@ public sealed partial class MainView : UserControl
     }
 
     /// <summary>
-    /// A new card for each control, from SwitchCard or SliderCard in
-    /// MainView.xaml, never one that showed another control.
+    /// A new card for each new control, from SwitchCard or SliderCard in
+    /// MainView.xaml, never one that showed another control. A control that
+    /// stays keeps its card, so the keyboard's focus and Narrator stay on
+    /// Linked motors when it's turned. Controls that stay never change places.
     /// </summary>
     private void ShowCards(Panel section, IReadOnlyList<ControlViewModel> controls)
     {
-        section.Children.Clear();
-        foreach (var control in controls)
+        var cards = section.Children;
+        for (var place = cards.Count - 1; place >= 0; place--)
         {
+            if (!controls.Contains(((FrameworkElement)cards[place]).DataContext))
+                cards.RemoveAt(place);
+        }
+        for (var place = 0; place < controls.Count; place++)
+        {
+            var control = controls[place];
+            if (place < cards.Count && ((FrameworkElement)cards[place]).DataContext == control)
+                continue;
             var card = (FrameworkElement)((DataTemplate)Resources[control.IsSwitch ? "SwitchCard" : "SliderCard"]).LoadContent();
             card.DataContext = control;
-            section.Children.Add(card);
+            cards.Insert(place, card);
         }
     }
 

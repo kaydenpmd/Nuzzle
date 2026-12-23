@@ -28,7 +28,7 @@
              its title, its value at the right and a slider under them, as the
              motors' sliders were.
 
-             MainView.ShowCards makes a new card for each control. A card
+             MainView.ShowCards makes a new card for each new control. A card
              binds its switch or slider both ways, so a card that had shown
              another control would write that control's last value into the
              new one. ItemsRepeater reused cards that way, and on Dec 11,
@@ -141,7 +141,8 @@
                     <!-- A control for each part of the toy that is kept at a
                          level, in the order Features.Controls gives them,
                          with Linked motors first for two or more vibration
-                         motors. MainView.ShowCards fills it. A StackPanel,
+                         motors, which share one slider while it's on.
+                         MainView.ShowCards fills it. A StackPanel,
                          because it adds nothing of its own between the cards,
                          for the eye or for Narrator. -->
                     <StackPanel Visibility="{x:Bind ViewModel.HasIntensity}">

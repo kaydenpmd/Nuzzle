@@ -213,11 +213,17 @@ public partial class App : Application
             return;
         if (e.PropertyName is nameof(MainViewModel.Intensity) or nameof(MainViewModel.Stroke))
         {
-            // A new set of controls, for a toy with other features.
+            // Other controls, for a toy with other features or for motors
+            // that are linked or no longer linked. A control that stays is
+            // listened to already, and listening twice would write its lines
+            // twice.
             var controls = e.PropertyName == nameof(MainViewModel.Intensity) ? viewModel.Intensity : viewModel.Stroke;
             Log.Write("[window] " + e.PropertyName + " = " + (controls.Count > 0 ? string.Join(", ", controls.Select(control => control.Title)) : "none"));
             foreach (var control in controls)
+            {
+                control.PropertyChanged -= OnControlChanged;
                 control.PropertyChanged += OnControlChanged;
+            }
         }
         else if (e.PropertyName is { } name && Array.IndexOf(Recorded, name) >= 0)
         {

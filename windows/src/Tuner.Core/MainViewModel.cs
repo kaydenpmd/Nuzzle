@@ -95,6 +95,7 @@ public sealed class MainViewModel : Observable
     private string _statusDetail = "";
     private bool _isReady;
     private bool _canTurnOff;
+    private IReadOnlyList<Feature> _featuresShown = [];
     private IReadOnlyList<Control> _controlsShown = [];
     private IReadOnlyList<ControlViewModel> _intensity = [];
     private IReadOnlyList<ControlViewModel> _stroke = [];
@@ -336,22 +337,23 @@ public sealed class MainViewModel : Observable
         IsReady = ready;
         CanTurnOff = _toy.CanPowerOff;
 
-        // A toy with other features gets its controls made again, and so does
-        // one whose motors are linked or no longer linked. After
+        // A toy with other features gets all its controls made again. Linked
+        // motors changes only the vibration sliders, so the other controls
+        // stay the same objects, and the window keeps their cards. After
         // IsReady, so that the window has moved focus off a control that goes
         // with a lost toy before the control is taken away.
         if (!ReferenceEquals(_controlsShown, _toy.Controls))
         {
+            var kept = ReferenceEquals(_featuresShown, _toy.Features) ? Controls : [];
+            _featuresShown = _toy.Features;
             _controlsShown = _toy.Controls;
-            Controls = [.. _controlsShown.Select(control => new ControlViewModel(control, _toy, Refresh))];
+            Controls = [.. _controlsShown.Select(control =>
+                kept.FirstOrDefault(shown => shown.Control == control) ?? new ControlViewModel(control, _toy, Refresh))];
             Intensity = [.. Controls.Where(control => !control.Control.IsStroke)];
             Stroke = [.. Controls.Where(control => control.Control.IsStroke)];
         }
-        else
-        {
-            foreach (var control in Controls)
-                control.Refresh();
-        }
+        foreach (var control in Controls)
+            control.Refresh();
         HasIntensity = ready && Intensity.Count > 0;
         HasStroke = ready && Stroke.Count > 0;
         HasPatterns = ready && _toy.HasPatterns;

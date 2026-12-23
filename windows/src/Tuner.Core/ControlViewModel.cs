@@ -6,9 +6,10 @@ namespace Tuner.Core;
 /// The window's card for a control binds to this.
 ///
 /// <see cref="MainViewModel"/> makes a new set whenever the toy's features
-/// change, and keeps each in step with the toy at every tick. Which part of
-/// the toy a control reads and moves is the toy's to say
-/// (<see cref="Toy.Position"/> and <see cref="Toy.SetPosition"/>).
+/// change, and new sliders for the motors whenever Linked motors is turned. It
+/// keeps each in step with the toy at every tick. Which part of the toy a
+/// control reads and moves is the toy's to say (<see cref="Toy.Position"/> and
+/// <see cref="Toy.SetPosition"/>).
 /// </summary>
 public sealed class ControlViewModel : Observable
 {

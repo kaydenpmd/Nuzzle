@@ -29,6 +29,14 @@ namespace Xunit
             if (!same)
                 throw new XunitException($"Assert.Equal() Failure\n  Expected: {Show(expected)}\n  Actual:   {Show(actual)}");
         }
+        public static void Same(object? expected, object? actual)
+        {
+            if (!ReferenceEquals(expected, actual)) throw new XunitException($"Assert.Same() Failure\n  Expected: {expected}\n  Actual:   {actual}");
+        }
+        public static void NotSame(object? expected, object? actual)
+        {
+            if (ReferenceEquals(expected, actual)) throw new XunitException($"Assert.NotSame() Failure: {expected}");
+        }
         public static void Empty(System.Collections.IEnumerable collection)
         {
             if (collection.Cast<object?>().Any())

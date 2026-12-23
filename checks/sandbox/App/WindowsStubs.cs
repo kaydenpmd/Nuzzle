@@ -919,9 +919,13 @@ namespace Microsoft.UI.Xaml.Controls
     {
         private UIElementCollection() { }
 
-        public void Add(UIElement item) => throw new NotImplementedException();
+        public int Count => throw new NotImplementedException();
 
-        public void Clear() => throw new NotImplementedException();
+        public UIElement this[int index] => throw new NotImplementedException();
+
+        public void Insert(int index, UIElement item) => throw new NotImplementedException();
+
+        public void RemoveAt(int index) => throw new NotImplementedException();
     }
 
     public sealed class StackPanel : Panel
