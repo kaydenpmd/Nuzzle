@@ -11,7 +11,9 @@ final class ToyLog: ObservableObject {
     @Published private(set) var lines: [String] = []
 
     private let limit = 200
-    private let clock = DateFormatter(fixedFormat: "HH:mm:ss.SSS")
+    /// The time to the second, as the Windows app's log and Issun's show it.
+    /// The file's lines have the date and the milliseconds, from `LogFile`.
+    private let clock = DateFormatter(fixedFormat: "HH:mm:ss")
 
     var text: String { lines.joined(separator: "\n") }
 

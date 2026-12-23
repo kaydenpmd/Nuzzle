@@ -11,6 +11,7 @@ struct TunerApp: App {
         // The log file's first line, which says what is running, goes in
         // ahead of this one.
         LogFile.write("[app] started")
+        SigningExpiry.log()
     }
 
     var body: some Scene {
@@ -21,6 +22,9 @@ struct TunerApp: App {
         // ScenePhase's own case names: active, inactive and background.
         .onChange(of: scenePhase) { _, phase in
             LogFile.write("[app] \(phase)")
+            if phase == .active {
+                SigningExpiry.log()
+            }
         }
     }
 }

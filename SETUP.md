@@ -119,7 +119,7 @@ Lovense toys take plain-text commands over Bluetooth LE. The app writes a comman
 
 ## If it doesn't work
 
-Open the log and read, share or copy what it says. On the iPhone it's behind the **Log** button, and the file `nuzzle.log` in the Files app has the same lines and more. On Windows it's the **Log** section of the window, and the file `%LOCALAPPDATA%\Nuzzle\nuzzle.log`, which **Open log folder** there shows in File Explorer, has the same lines and more. The lines to look for, in order: `Found LVS-…`, `Connected`, `Services: …`, `Using service …`, `→ DeviceType;`, `← P:…`.
+Open the log and read, share or copy what it says. On the iPhone it's on the page that the **Log** row opens, and the file `nuzzle.log` in the Files app has the same lines and more. On Windows it's the **Log** section of the window, and the file `%LOCALAPPDATA%\Nuzzle\nuzzle.log`, which **Open log folder** there shows in File Explorer, has the same lines and more. The lines to look for, in order: `Found LVS-…`, `Connected`, `Services: …`, `Using service …`, `→ DeviceType;`, `← P:…`.
 
 - **Stuck on "Looking for a toy".** The toy is off, out of range, or connected to something else, such as the Lovense app on a phone.
 - **"This app needs a Bluetooth 4.0 or newer adapter, and this PC doesn't have one."** A USB adapter for Bluetooth 4.0 or newer fixes that.
