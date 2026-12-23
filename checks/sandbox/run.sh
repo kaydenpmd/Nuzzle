@@ -6,9 +6,9 @@
 #   bash checks/sandbox/run.sh
 #
 # Ubuntu builds its own .NET 10 SDK, 10.0.114 on Dec 18, 2026, which is older
-# than the 10.0.405 that the repository's global.json asks for. So this folder
-# has a global.json of its own, which takes any .NET 10 SDK. Nothing built
-# here goes into the app.
+# than the SDK that the repository's global.json asks for. So this folder has
+# a global.json of its own, which takes any .NET 10 SDK. Nothing built here
+# goes into the app.
 #
 # What it does, and what each part proves:
 #

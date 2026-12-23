@@ -1,11 +1,12 @@
 <Project>
   <!-- Shared by the three stand-in projects here. net10.0 because the SDK
        that Ubuntu ships is .NET 10 and it carries only its own reference
-       assemblies; C# 14 because that is what the .NET 10 SDK compiles the real
-       projects with, so nothing newer slips in unnoticed. -->
+       assemblies. LangVersion is latest, as in windows/Directory.Build.props.
+       Both global.json files allow only a .NET 10 SDK, and with it the
+       stand-ins and the real projects both compile as C# 14. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <LangVersion>14</LangVersion>
+    <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>

@@ -44,7 +44,7 @@ jobs:
           "$RUNNER_TEMP/venv/bin/pip" install --quiet tree-sitter tree-sitter-swift
           "$RUNNER_TEMP/venv/bin/python" checks/parse_swift.py ios
 
-      # The .NET 10 SDK that global.json names, as in build-windows.yml.
+      # The SDK that global.json names, as in build-windows.yml.
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
