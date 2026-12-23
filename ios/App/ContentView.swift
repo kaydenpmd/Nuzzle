@@ -171,8 +171,20 @@ struct ContentView: View {
             ForEach(intensityControls) { control in
                 controlView(control)
             }
+            // Lab only: a stepped slider as the release had it, so the adjust
+            // lab can tell whether its increments reach any slider at all.
+            if ProcessInfo.processInfo.arguments.contains("-labAdjust") {
+                Slider(value: $labLevel, in: 0...20, step: 1)
+                    .accessibilityLabel("Lab control")
+                    .onChange(of: labLevel) {
+                        LogFile.write("[lab] Lab control = \(labLevel)")
+                    }
+            }
         }
     }
+
+    /// Lab only: the stepped slider's value.
+    @State private var labLevel = 5.0
 
     private var strokeSection: some View {
         Section {

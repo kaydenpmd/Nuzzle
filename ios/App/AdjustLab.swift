@@ -7,26 +7,32 @@ import UIKit
 /// VoiceOver reads after each. A step is 1 of the Edge's 20, and the slider's
 /// own increment would move it by a tenth of its range, 2. The thumb's binding
 /// logs each time it's set, which only a drag or the slider's own increment
-/// does.
+/// does. Then it does the same to Lab control, a stepped slider as the
+/// release had it, to tell whether these increments reach any slider.
 @MainActor
 enum AdjustLab {
     static func run() {
         guard ProcessInfo.processInfo.arguments.contains("-labAdjust") else { return }
         Task {
             try? await Task.sleep(for: .seconds(4))
-            for action in ["increment", "increment", "increment", "decrement"] {
-                guard let element = element("Vibration 1") else {
-                    LogFile.write("[lab] no adjustable element named Vibration 1")
-                    return
+            let bundles = Bundle.allBundles.map { ($0.bundlePath as NSString).lastPathComponent }.filter { $0.hasSuffix(".axbundle") }
+            let frameworks = Bundle.allFrameworks.map { ($0.bundlePath as NSString).lastPathComponent }.filter { $0.contains("Accessibility") }
+            LogFile.write("[lab] accessibility bundles: \(bundles.isEmpty ? "none" : bundles.joined(separator: ", ")); frameworks: \(frameworks.joined(separator: ", ")); VoiceOver running \(UIAccessibility.isVoiceOverRunning)")
+            for label in ["Vibration 1", "Lab control"] {
+                for action in ["increment", "increment", "increment", "decrement"] {
+                    guard let element = element(label) else {
+                        LogFile.write("[lab] no adjustable element named \(label)")
+                        break
+                    }
+                    LogFile.write("[lab] \(action) on \(label), a \(type(of: element)), value \(element.accessibilityValue ?? "none")")
+                    if action == "increment" {
+                        element.accessibilityIncrement()
+                    } else {
+                        element.accessibilityDecrement()
+                    }
+                    try? await Task.sleep(for: .seconds(1))
+                    LogFile.write("[lab] after \(action): \(label) \(Self.element(label)?.accessibilityValue ?? "none"), Vibration 2 \(Self.element("Vibration 2")?.accessibilityValue ?? "none")")
                 }
-                LogFile.write("[lab] \(action) on \(type(of: element)), value \(element.accessibilityValue ?? "none")")
-                if action == "increment" {
-                    element.accessibilityIncrement()
-                } else {
-                    element.accessibilityDecrement()
-                }
-                try? await Task.sleep(for: .seconds(1))
-                LogFile.write("[lab] after \(action): value \(Self.element("Vibration 1")?.accessibilityValue ?? "none"), Vibration 2 \(Self.element("Vibration 2")?.accessibilityValue ?? "none")")
             }
             LogFile.write("[lab] done")
         }

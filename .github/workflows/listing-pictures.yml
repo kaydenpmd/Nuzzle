@@ -200,8 +200,20 @@ jobs:
             CODE_SIGNING_ALLOWED=NO > out/xcodebuild-adjust.log 2>&1 || echo "xcodebuild exited $?"
           grep -E "Test Case|error:" out/xcodebuild-adjust.log | tail -10
           DATA=$(xcrun simctl get_app_container "$UDID" com.local.nuzzle data) && cp "$DATA/Documents/nuzzle.log" out/nuzzle-adjust.log
-          # From the adjust lab's first line to its last, with the number of times the thumb's binding was set between them.
-          awk '/\[lab\] increment on/ {on = 1} on && !/thumb set/ {print} on && /thumb set/ {n++} /\[lab\] done/ {on = 0} END {print "thumb set during the adjust lab: " n + 0}' out/nuzzle-adjust.log
+          # Again with the simulator's setting for assistive apps on, which Accessibility Inspector turns on, so Nuzzle loads the accessibility bundles VoiceOver would make it load.
+          xcrun simctl terminate "$UDID" com.local.nuzzle > /dev/null 2>&1
+          xcrun simctl spawn "$UDID" defaults write com.apple.Accessibility ApplicationAccessibilityEnabled -bool true
+          xcrun simctl spawn "$UDID" defaults read com.apple.Accessibility > out/accessibility-defaults.txt 2>&1
+          TEST_RUNNER_LISTING_OUT="$PWD/out" xcodebuild test-without-building \
+            -project pictures/NuzzleListingPictures.xcodeproj -scheme Host \
+            -destination "id=$UDID" \
+            -derivedDataPath pictures/dd \
+            -only-testing:ListingUITests/SliderTests/testAdjust \
+            CODE_SIGNING_ALLOWED=NO > out/xcodebuild-adjust-ax.log 2>&1 || echo "xcodebuild exited $?"
+          grep -E "Test Case|error:" out/xcodebuild-adjust-ax.log | tail -10
+          DATA=$(xcrun simctl get_app_container "$UDID" com.local.nuzzle data) && cp "$DATA/Documents/nuzzle.log" out/nuzzle-adjust-ax.log
+          # Each adjust lab from its first line to its last, with the number of times the thumb's binding was set between them.
+          awk '/\[lab\] accessibility bundles/ {on = 1; n = 0} on && !/thumb set/ {print} on && /thumb set/ {n++} /\[lab\] done/ {on = 0; print "thumb set during this adjust lab: " n}' out/nuzzle-adjust-ax.log
           cat out/slider.txt
 
       - uses: actions/upload-artifact@v7
