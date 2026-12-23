@@ -177,7 +177,7 @@ public sealed class MainViewModel : Observable
     public string PeriodText { get => _periodText; private set => Set(ref _periodText, value); }
 
     /// <summary>The whole log, for the log box when it takes everything again, and for Copy log.</summary>
-    public string LogText => _toy.Log.Lines.Count == 0 ? "Nothing yet" : _toy.Log.Text;
+    public string LogText => _toy.Log.Lines.Count == 0 ? "No entries" : _toy.Log.Text;
 
     /// <summary>
     /// Raised with text to add to the end of the log box, or with reload set
@@ -299,7 +299,7 @@ public sealed class MainViewModel : Observable
     }
 
     /// <summary>
-    /// Gives the box the whole log. A box that shows "Nothing yet" stays
+    /// Gives the box the whole log. A box that shows "No entries" stays
     /// stale, so the first line takes the place of those words.
     /// </summary>
     private void ReloadLog()

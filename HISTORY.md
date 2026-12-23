@@ -504,3 +504,5 @@ These were left, each with its reason:
 SwiftUI Pro's one finding, `NavigationLink` with a destination, stays, because Ammy's History row is built the same way.
 
 The release went on top of the Windows branch, windows-release at 0824067, as one commit after the two test commits. A push of the Windows work alone would have released an iPhone build without this part, and What's New is the message of the newest commit that changed `ios/`.
+
+The empty log on Windows said "Nothing yet". It says "No entries" now, as the iPhone's says "No Entries" and Android's "No entries" on its branch.

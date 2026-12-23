@@ -422,7 +422,7 @@ public class MainViewModelTests
     {
         var screen = new Screen();
         var vm = screen.ViewModel;
-        Assert.Equal("Nothing yet", vm.LogText);
+        Assert.Equal("No entries", vm.LogText);
         screen.Run(3);
         Assert.Contains("Found LVS-Edge36", vm.LogText);
         Assert.Contains("← P:36:0082059AD3BD", vm.LogText);
