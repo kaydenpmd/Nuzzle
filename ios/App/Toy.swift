@@ -751,6 +751,15 @@ extension Toy {
             log.add("No pretend toy, so the app keeps looking")
             return
         }
+        // Lab only: with `-demo-toy denied` the demo acts as if Bluetooth
+        // weren't allowed, for a picture of the reason the status gives. The
+        // simulator's iOS 27.2 never asks about Bluetooth, so the lab can't
+        // answer no.
+        if Toy.demoToy == "denied" {
+            log.add("Bluetooth isn't allowed, as the lab asked")
+            link = .notAllowed
+            return
+        }
         if let pretend = Toy.pretendToys.first(where: { $0.key == Toy.demoToy })?.value {
             log.add("A pretend \(pretend.name), with no Bluetooth")
             let features = Features.parse(pretend.spec)

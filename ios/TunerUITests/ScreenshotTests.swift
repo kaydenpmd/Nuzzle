@@ -107,6 +107,7 @@ final class ScreenshotTests: XCTestCase {
     func testScreens() {
         photographWithoutDemo()
         photographSearching()
+        photographDenied()
         photographDemo()
         photographPretendToys()
         log("done")
@@ -144,6 +145,15 @@ final class ScreenshotTests: XCTestCase {
         let app = launch(["-demo", "-demo-toy", "none"])
         Thread.sleep(forTimeInterval: 1)
         capture(app, "demo-searching")
+        app.terminate()
+    }
+
+    /// Lab only: the demo as if Bluetooth weren't allowed, with the reason
+    /// the status gives.
+    @MainActor
+    private func photographDenied() {
+        let app = launch(["-demo", "-demo-toy", "denied"])
+        capture(app, "demo-denied")
         app.terminate()
     }
 
