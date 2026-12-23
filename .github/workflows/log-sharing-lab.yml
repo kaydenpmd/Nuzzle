@@ -1,0 +1,158 @@
+name: Log sharing lab
+
+# LAB (log-sharing-ios-lab, Dec 23, 2026): never merged. Photographs Nuzzle's Log Sharing question as it comes up after an install, and the switch Share Log with Developer above Version at the foot of Nuzzle's screen, in dark mode, on an iPhone SE and an iPhone Pro, for the owner. Nuzzle is built from this branch, which is log-sharing-ios with -labLogReceiver, so its log goes to an address that answers nothing and stays on the simulator. pictures/ListingUITests/LogSharingTests.swift presses Share with Developer on one fresh install, and on another presses Don't Share and then turns the switch on. This copies what Nuzzle kept after each: nuzzle.log, the outbox, the log that waits and its settings. The steps up to the pictures are listing-pictures.yml's.
+
+on:
+  push:
+    branches: [log-sharing-ios-lab]
+  workflow_dispatch:
+
+jobs:
+  build:
+    uses: ./.github/workflows/build-ipa.yml
+    with:
+      simulator: true
+
+  photograph:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - tag: iphone-home-button-medium
+            pattern: 'iPhone SE \(3rd generation\)'
+          - tag: iphone-dynamic-island-medium
+            pattern: 'iPhone \d+ Pro'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      BUNDLE: com.local.nuzzle
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # The newest release, never a beta or a release candidate.
+      - name: Select Xcode
+        run: bash .github/select-xcode.sh 27
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Create and boot the simulator
+        id: sim
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          # The runner's iOS 27 runtimes, newest first. A runtime made for one device, such as iOS-27-2-iPhone19-4, is left out, as in screens.yml.
+          RUNTIMES=$(xcrun simctl list runtimes -j | python3 -c '
+          import json, re, sys
+          rs = [r for r in json.load(sys.stdin)["runtimes"] if r["platform"] == "iOS" and r["isAvailable"] and r["version"].split(".")[0] == "27" and re.search(r"\.iOS-\d+-\d+$", r["identifier"])]
+          rs.sort(key=lambda r: [int(p) for p in r["version"].split(".") if p.isdigit()], reverse=True)
+          print("\n".join(r["identifier"] for r in rs))')
+          xcrun simctl list runtimes > out/runtimes.txt
+          xcrun simctl list devicetypes -j > out/devicetypes.json
+          # Newest first, by the numbers in the name, until one can be made on a runtime.
+          TYPES=$(PATTERN='${{ matrix.pattern }}' python3 -c '
+          import json, os, re
+          ts = [t for t in json.load(open("out/devicetypes.json"))["devicetypes"] if re.fullmatch(os.environ["PATTERN"], t["name"])]
+          ts.sort(key=lambda t: [int(n) for n in re.findall(r"\d+", t["name"])], reverse=True)
+          print("\n".join(t["identifier"] for t in ts))')
+          UDID=""
+          for RUNTIME in $RUNTIMES; do
+            for TYPE in $TYPES; do
+              if UDID=$(xcrun simctl create "Listing ${{ matrix.tag }}" "$TYPE" "$RUNTIME" 2>/dev/null); then break 2; fi
+              UDID=""
+            done
+          done
+          [ -n "$UDID" ] || { echo "no device matching '${{ matrix.pattern }}' can be made on iOS 27"; cat out/runtimes.txt; exit 1; }
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          # bootstatus -b boots the device first.
+          for attempt in 1 2 3; do
+            if xcrun simctl bootstatus "$UDID" -b; then break; fi
+            sleep 10
+          done
+          xcrun simctl ui "$UDID" appearance dark
+          { echo "device type: $TYPE"; echo "runtime: $RUNTIME"; echo "UI test built and run with:"; xcodebuild -version; } > out/device.txt
+          bash pictures/status_bar.sh "$UDID" >> out/device.txt
+          cat out/device.txt
+
+      - name: Build the UI test
+        run: |
+          cd pictures
+          xcodegen generate
+          xcodebuild build-for-testing \
+            -project NuzzleListingPictures.xcodeproj -scheme Host \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath dd \
+            CODE_SIGNING_ALLOWED=NO > ../out/build.log 2>&1 || {
+              grep -E -B3 -A12 "error:" ../out/build.log | head -250
+              tail -5 ../out/build.log
+              exit 1
+            }
+          grep -E "warning:|BUILD" ../out/build.log | sort -u | tail -40
+
+      # build-ipa.yml uploads the simulator build as a bare zip, with archive: false, and such an artifact is named after its file, .zip included.
+      - uses: actions/download-artifact@v7
+        with:
+          name: ${{ needs.build.outputs.name }}-simulator.zip
+          path: nuzzle-download
+
+      # download-artifact may unpack the zip or keep it. Either way the app ends up in nuzzle-app, with its program marked executable again.
+      - name: Unpack Nuzzle
+        run: |
+          set -euo pipefail
+          mkdir -p nuzzle-app
+          ZIP=$(find nuzzle-download -name '*.zip' -print -quit)
+          if [ -n "$ZIP" ]; then ditto -x -k "$ZIP" nuzzle-app; else ditto nuzzle-download nuzzle-app; fi
+          APP="nuzzle-app/${{ needs.build.outputs.app }}.app"
+          EXE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
+          chmod +x "$APP/$EXE"
+          { echo "Nuzzle: ${{ needs.build.outputs.name }}, built by build-ipa.yml with:"; plutil -p "$APP/Info.plist" | grep -E "DTSDKName|DTXcode\"|DTPlatformVersion|CFBundleVersion|CFBundleShortVersionString|GitCommit"; } | tee -a out/device.txt
+
+      - name: Photograph
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          # A test that fails still leaves its pictures and logs, so nothing here stops the step.
+          set +e
+          set -uo pipefail
+          # run_test LOG CLASS/TEST runs one test in one xcodebuild.
+          run_test() {
+            TEST_RUNNER_LISTING_OUT="$PWD/out" xcodebuild test-without-building \
+              -project pictures/NuzzleListingPictures.xcodeproj -scheme Host \
+              -destination "id=$UDID" \
+              -derivedDataPath pictures/dd \
+              "-only-testing:ListingUITests/$2" \
+              CODE_SIGNING_ALLOWED=NO > "$1" 2>&1 || echo "xcodebuild exited $?"
+            grep -E "Test Case|error:" "$1" | tail -10
+          }
+          install_nuzzle() {
+            xcrun simctl install "$UDID" "nuzzle-app/${{ needs.build.outputs.app }}.app" || echo "Nuzzle wasn't installed"
+          }
+          # What Nuzzle kept, copied into out/NAME before an uninstall takes it.
+          save() {
+            mkdir -p "out/$1"
+            DATA=$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data) || { echo "no container for Nuzzle"; return; }
+            cp "$DATA/Documents/nuzzle.log" "out/$1/" || true
+            ls -la "$DATA/Library/Application Support/" > "out/$1/application-support.txt" 2>&1
+            cp "$DATA/Library/Application Support/"log-*.txt "out/$1/" 2>/dev/null || echo "no log-*.txt in $1"
+            plutil -p "$DATA/Library/Preferences/$BUNDLE.plist" > "out/$1/defaults.txt" 2>&1
+          }
+          install_nuzzle
+          run_test out/xcodebuild-share.log LogSharingTests/testShare
+          save share
+          xcrun simctl terminate "$UDID" "$BUNDLE" > /dev/null 2>&1
+          xcrun simctl uninstall "$UDID" "$BUNDLE"
+          install_nuzzle
+          run_test out/xcodebuild-dont-share.log LogSharingTests/testDontShare
+          save dont-share
+          ls -R out | head -100
+          for f in out/*/log-*.txt; do [ -f "$f" ] && { echo "--- $f"; cat "$f"; }; done
+          [ -f out/page.png ] || { echo "::error::No picture of the page."; exit 1; }
+          [ -f out/switch-on.png ] && [ -f out/switch-off.png ] || { echo "::error::No picture of the switch."; exit 1; }
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: log-sharing-${{ matrix.tag }}
+          path: out
