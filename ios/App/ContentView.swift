@@ -31,8 +31,11 @@ struct ContentView: View {
                 turnOffSection
             }
         }
-        // Over the foot of the list, so it stays on screen while the list scrolls.
-        .stopBar(stop, background: Color(.systemGroupedBackground))
+        // The large title, as Ammy's main screen has its name, since Dec 22,
+        // 2026, when the owner asked for it: "add a title to the top of
+        // nuzzle on ios btw".
+        .navigationTitle("Nuzzle")
+        .modifier(StopBarStack(stop: stop))
         .sheet(isPresented: $showingLog, onDismiss: { LogFile.write("[screen] Log closed") }) {
             LogView(log: toy.log, stop: stop)
                 // A sheet is a presentation of its own, so it gets Magic Tap too.
@@ -215,7 +218,14 @@ struct ContentView: View {
     private func toggle(_ control: Control) -> Binding<Bool> {
         Binding(
             get: { toy.position(of: control) > 0 },
-            set: { toy.setPosition($0 ? 1 : 0, of: control) }
+            set: { on in
+                // Linked Motors gives the motors one slider or one each, and
+                // the list animates the rows that go and come, as Settings'
+                // lists do when a switch shows or hides rows.
+                withAnimation(control.role == .linked ? .default : nil) {
+                    toy.setPosition(on ? 1 : 0, of: control)
+                }
+            }
         )
     }
 
@@ -310,25 +320,54 @@ struct ContentView: View {
 
 /// Stop, at the foot of the screen and at the foot of the log. Never
 /// disabled, because it has to work even if the screen and the toy have
-/// somehow fallen out of step.
+/// somehow fallen out of step. It's built as Ammy's Stop is, a glass button
+/// of the system's large size with its word in Medium, as the owner asked on
+/// Dec 23, 2026, that the apps match. It stays red, because it's the one
+/// control on the screen that has to stand out.
 struct StopButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        let button = Button(action: action) {
             Text("Stop")
-                .font(.headline)
+                .fontWeight(.medium)
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
         .controlSize(.large)
         .tint(.red)
-        .padding()
+        if #available(iOS 26.0, *) {
+            button.buttonStyle(.glassProminent)
+        } else {
+            button.buttonStyle(.borderedProminent)
+        }
+    }
+}
+
+/// Stop's place over the foot of the screen, which is Ammy's buttons' place:
+/// where iOS puts its own wide bottom button, 38 pt from each side and from
+/// the bottom of the screen, and no wider than 326 pt in a regular-width
+/// window. The system exposes none of these numbers, and Ammy's AmmyApp.swift
+/// says where each was measured (`edgeGap`, `sideGap` and `regularWidth`).
+private struct StopPlacement: ViewModifier {
+    /// The window's bottom safe area, which the bottom gap counts from.
+    let bottomSafeArea: CGFloat
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: horizontalSizeClass == .regular ? 326 : nil)
+            .padding(.top)
+            .padding(.bottom, max(0, 38 - bottomSafeArea))
+            .padding(.horizontal, 38)
     }
 }
 
 /// A slider with its title and value above it, for each of the toy's sliders
-/// and for the pattern's cycle.
+/// and for the pattern's cycle. A finger moves the thumb smoothly, and the
+/// value, shown and sent to the toy, is the nearest step. When the finger
+/// lifts, the thumb slides to that step. The owner asked for it on Dec 22,
+/// 2026: "and make nuzzle's bars slide smoothly and then snap to the nearest
+/// point after letting go".
 struct LevelSlider: View {
     let title: String
     @Binding var level: Double
@@ -337,6 +376,9 @@ struct LevelSlider: View {
     /// The value as the screen shows it and as VoiceOver says it.
     let shown: Text
     let spoken: String
+    /// Where a finger holds the thumb, between steps, or nil while no finger
+    /// does.
+    @State private var held: Double?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -350,9 +392,43 @@ struct LevelSlider: View {
             // Read once, as the slider's label and value. On its own the
             // slider would say what share of its range it is at.
             .accessibilityHidden(true)
-            Slider(value: $level, in: range, step: step)
-                .accessibilityLabel(title)
-                .accessibilityValue(spoken)
+            Slider(value: thumb, in: range, onEditingChanged: { editing in
+                // The finger has lifted, so the thumb slides to the step.
+                if !editing {
+                    withAnimation { held = nil }
+                }
+            })
+            .accessibilityLabel(title)
+            .accessibilityValue(spoken)
+            // VoiceOver moves the slider one step at a time. A stepped slider
+            // in accessibilityRepresentation would too, but it isn't drawn,
+            // so XCUITest found no thumb in it to drag.
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: level = min(level + step, range.upperBound)
+                case .decrement: level = max(level - step, range.lowerBound)
+                @unknown default: break
+                }
+            }
+            // A slider that goes away under a finger, as when the toy
+            // disconnects, leaves no hold behind.
+            .onDisappear { held = nil }
+        }
+    }
+
+    /// The thumb: where the finger holds it, or else at `level`. Moving it
+    /// moves `level` to the nearest step. The body reads `held` here, so that
+    /// a new hold redraws the slider.
+    private var thumb: Binding<Double> {
+        let position = held ?? level
+        return Binding {
+            position
+        } set: { value in
+            held = value
+            let nearest = range.lowerBound + ((value - range.lowerBound) / step).rounded() * step
+            if nearest != level {
+                level = nearest
+            }
         }
     }
 }
@@ -406,25 +482,153 @@ struct LogView: View {
 }
 
 private extension View {
-    /// Stop over the foot of the screen, while a toy is ready, on the main
-    /// screen and in the log. From iOS 26 it's a bar, which fades what scrolls
-    /// under it as the system's own bars do. Before iOS 26 it sits on
-    /// `background`, the screen's own, so nothing shows through around it.
+    /// Stop over the foot of the screen, while a toy is ready, in the log, and
+    /// on the main screen before iOS 26. From iOS 26 it's a bar, which fades
+    /// what scrolls under it as the system's own bars do. Before iOS 26 it
+    /// sits on `background`, the screen's own, so nothing shows through
+    /// around it.
+    func stopBar<Background: ShapeStyle>(_ stop: (() -> Void)?, background: Background, height: Binding<CGFloat>? = nil) -> some View {
+        modifier(StopBar(stop: stop, background: background, height: height))
+    }
+}
+
+private struct StopBar<Background: ShapeStyle>: ViewModifier {
+    let stop: (() -> Void)?
+    let background: Background
+    /// Set to Stop's height while it shows, for `StopBarStack`, whose list
+    /// doesn't get the bar's room by itself.
+    let height: Binding<CGFloat>?
+    /// The window's bottom safe area, which Stop's bottom gap counts from.
+    @State private var bottomSafeArea: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        bar(on: content)
+            // Read outside the bar, which adds its own height to the safe
+            // area of whatever it's on.
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomSafeArea = $0 }
+    }
+
     @ViewBuilder
-    func stopBar(_ stop: (() -> Void)?, background: some ShapeStyle) -> some View {
+    private func bar(on content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            safeAreaBar(edge: .bottom) {
+            content.safeAreaBar(edge: .bottom) {
                 if let stop {
                     StopButton(action: stop)
+                        .modifier(StopPlacement(bottomSafeArea: bottomSafeArea))
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height?.wrappedValue = $0 }
                 }
             }
         } else {
-            safeAreaInset(edge: .bottom) {
+            content.safeAreaInset(edge: .bottom) {
                 if let stop {
                     StopButton(action: stop)
+                        .modifier(StopPlacement(bottomSafeArea: bottomSafeArea))
                         .background(background)
                 }
             }
+        }
+    }
+}
+
+/// The main screen's navigation stack, with Stop over the foot of the screen
+/// while a toy is ready, so it stays on screen while the list scrolls. From
+/// iOS 26 Stop is a bar on the stack. On the list, a `safeAreaBar` makes the
+/// large title jump as it collapses: in Ammy's lab of Nov 2, 2026, the list
+/// leapt 52 pt ahead of the finger in one frame on iOS 26.5 (Ammy's
+/// HISTORY.md). The stack's bar doesn't give its room to the list inside the
+/// stack (FB23732628), so the page gets the bar's height in UIKit's own safe
+/// area, from `BarRoom`, as Ammy's does. The list takes it from there as it
+/// takes the home indicator's, keeps its own room below its last row on top
+/// of that, and fades out under Stop with the system's own edge effect. iOS
+/// receives the room too, and rests Picture in Picture above it. Until Dec 23,
+/// 2026, the list had the bar's height as `safeAreaPadding`, which iOS never
+/// sees: the rows showed under Stop with a hard edge (the bar lab, run
+/// 51295478009), and Picture in Picture could cover Stop, as it covered
+/// Ammy's bar (Ammy's HISTORY.md, Nov 18, 2026). Before iOS 26 the bar is the
+/// list's, from `stopBar`, because `safeAreaInset` doesn't make the title
+/// jump.
+private struct StopBarStack: ViewModifier {
+    let stop: (() -> Void)?
+    /// Stop's height, measured while it shows.
+    @State private var barHeight: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            NavigationStack {
+                content.overlay {
+                    BarRoom(height: stop == nil ? 0 : barHeight)
+                        .frame(width: 0, height: 0)
+                }
+            }
+            .stopBar(stop, background: Color(.systemGroupedBackground), height: $barHeight)
+        } else {
+            NavigationStack {
+                content.stopBar(stop, background: Color(.systemGroupedBackground))
+            }
+        }
+    }
+}
+
+/// Gives the page it is in the bar's room as UIKit safe area, on the view
+/// controller the navigation controller holds for the page. iOS rests Picture
+/// in Picture 10 pt above the bottom safe area an app's page reports to
+/// SpringBoard, and room that SwiftUI reserves by itself (safeAreaBar,
+/// safeAreaInset, safeAreaPadding) never reaches UIKit. It is Ammy's
+/// `BarRoom`, in Ammy's `AmmyApp.swift`, and a fix to one goes to the other.
+/// Only the main screen gets it, because the log's Stop is a bar on the log's
+/// own scroll view, which gives the scroll view its room.
+private struct BarRoom: UIViewControllerRepresentable {
+    var height: CGFloat
+
+    func makeUIViewController(context: Context) -> Setter { Setter() }
+
+    func updateUIViewController(_ setter: Setter, context: Context) {
+        setter.height = height
+    }
+
+    final class Setter: UIViewController {
+        var height: CGFloat = 0 {
+            didSet { if height != oldValue { apply() } }
+        }
+
+        override func loadView() {
+            view = UIView()
+            view.isUserInteractionEnabled = false
+        }
+
+        override func didMove(toParent parent: UIViewController?) {
+            super.didMove(toParent: parent)
+            if parent != nil { apply() }
+        }
+
+        override func viewIsAppearing(_ animated: Bool) {
+            super.viewIsAppearing(animated)
+            apply()
+        }
+
+        /// The view controller the navigation controller holds, with this one
+        /// somewhere inside it.
+        private var page: UIViewController? {
+            var candidate = parent
+            while let controller = candidate {
+                if controller.parent is UINavigationController { return controller }
+                candidate = controller.parent
+            }
+            return nil
+        }
+
+        private func apply() {
+            guard let page else {
+                let chain = sequence(first: self as UIViewController, next: \.parent)
+                    .map { String(String(describing: type(of: $0)).prefix(40)) }
+                    .joined(separator: " in ")
+                LogFile.write("[bar] bar room \(height) pt, with no page to give it to yet, \(chain)")
+                return
+            }
+            let old = page.additionalSafeAreaInsets.bottom
+            guard old != height else { return }
+            page.additionalSafeAreaInsets.bottom = height
+            LogFile.write("[bar] bar room changed from \(old) to \(height) pt, page \(String(String(describing: type(of: page)).prefix(40)))")
         }
     }
 }
