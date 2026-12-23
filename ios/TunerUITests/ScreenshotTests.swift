@@ -128,6 +128,11 @@ final class ScreenshotTests: XCTestCase {
             Thread.sleep(forTimeInterval: 2.5)
             capture(settings, "open-settings")
             settings.terminate()
+            app.activate()
+        }
+        // With no toy and no demo, the log is empty.
+        if tap(app.buttons["Log"].firstMatch, "Log") {
+            capture(app, "log-empty")
         }
         app.terminate()
     }
