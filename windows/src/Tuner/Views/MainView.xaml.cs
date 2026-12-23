@@ -216,7 +216,7 @@ public sealed partial class MainView : UserControl
                 package.SetText(text);
                 if (Clipboard.SetContentWithOptions(package, options))
                 {
-                    // Flush leaves the text on the clipboard after Tuner closes,
+                    // Flush leaves the text on the clipboard after Nuzzle closes,
                     // rather than asking a process that has gone for it.
                     Clipboard.Flush();
                     return true;

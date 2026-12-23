@@ -382,3 +382,77 @@ In one more start of each, held up for 3 seconds, the button was photographed af
 **The site's picture.** `pictures/windows/run.ps1` took it again with this build, in the run `20261222-220612`. Its icons are the same to the pixel as in the 9:09 PM picture, and it isn't on the site yet.
 
 **Checks.** `dotnet build windows/Tuner.sln` gave no warnings and no errors, and all 81 tests passed. The model's 75 tests, `parity.py`, `parse_swift.py` and `bash checks/sandbox/run.sh` passed, and stubcheck printed "No differences".
+
+## Dec 23, 2026: the Windows window level with Issun's, and one slider for linked motors
+
+The owner wrote on Dec 23, 2026: "also you haven't been keeping my apps uniform enough. nuzzle was missing its title on ios. issun and nuzzle for windows have different logs and diagnostics buttons in terms of text (nuzzle has more text on the buttons I believe). and the stop button's behind area looks different between ammy and nuzzle on ios currently". Then: "what i wrote for inconsistencies were just examples. i want you to be better about this in general". This entry is about the Windows window, on the branch `uniform-windows`. The iPhone app's part is on the branch `title-and-expiry`.
+
+**The commits held on the PC.** The branch `phase-2-buttplug-library` (db2521d) and the main checkout's local `main` have the same six commits of Dec 11 and 12, 2026, which are only on the owner's PC. They have phase 2, in which the app drives toys through Buttplug's library. They wait for the owner's run on the Edge 2 through that library, with Linked motors through a dropped connection and Esc. `date-versions-windows` has four more commits on top of them. Seven of the ten don't need the library, so this branch has them under new hashes:
+
+- 79e9f19 is bd72077, a new card for each control. The bug it fixes happened on the owner's Edge 2 on Dec 11, 2026, with the build of 3281d67, which doesn't have Buttplug's library. So GitHub's main has had the bug too.
+- 7bad648 is 58a250e, the count of the lines the log couldn't write.
+- 6c54e9a is db2521d, which took out the page's title.
+- 188fd51, 548930e and d91fdc6 are f03a469, acc1dd7 and dbe735d, the commit's date as the version.
+- 019b44a is b817bda, Microsoft's WinUI analyzer.
+
+That leaves 5aad644, ab5f937 and 2cd414e of phase 2. Its branch needs a rebase onto origin/main, because the move to .NET 10, the app's icon and this work came after it, and the rebase leaves out the three commits that are here. In a trial on Dec 23, 2026, 5aad644 and ab5f937 went on top of this branch without a conflict, and 2cd414e had conflicts in CLAUDE.md, HISTORY.md and SETUP.md alone. Nobody has built the result. 5aad644 changes `ios/App/Toy.swift`, and a push of it releases an iPhone build.
+
+**When this branch is on main, two local branches can go.** `date-versions-windows` has nothing that isn't here or on `phase-2-buttplug-library`. `listing-pictures-lab` has two commits that GitHub's copy of it doesn't have. 50f4550, which makes the pictures' test wait for Wave, has been on main since Dec 17, 2026, and de37ab4 merges it into the lab. The lab's push trigger, e5f476c, is on GitHub's copy.
+
+**The size.** Since the scaffold, d7d4bb9, the window opened at 480 by 780, and its smallest size was 360 by 420. No comment, note or entry says why. Its cards were 432 wide, and the toolkit puts what is at a card's right under the title when the card is narrower than 476. So Turn toy off, the switches and the version were under their titles. The window opens at 560 by 820 now, and its smallest size is 520 by 640, as Issun's is. Its cards are 512 wide. At 520 they are 472 wide, so what is at the right goes under the title there, in both apps, and at 524 it stays at the right.
+
+**What else a person sees.**
+
+- The page has the title bar's color. It was ContentDialogTopOverlay over the window's backdrop, #262c35 beside a title bar of #1b202c, and it stayed so when Stop was gone.
+- The numbers beside the sliders are in Body, 14. They were in Caption, 12.
+- A Bluetooth problem is a red banner at the top of the page, as the owner asked for Issun on Dec 16, 2026. It was a yellow warning in the status card, and Narrator was told only its first line.
+- A spinner is in Turn toy off's place while the app looks for a toy or connects to one.
+- The log has no "What was sent and received" under its title. The button there says "Copy log" where it said "Copy", and "Open log folder" is beside it. The times on the screen end at the second, and the file keeps the milliseconds.
+- The log's box gets wider with the window. It stayed as narrow as it had been, because the toolkit's card gave it the width it asked for.
+- About has the app's icon, and the commit's date as the version. The icon had waited for the owner's yes since Dec 22, 2026, and the rule that the owner's message became gives every app on a platform the same About.
+- The page has no title. The title bar above it says Nuzzle.
+- Opening Nuzzle again brings its window to the front. It opened a second Nuzzle, and two of them could both send levels to the toy.
+
+**The words for a Bluetooth problem.** Issun's banner has one message and no title, so each title and its detail became one message:
+
+- "Bluetooth is off" and "Turn it on in Settings or in Quick Settings." became "Bluetooth is off. Turn it on in Quick Settings or Settings."
+- "Bluetooth isn't allowed" and "Windows is keeping this app from using Bluetooth. Check Privacy & security in Settings." became "Bluetooth isn't allowed for this app. Check Privacy & security in Settings."
+- "No Bluetooth on this PC" and "This app needs a Bluetooth 4.0 or newer adapter." became "This app needs a Bluetooth 4.0 or newer adapter, and this PC doesn't have one."
+
+The first two start with the words that the iPhone and Android apps have.
+
+**One slider for linked motors.** The owner asked on Dec 23, 2026: "in nuzzle, collapse all sliders to one if "linked motors" is on". 3859f79 does it in the model, the C# and the Swift. It's on the branch `linked-slider`, cut from main so that the iPhone's branch and Android's can take it too, and here it's ea81f1e. 27e03e9 replaces only the vibration motors' cards when the switch is turned, without an animation, so the keyboard's focus and Narrator stay on the switch. A Windows build of main needs 79e9f19 and 27e03e9 as well as 3859f79, because main's window reuses its cards, and a reused card can write its last value into another control.
+
+**The status card stays.** Issun has a row that says Status, with the state at its right. The owner was asked on Dec 23, 2026: "Do you want me to make Log a page with an arrow in Nuzzle's iPhone app, and keep the status card as it is, with a spinner added while it looks for a toy?" The answer was "yes". It holds for the Windows window too. The card keeps the toy's name and battery, and there's no Status row. The Log page is for the iPhone alone. On Windows, Log stays an expander, as in Issun.
+
+**The same already.** The backdrop, the title bar and the rest of the frame in `WindowFit.cs`, the page's margins and its 1000 epx column, the styles `Card`, `Row`, `SectionHeader`, `RowTitle`, `Caption` and `MonoFont`, the log's box following its last line, and `Announce.cs`.
+
+**Different for a reason.**
+
+- Nuzzle's first card has no header over it, as the first card of Settings' System > About page has none.
+- Linked motors is a switch, because it works at once. Issun's check boxes wait for Apply.
+- Stop fills the right half of the column, where ContentDialog puts its only button. Issun's setup buttons are at the right and at least 120 wide, by Microsoft's guidance for wizards.
+- Open log folder is in the Log section, because Nuzzle has no Diagnostics section, where Issun has it.
+- Closing Nuzzle's window stops the toy and ends the app. Issun goes on in the notification area.
+
+**For Issun.** Nothing in Issun changed. This work found:
+
+- Setup's buttons don't show their keys (`SetupView.xaml`, 209 and 222). Stop shows Esc in a tooltip, as Microsoft advises.
+- The log's card and Diagnostics' are built as the log's card was here (`MainView.xaml`, 414 and 387), so Issun's log box may stay narrow too. `ContentAlignment="Vertical"` fixed it here, and nobody has tried it there.
+- A banner whose message changes while it's open, or the first one to open, may not be read out. The copy of `ProblemInfoBar` here closes the bar, makes its automation peer and opens it again, and a program listening where Narrator does heard every message.
+- Issun lets go of its lock only once its host has stopped. Opening it again in those seconds signals the copy that is quitting, and nothing opens. Nuzzle lets go of its lock as closing starts.
+- At a smallest width of 524, what is at a card's right would stay there, in both apps.
+- The icons on the window's class are in Issun's 056baa0, on its branch `titlebar-theme`, which isn't released yet.
+
+**Checks.** `dotnet build windows/Tuner.sln` gave no warnings and no errors, with Microsoft's analyzer in it, and all 83 tests passed. The model's 78 tests, `parity.py`, `parse_swift.py` and `bash checks/sandbox/run.sh` passed. Stubcheck compared 112 stand-in types and 268 of their members with the 41 real assemblies, and it printed "No differences". The lines of `pictures/windows/run.ps1` published the `.exe`, whose About says 2026.12.23-dev.
+
+A test program that isn't in the repository moved the controls of the app's own window with pretend toys, where nobody saw it, and all 58 of its checks passed:
+
+- The one slider moves both motors, and turning the switch keeps its card and the keyboard's focus. Motors at 12 and 5 stay there when it's turned on, and the slider shows 12.
+- Three motors, ranges of 3, 100 and 100, and two motors beside a rotation each get the right sliders. A toy with one motor has no switch.
+- After each of three dropped connections with both motors at 20, Linked motors was still on, both motors were at 0 and every card was new.
+- The listening program heard every status and every banner.
+
+The log's box had the right width at nine widths of the page, both after the page got wider and after it got narrower. `--screenshot` showed the Edge, nora, max, keon, vibsiren and hush at 560 wide with nothing cut off, in light and dark. A trial merge with `titlebar-theme` (ce31056) had conflicts in the notes, in one comment of `WindowFit.cs` and in two neighboring stand-ins of `WindowsStubs.cs`. With both sides kept, it passed the same checks.
+
+**Still to check.** The Edge 2 hasn't run with this window, and nobody has heard Narrator in it. A session can't look at whether a second launch puts the window in front, or whether Open log folder opens File Explorer, because either would put a window on the owner's desktop. The site still has the picture of the window from before the icon.
