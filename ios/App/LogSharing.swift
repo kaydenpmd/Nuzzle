@@ -86,6 +86,8 @@ enum LogSharing {
     /// through. It stays until the receiver has it.
     static let waiting = app.folder().appendingPathComponent("log-waiting.txt")
     private static let lastTryKey = "LogSharingLastTry"
+    /// The time of the last log that got through, or of the last yes if it
+    /// came later, which Ammy's try after a push counts its 6 hours from.
     private static let lastSentKey = "LogSharingLastSent"
     private static let numberKey = "LogSharingCopy"
     private static var defaults: UserDefaults {
@@ -120,6 +122,11 @@ enum LogSharing {
     /// outbox in step. `place` says where they gave it, for the app's log.
     static func setAnswer(_ share: Bool, from place: String) {
         UserDefaults.standard.set(share, forKey: settingKey)
+        // The first log then goes when the app leaves the screen, instead of
+        // at Ammy's first push after the yes, with two lines in it.
+        if share {
+            defaults.set(Date(), forKey: lastSentKey)
+        }
         LogFile.writeUnshared("[logs] \(share ? "sharing" : "not sharing"), as the person chose \(place)")
         apply()
     }
