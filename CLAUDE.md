@@ -11,7 +11,7 @@ Its screen builds itself from what the toy can do, as "The screen" says. That is
 It is one app on two platforms, each with its own native screen:
 
 - **iPhone** (`ios/`): SwiftUI and Core Bluetooth. Built and released the way Ammy and Albums are: XcodeGen, GitHub Actions on a macOS runner, an unsigned IPA in a GitHub Release, and Kayden's Source, the owner's AltStore and SideStore source, where it has been an alpha since Dec 11, 2026.
-- **Windows** (`windows/`): C#, WinUI 3 and Windows' own Bluetooth API. Set up the way Issun is: .NET 9, Windows App SDK 2.6.5 and the same toolkit, a Core library with xUnit tests, one self-contained single-file `.exe`.
+- **Windows** (`windows/`): C#, WinUI 3 and Windows' own Bluetooth API. Set up the way Issun is: .NET 10, Windows App SDK 2.6.5 and the same toolkit, a Core library with xUnit tests, one self-contained single-file `.exe`.
 
 There is no shared compiled code. The shared part is the protocol, the rules for the toy's features, the patterns and what to send when, written once in Swift and once in C#, and held together by the checks in `checks/`. See "Keeping the two apps in step".
 
@@ -39,14 +39,14 @@ dotnet test windows/Tuner.sln
 dotnet run --project windows/src/Tuner -- --demo
 ```
 
-The projects target .NET 9. The PC builds them with the .NET 10 SDK (10.0.404), as it builds Issun, because neither repository has a `global.json`. So `LangVersion` latest means C# 14 on the PC, where the sandbox compiles the same code as C# 13. x64 only.
+The projects target .NET 10, since Dec 18, 2026. `global.json` asks for a .NET 10 SDK, 10.0.405 or a later 10.0 release, with no previews, as Issun's does. Every `dotnet` command outside `checks/sandbox` uses that SDK, on the PC and in CI. `checks/sandbox/global.json` takes any .NET 10 SDK, because Ubuntu's is 10.0.114. The real projects and the sandbox's stand-ins both set `LangVersion` latest, which is C# 14 with a .NET 10 SDK. x64 only.
 
-- **`dotnet test` on the solution builds the tests and Tuner.Core and nothing else.** `dotnet build` is what builds the window. It puts the app in `windows/src/Tuner/bin/Debug/net9.0-windows10.0.22621.0/win-x64/`. `dotnet run --project` builds the project by itself, into `bin/x64/Debug/...`, as in Issun.
+- **`dotnet test` on the solution builds the tests and Tuner.Core and nothing else.** `dotnet build` is what builds the window. It puts the app in `windows/src/Tuner/bin/Debug/net10.0-windows10.0.22621.0/win-x64/`. `dotnet run --project` builds the project by itself, into `bin/x64/Debug/...`, as in Issun.
 - `--demo` runs the window against a pretend Edge, with no Bluetooth touched. Without it the app starts looking for a real toy at once. `--demo-toy` picks another pretend toy. `hush` is a Lovense toy with one motor. `nora`, `max`, `keon` and `vibsiren` have the features Buttplug's config gives the real toys, and say what they can do, as every toy will once Buttplug's library drives it. `DemoRadio.Pretend` lists their features.
 - **A session never puts a window on the owner's desktop.** That is Issun's rule, and it means a session never runs the app normally. It looks at the window with `--screenshot` instead, Issun's `Startup/Screenshot.cs` ported on Dec 6, 2026:
 
   ```
-  windows/src/Tuner/bin/Debug/net9.0-windows10.0.22621.0/win-x64/Nuzzle.exe --screenshot shot.png --theme dark --demo-phase running
+  windows/src/Tuner/bin/Debug/net10.0-windows10.0.22621.0/win-x64/Nuzzle.exe --screenshot shot.png --theme dark --demo-phase running
   ```
 
   It plays the pretend toy to the phase asked for: `searching`, `ready` or `running`. In `running` it moves every slider, turns every switch on and starts a pattern. `--expanded` opens the log, and `--demo-toy` picks the pretend toy, as with `--demo`. The window's content is laid out in a cloaked tool window that Windows never shows, and all of it is rendered at 1.25x to a PNG. A `.text.json` beside the PNG says where each piece of text is. It refuses a disconnected or locked session, where WinUI draws wrongly or not at all. Screenshots shown to the owner are dark. **WinUI's animated chevrons come out wrong in the render**: the arrow on an expander points up whatever its state. A probe on Dec 6, 2026, found the Log expander closed, with its icon in the state for closed, so the window itself is right. With the log open, the render also has a faint gray line under Copy, which falls 4 px across the card's width. Nobody knows yet whether the window has it.
@@ -90,7 +90,7 @@ checks/
 .github/workflows/
   build-ipa.yml                   called by publish-source.yml, or started by hand: unsigned IPA, and the app for the simulator when listing-pictures.yml asks, as artifacts
   publish-source.yml              on a push that changes the iPhone app: a GitHub prerelease, then the build in Kayden's Source
-  build-windows.yml               on a push that touches windows/: test, then the single-file .exe as an artifact
+  build-windows.yml               on a push that touches windows/ or global.json: test, then the single-file .exe as an artifact
   checks.yml                      on every push, on Linux: everything in checks/ and Tuner.Core's tests
   screens.yml                     started by hand: pictures of the iPhone's screen from iOS simulators
   listing-pictures.yml            started by hand: the listing's pictures, one for each iPhone screenshot class
@@ -98,6 +98,7 @@ checks/
 pictures/                         the listing pictures' UI test, which drives the app as build-ipa.yml built it, and status_bar.sh, which Ammy and Albums have too
 pictures/windows/                 run.ps1 and in-sandbox.ps1, the Windows app's picture for the site, taken in Windows Sandbox
 scripts/make_icon.py              draws the iPhone app's three icons, run by hand; needs Pillow
+global.json                       the SDK that every dotnet command here uses, outside checks/sandbox
 source.config.json                the iPhone app's listing in Kayden's Source
 SETUP.md                          build, install, run, rename, troubleshooting
 HISTORY.md                        how everything got this way
@@ -198,6 +199,7 @@ The Windows app:
 - How long Windows takes to notice a toy that goes without saying `POWEROFF`, as one whose battery runs out would. The log's `[radio]` lines say when Windows reports each change.
 - Copy and Esc in the Windows app. The log writes the same line for Esc as for a click on Stop.
 - The Windows window rebuilt on Dec 6, 2026: Narrator's announcements and headings, the keyboard in the log box, and focus moving to the log's header when the toy goes.
+- The Windows app on .NET 10, since Dec 18, 2026. Its demo draws the same picture as on .NET 9, but no .NET 10 build has run against the Edge 2.
 - Anything on the iPhone.
 
 ## Rules
@@ -267,15 +269,15 @@ The owner wants Claude to do the work: run the commands, commit, verify with a r
 
 ## Checked against
 
-The global CLAUDE.md's "Rechecks against new rules" lists the rules. Each line gives the rule's version, the date the project was checked against it, and what was left, with the reason. HISTORY.md's entries "5 Dec 2026, evening", "Dec 11, 2026: the recheck for American dates and spelling" and "Dec 17, 2026: dates for versions, Xcode 27, the listing's pictures and AppDrop" say what each check found.
+The global CLAUDE.md's "Rechecks against new rules" lists the rules. Each line gives the rule's version, the date the project was checked against it, and what was left, with the reason. HISTORY.md's entries "5 Dec 2026, evening", "Dec 11, 2026: the recheck for American dates and spelling" "Dec 17, 2026: dates for versions, Xcode 27, the listing's pictures and AppDrop" and "Dec 18, 2026: Nuzzle moves to .NET 10" say what each check found.
 
 - Writing rules for everything Claude writes, Nov 26, 2026: checked Dec 5, 2026, in CLAUDE.md, SETUP.md, the code comments and the log lines. HISTORY.md's entries and the commit messages stay as written.
 - One line per paragraph, Nov 18, 2026: checked Dec 5, 2026.
-- American dates, Dec 7, 2026: checked Dec 11, 2026, in CLAUDE.md and SETUP.md, with Kayden's PC's `convert_dates.py`. HISTORY.md's entries and the commit messages keep their dates, and so does the quoted HISTORY.md heading above. Neither app's interface text has a date. Left: the dates in code comments in `WindowsStubs.cs`, `stubcheck/Program.cs`, `Platform/LogFile.cs` and `Tuner.csproj`, which change with the next real change to that code, as the rule says, and the date of Buttplug's commit, which `from_buttplug.py` builds. The files phase 1 changed have American dates.
+- American dates, Dec 7, 2026: checked Dec 11, 2026, in CLAUDE.md and SETUP.md, with Kayden's PC's `convert_dates.py`. HISTORY.md's entries and the commit messages keep their dates, and so does the quoted HISTORY.md heading above. Neither app's interface text has a date. Left: the dates in code comments in `WindowsStubs.cs` and `Platform/LogFile.cs`, which change with the next real change to that code, as the rule says, and the date of Buttplug's commit, which `from_buttplug.py` builds. The files phase 1 changed have American dates, and so have `stubcheck/Program.cs`, `Tuner.csproj` and `build-windows.yml` since the move to .NET 10 on Dec 18, 2026.
 - American spelling, Dec 11, 2026: checked Dec 11, 2026. CLAUDE.md's four British spellings and SETUP.md's one are American now. Neither app's interface text nor the log lines had any. Left: British spellings in code comments in `App.xaml` and `WindowFit.cs`, which change with the next real change to that code, and the test name `test_every_service_in_buttplugs_config_is_recognised`, which keeps its spelling, as names do. Phase 1's changes the same day made the other five files American.
 - The `commit-msg` hook with vale-ai-tells, Nov 26, 2026: checked Dec 5, 2026. The hook is in `.git/hooks`.
 - Public-facing text is Claude's to write, Dec 5, 2026: checked Dec 5, 2026. SETUP.md was rewritten, and README.md was the name only until Dec 11, 2026.
-- Interface text, and the rulebook it points to, Dec 16, 2026: checked Dec 5, 2026, in both apps, and the owner said yes to the changes on Dec 6, 2026. Checked again on Dec 7, 2026, against "Ways to install", the rule the rulebook gained that day. It applies here only to SETUP.md, which names AltStore too. Checked again on Dec 17, 2026, against the rulebook of Dec 16, 2026. Its rule for the owner's text brought to another platform asks for that platform's capitals and punctuation, and the iPhone app's text already has Apple's, as in "Linked Motors" and "Turn Toy Off". Its section on Google's rules is for Nuzzle's Android app, which is on another session's branch, `claude/android-01dab3`, and not on main. Left: one line on Windows, which waits for a check of which switch Windows means ("Interface text").
+- Interface text, and the rulebook it points to, Dec 18, 2026: checked Dec 5, 2026, in both apps, and the owner said yes to the changes on Dec 6, 2026. Checked again on Dec 7, 2026, against "Ways to install", the rule the rulebook gained that day. It applies here only to SETUP.md, which names AltStore too. Checked again on Dec 17, 2026, against the rulebook of Dec 16, 2026. Its rule for the owner's text brought to another platform asks for that platform's capitals and punctuation, and the iPhone app's text already has Apple's, as in "Linked Motors" and "Turn Toy Off". Its section on Google's rules is for Nuzzle's Android app, which is on another session's branch, `claude/android-01dab3`, and not on main. Checked again on Dec 18, 2026, against the rulebook of that day. Its new sections, GNOME's and KDE's rules, are for Linux apps, and Nuzzle has none. The Microsoft and Google pages that had changed were fetched again that day, and no rule for Windows or Android changed with them. Left: one line on Windows, which waits for a check of which switch Windows means ("Interface text").
 - Code gets a check too, Nov 26, 2026: checked Dec 5, 2026. `/simplify` ran over the recheck's fixes.
 - The review skills, Dec 17, 2026: checked Dec 5, 2026, with SwiftUI Pro and Swift Concurrency Pro over `ios/App` and Microsoft's WinUI review over `windows/src`. What they found on screen was built on Dec 6, 2026, after the owner's yes. Checked again on Dec 17, 2026. SwiftUI Pro and Swift Concurrency Pro went over that day's Swift, the log file's first line and the listing pictures' test. SwiftUI Pro's one finding, the test's timestamp made with `String(format:)` and `Date()`, is fixed here and in Ammy's and Albums' copies of the test. The rule's change that day adds Microsoft's WinUI analyzer to each app project. `windows/src/Tuner/Tuner.csproj` has Microsoft.Windows.SDK.BuildTools.WinUIAnalyzer 0.8.0 on the branch `date-versions-windows`, and a full build with it gives no warnings. Left: the analyzer reaches main with that branch, which waits with the six commits held on local main, and stopping the toy at sign-out, shutdown and sleep, under "Not built".
 - A project's CLAUDE.md is the present; HISTORY.md is the past, Nov 15, 2026: checked Dec 5, 2026.

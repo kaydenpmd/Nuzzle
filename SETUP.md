@@ -16,7 +16,7 @@ It has been tried with the Edge 2, which has two motors. Vibration 1 is its inne
 
 ## Windows
 
-The Windows app needs the .NET 9 SDK or newer, and a PC with Bluetooth 4.0 or newer. The owner's PC builds it with the .NET 10 SDK.
+Building the Windows app needs the .NET 10 SDK, version 10.0.405 or a later 10.0 release, which `global.json` asks for. The .NET 11 SDK won't build it. Running the app needs a PC with Bluetooth 4.0 or newer.
 
 ```
 dotnet build windows/Tuner.sln
@@ -29,7 +29,7 @@ The first command builds everything. The second builds Tuner.Core and its tests 
 
 `--theme light` or `--theme dark` overrides Windows' own mode. `--screenshot shot.png` draws the window with the pretend toy into a picture and never shows it on screen. `CLAUDE.md` lists its other options.
 
-A push to `main` that changes anything under `windows/` runs the **Build the Windows app** workflow, which leaves one self-contained `.exe` in the run's Artifacts. The `.exe` isn't code-signed, so SmartScreen warns the first time it runs. Select **More info**, then **Run anyway**.
+A push to `main` that changes anything under `windows/`, or `global.json`, runs the **Build the Windows app** workflow, which leaves one self-contained `.exe` in the run's Artifacts. The `.exe` isn't code-signed, so SmartScreen warns the first time it runs. Select **More info**, then **Run anyway**.
 
 The Windows app writes everything it does to `%LOCALAPPDATA%\Nuzzle\nuzzle.log`, in every build and in the demo.
 
@@ -57,7 +57,7 @@ The **Listing pictures** workflow takes the pictures on [Nuzzle's page](https://
 
 ## Build costs
 
-All six workflows are free on a public repository. On a private one they come out of the monthly Actions allowance, at different rates. Linux minutes, which the checks and the step that adds a build to the source use, cost the least. Windows minutes cost more, and macOS minutes, which the iPhone build and the two workflows that take pictures use, cost the most. Check the plan before making the repository private. The Windows build runs only when `windows/` changed, the iPhone build only when the iPhone app changed, and the workflows that take pictures only when someone starts them.
+All six workflows are free on a public repository. On a private one they come out of the monthly Actions allowance, at different rates. Linux minutes, which the checks and the step that adds a build to the source use, cost the least. Windows minutes cost more, and macOS minutes, which the iPhone build and the two workflows that take pictures use, cost the most. Check the plan before making the repository private. The Windows build runs only when `windows/` or `global.json` changed, the iPhone build only when the iPhone app changed, and the workflows that take pictures only when someone starts them.
 
 ## The name
 
