@@ -23,19 +23,10 @@ jobs:
       matrix:
         # Ammy's iPhone classes: one for each display class in App Store Connect's screenshot specifications (developer.apple.com/help/app-store-connect/reference/screenshot-specifications, read for Ammy on Dec 16, 2026) that has a device running iOS 17. The tag is the class, as Apple names it, and size is one of the sizes Apple takes for it. pattern finds the newest device of the class that the runner's iOS 27 can make. The iPhone with Home Button (large display), the 4-inch and the 3.5-inch classes have no device that runs iOS 17. iPhone Duo is left out, as in Ammy, because a run can't unfold its simulator (Ammy's HISTORY.md, Dec 17, 2026).
         include:
-          - tag: iphone-dynamic-island-large
-            pattern: 'iPhone \d+ Pro Max'
-            size: 1320x2868
-          - tag: iphone-face-id-large
-            pattern: 'iPhone 14 Plus'
-            size: 1284x2778
           # The one iPhone class App Store Connect requires.
           - tag: iphone-dynamic-island-medium
             pattern: 'iPhone \d+ Pro'
             size: 1206x2622
-          - tag: iphone-face-id-medium
-            pattern: 'iPhone \d+e'
-            size: 1170x2532
           - tag: iphone-home-button-medium
             pattern: 'iPhone SE \(3rd generation\)'
             size: 750x1334
@@ -167,6 +158,24 @@ jobs:
           SIZE=$(sips -g pixelWidth -g pixelHeight out/main.png | awk '/pixelWidth/ {w = $2} /pixelHeight/ {h = $2} END {print w "x" h}')
           echo "picture: $SIZE, for a class that takes ${{ matrix.size }}" | tee -a out/device.txt
           [ "$SIZE" = "${{ matrix.size }}" ] || echo "::warning::The picture is $SIZE, a size the App Store doesn't take for ${{ matrix.tag }}."
+
+      # Lab only, on the branch stop-bar-lab, never merged: StopBarTests photographs each version of Stop's bar (ContentView.swift, labBar).
+      - name: Photograph the bar's versions
+        if: always() && steps.sim.outputs.udid != ''
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          set +e
+          xcrun simctl terminate "$UDID" "$BUNDLE" > /dev/null 2>&1
+          TEST_RUNNER_LISTING_OUT="$PWD/out" xcodebuild test-without-building \
+            -project pictures/NuzzleListingPictures.xcodeproj -scheme Host \
+            -destination "id=$UDID" \
+            -derivedDataPath pictures/dd \
+            -only-testing:ListingUITests/StopBarTests/testVersions \
+            CODE_SIGNING_ALLOWED=NO > out/xcodebuild-bar.log 2>&1 || echo "xcodebuild exited $?"
+          grep -E "Test Case|error:" out/xcodebuild-bar.log | tail -10
+          cat out/bar.txt
+          ls out | grep -E '^(before|after|filled|soft)-'
 
       - uses: actions/upload-artifact@v7
         if: always()
