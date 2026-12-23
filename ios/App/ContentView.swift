@@ -95,7 +95,7 @@ struct ContentView: View {
                     .font(.title2)
                     .foregroundStyle(toy.link == .ready ? Color.accentColor : Color.secondary)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: .rowLineGap) {
                     Text(statusTitle)
                         .font(.headline)
                     if let detail = statusDetail {
@@ -142,7 +142,8 @@ struct ContentView: View {
     private var statusDetail: String? {
         switch toy.link {
         case .bluetoothOff: return "Turn it on in Control Center or Settings."
-        case .notAllowed: return nil
+        // The words of the question iOS asked, so the reason is the same.
+        case .notAllowed: return "The app uses Bluetooth to find your toy and send it the levels you set."
         case .unsupported: return nil
         case .searching: return "Turn the toy on and keep it close."
         case .connecting: return nil
@@ -446,11 +447,24 @@ struct LogView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                Text(log.lines.isEmpty ? "Nothing yet" : log.text)
-                    .font(.system(.footnote, design: .monospaced))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
-                    .padding()
+                if !log.lines.isEmpty {
+                    Text(log.text)
+                        .font(.system(.footnote, design: .monospaced))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                        .padding()
+                }
+            }
+            // Ammy's empty History has the same symbol and the same kind of
+            // words, as Files' empty Recents does.
+            .overlay {
+                if log.lines.isEmpty {
+                    ContentUnavailableView(
+                        "No Entries",
+                        systemImage: "clock.fill",
+                        description: Text("What the app sends to the toy and what the toy says back appear here.")
+                    )
+                }
             }
             // The newest line is at the bottom.
             .defaultScrollAnchor(.bottom)
@@ -631,4 +645,12 @@ private struct BarRoom: UIViewControllerRepresentable {
             LogFile.write("[bar] bar room changed from \(old) to \(height) pt, page \(String(String(describing: type(of: page)).prefix(40)))")
         }
     }
+}
+
+extension CGFloat {
+    /// The room between the two lines of a list row, such as a title and the
+    /// line under it. It's the room between the two lines of Settings' rows in
+    /// Screen Time, and Ammy's. Measured, since the system exposes no value for
+    /// it, in iOS 27.2 on the SE (Ammy's look audit of Dec 16, 2026).
+    static let rowLineGap: CGFloat = 4
 }
