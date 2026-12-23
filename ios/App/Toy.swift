@@ -221,6 +221,12 @@ final class Toy: NSObject, ObservableObject {
         }
     }
 
+    /// Whether part `index` moves with the other motors: with Linked Motors
+    /// on, a vibration motor takes the others with it.
+    func movesWithOthers(_ index: Int) -> Bool {
+        linked && motors.contains(index)
+    }
+
     /// Moves the slider or switch of part `index`. With Linked Motors on, a
     /// vibration motor takes the others with it, each to the same share of
     /// its own range.
@@ -233,7 +239,7 @@ final class Toy: NSObject, ObservableObject {
         let feature = features[index]
         let most = Features.steps(feature)
         let position = max(0, min(most, position))
-        if motors.contains(index) && linked {
+        if movesWithOthers(index) {
             for other in motors {
                 base[other] = Features.scale(position, wide: Features.steps(features[other]), narrow: most)
             }

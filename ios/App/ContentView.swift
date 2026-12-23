@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 import UIKit
 
@@ -5,6 +6,9 @@ struct ContentView: View {
     @EnvironmentObject private var toy: Toy
     @Environment(\.openURL) private var openURL
     @State private var showingLog = false
+    /// Where a finger holds a vibration motor's slider while Linked Motors
+    /// is on, which every motor's slider shows (`LevelSlider.sharedHold`).
+    @State private var motorHold = SliderHold()
 
     var body: some View {
         // A grouped list, as Settings shows a device's controls, since
@@ -31,8 +35,11 @@ struct ContentView: View {
                 turnOffSection
             }
         }
-        // Over the foot of the list, so it stays on screen while the list scrolls.
-        .stopBar(stop, background: Color(.systemGroupedBackground))
+        // The large title, as Ammy's main screen has its name, since Dec 22,
+        // 2026, when the owner asked for it: "add a title to the top of
+        // nuzzle on ios btw".
+        .navigationTitle("Nuzzle")
+        .modifier(StopBarStack(stop: stop))
         .sheet(isPresented: $showingLog, onDismiss: { LogFile.write("[screen] Log closed") }) {
             LogView(log: toy.log, stop: stop)
                 // A sheet is a presentation of its own, so it gets Magic Tap too.
@@ -185,7 +192,8 @@ struct ContentView: View {
             let at = toy.position(of: control)
             LevelSlider(title: control.title, level: slider(control),
                         range: 0...Double(control.steps), step: Double(control.step),
-                        shown: Text(Features.text(control, position: at)), spoken: spoken(control, at))
+                        shown: Text(Features.text(control, position: at)), spoken: spoken(control, at),
+                        sharedHold: toy.movesWithOthers(control.feature) ? motorHold : nil)
         } else {
             Toggle(control.title, isOn: toggle(control))
         }
@@ -327,8 +335,21 @@ struct StopButton: View {
     }
 }
 
+/// Where a finger holds a slider's thumb, as a share of its range, between
+/// steps, or nil while no finger does. With Linked Motors on, the motors'
+/// sliders share one, so every motor's thumb follows the finger. Observation
+/// tracks it, so a drag redraws only the sliders that read it.
+@Observable
+final class SliderHold {
+    var share: Double?
+}
+
 /// A slider with its title and value above it, for each of the toy's sliders
-/// and for the pattern's cycle.
+/// and for the pattern's cycle. A finger moves the thumb smoothly, and the
+/// value, shown and sent to the toy, is the nearest step. When the finger
+/// lifts, the thumb slides to that step. The owner asked for it on Dec 22,
+/// 2026: "and make nuzzle's bars slide smoothly and then snap to the nearest
+/// point after letting go".
 struct LevelSlider: View {
     let title: String
     @Binding var level: Double
@@ -337,8 +358,13 @@ struct LevelSlider: View {
     /// The value as the screen shows it and as VoiceOver says it.
     let shown: Text
     let spoken: String
+    /// The hold this slider shares with others. Nil for a slider that holds
+    /// its own.
+    var sharedHold: SliderHold? = nil
+    @State private var ownHold = SliderHold()
 
     var body: some View {
+        let hold = sharedHold ?? ownHold
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(title)
@@ -350,9 +376,44 @@ struct LevelSlider: View {
             // Read once, as the slider's label and value. On its own the
             // slider would say what share of its range it is at.
             .accessibilityHidden(true)
-            Slider(value: $level, in: range, step: step)
-                .accessibilityLabel(title)
-                .accessibilityValue(spoken)
+            Slider(value: thumb(hold), in: range, onEditingChanged: { editing in
+                // The finger has lifted, so the thumb slides to the step.
+                if !editing {
+                    withAnimation { hold.share = nil }
+                }
+            })
+            .accessibilityLabel(title)
+            .accessibilityValue(spoken)
+            // VoiceOver moves the slider one step at a time. A stepped slider
+            // in accessibilityRepresentation would too, but it isn't drawn,
+            // so XCUITest found no thumb in it to drag.
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: level = min(level + step, range.upperBound)
+                case .decrement: level = max(level - step, range.lowerBound)
+                @unknown default: break
+                }
+            }
+            // A slider that goes away under a finger, as when the toy
+            // disconnects, leaves no hold behind.
+            .onDisappear { hold.share = nil }
+        }
+    }
+
+    /// The thumb: where the finger holds it, or else at `level`. Moving it
+    /// moves `level` to the nearest step. The body reads the hold here, so
+    /// that a new hold redraws this slider.
+    private func thumb(_ hold: SliderHold) -> Binding<Double> {
+        let span = range.upperBound - range.lowerBound
+        let position = hold.share.map { range.lowerBound + $0 * span } ?? level
+        return Binding {
+            position
+        } set: { value in
+            hold.share = (value - range.lowerBound) / span
+            let nearest = range.lowerBound + ((value - range.lowerBound) / step).rounded() * step
+            if nearest != level {
+                level = nearest
+            }
         }
     }
 }
@@ -406,10 +467,11 @@ struct LogView: View {
 }
 
 private extension View {
-    /// Stop over the foot of the screen, while a toy is ready, on the main
-    /// screen and in the log. From iOS 26 it's a bar, which fades what scrolls
-    /// under it as the system's own bars do. Before iOS 26 it sits on
-    /// `background`, the screen's own, so nothing shows through around it.
+    /// Stop over the foot of the screen, while a toy is ready, in the log, and
+    /// on the main screen before iOS 26. From iOS 26 it's a bar, which fades
+    /// what scrolls under it as the system's own bars do. Before iOS 26 it
+    /// sits on `background`, the screen's own, so nothing shows through
+    /// around it.
     @ViewBuilder
     func stopBar(_ stop: (() -> Void)?, background: some ShapeStyle) -> some View {
         if #available(iOS 26.0, *) {
@@ -424,6 +486,40 @@ private extension View {
                     StopButton(action: stop)
                         .background(background)
                 }
+            }
+        }
+    }
+}
+
+/// The main screen's navigation stack, with Stop over the foot of the screen
+/// while a toy is ready, so it stays on screen while the list scrolls. From
+/// iOS 26 Stop is a bar on the stack. On the list, a `safeAreaBar` makes the
+/// large title jump as it collapses: in Ammy's lab of Nov 2, 2026, the list
+/// leapt 52 pt ahead of the finger in one frame on iOS 26.5 (Ammy's
+/// HISTORY.md). The stack's bar doesn't give its room to the list inside the
+/// stack (FB23732628), so the list gets the bar's height as padding, and keeps
+/// its own room below its last row on top of that. Before iOS 26 the bar is
+/// the list's, from `stopBar`, because `safeAreaInset` doesn't make the title
+/// jump.
+private struct StopBarStack: ViewModifier {
+    let stop: (() -> Void)?
+    /// Stop's height, measured while it shows.
+    @State private var barHeight: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            NavigationStack {
+                content.safeAreaPadding(.bottom, stop == nil ? 0 : barHeight)
+            }
+            .safeAreaBar(edge: .bottom) {
+                if let stop {
+                    StopButton(action: stop)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
+                }
+            }
+        } else {
+            NavigationStack {
+                content.stopBar(stop, background: Color(.systemGroupedBackground))
             }
         }
     }
