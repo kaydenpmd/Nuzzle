@@ -291,6 +291,10 @@ enum LogSharing {
         }
         Task {
             await send()
+            // iOS may suspend the app as soon as the hold ends, so the try's
+            // line goes into the log first. In Nuzzle's log sharing lab, run
+            // 51397475943, an iPhone SE's try left no line in the log.
+            await LogFile.waitUntilWritten()
             hold.end()
         }
     }

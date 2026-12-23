@@ -60,6 +60,17 @@ enum LogFile {
         write(text, at: date)
     }
 
+    /// Returns once every line written before the call is in the file. Log
+    /// sharing waits for it before it ends a background task. iOS may suspend
+    /// the app as soon as that task ends, and a line still on the queue would
+    /// then wait until the app runs again, or be lost if iOS ends the app
+    /// first.
+    static func waitUntilWritten() async {
+        await withCheckedContinuation { continuation in
+            queue.async { continuation.resume() }
+        }
+    }
+
     /// The first line of every run says what is running, as the Windows app's
     /// does. Its own stamp says when. Log sharing's outbox is put in step
     /// with the setting first, so it's there for the first line that goes to
