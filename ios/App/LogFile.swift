@@ -162,8 +162,7 @@ extension LogSharing {
     static let app = App(
         name: "Nuzzle",
         address: "nuzzle/ios",
-        asksFirst: true,
-        text: "Help improve Nuzzle by sharing its log with the developer. The log says when Nuzzle connected, your toy’s model, and what went wrong. It never says what the toy was doing. You can change your decision later in Settings.",
+        text: "Help improve Nuzzle by sharing its log with the developer. The log says when Nuzzle connected and disconnected, your toy’s model, and what went wrong. It never says what the toy was doing. You can change this later in Nuzzle.",
         numbersItsCopy: false,
         folder: { .applicationSupportDirectory },
         defaultsSuite: { nil }
