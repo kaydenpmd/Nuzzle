@@ -328,15 +328,41 @@ struct StopButton: View {
     var body: some View {
         let button = Button(action: action) {
             Text("Stop")
-                .fontWeight(.medium)
+                .font(labBar == "before" ? .headline : nil)
+                .fontWeight(labBar == "before" ? nil : .medium)
                 .frame(maxWidth: .infinity)
         }
         .controlSize(.large)
         .tint(.red)
-        if #available(iOS 26.0, *) {
-            button.buttonStyle(.glassProminent)
-        } else {
+        if labBar == "before" || labBar == "filled" {
             button.buttonStyle(.borderedProminent)
+        } else {
+            if #available(iOS 26.0, *) {
+                button.buttonStyle(.glassProminent)
+            } else {
+                button.buttonStyle(.borderedProminent)
+            }
+        }
+    }
+}
+
+/// Lab only, on the branch stop-bar-lab, never merged: which version of Stop's
+/// bar to draw, from the launch argument -labBar. "before" is the bar as
+/// released, "filled" the new place with the old filled button, "soft" the new
+/// bar with the soft edge effect asked for, and anything else the new bar.
+let labBar = UserDefaults.standard.string(forKey: "labBar") ?? "after"
+
+/// Lab only: the edge effect's style that -labBar soft asks for.
+private struct LabEdge: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            if labBar == "soft" {
+                content.scrollEdgeEffectStyle(.soft, for: .bottom)
+            } else {
+                content
+            }
+        } else {
+            content
         }
     }
 }
@@ -352,11 +378,15 @@ private struct StopPlacement: ViewModifier {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     func body(content: Content) -> some View {
-        content
-            .frame(maxWidth: horizontalSizeClass == .regular ? 326 : nil)
-            .padding(.top)
-            .padding(.bottom, max(0, 38 - bottomSafeArea))
-            .padding(.horizontal, 38)
+        if labBar == "before" {
+            content.padding()
+        } else {
+            content
+                .frame(maxWidth: horizontalSizeClass == .regular ? 326 : nil)
+                .padding(.top)
+                .padding(.bottom, max(0, 38 - bottomSafeArea))
+                .padding(.horizontal, 38)
+        }
     }
 }
 
@@ -509,14 +539,14 @@ private struct StopBar<Background: ShapeStyle>: ViewModifier {
     @State private var bottomSafeArea: CGFloat = 0
 
     func body(content: Content) -> some View {
-        bar(on: content)
+        bar(on: content.modifier(LabEdge()))
             // Read outside the bar, which adds its own height to the safe
             // area of whatever it's on.
             .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomSafeArea = $0 }
     }
 
     @ViewBuilder
-    private func bar(on content: Content) -> some View {
+    private func bar(on content: some View) -> some View {
         if #available(iOS 26.0, *) {
             content.safeAreaBar(edge: .bottom) {
                 if let stop {
@@ -557,6 +587,7 @@ private struct StopBarStack: ViewModifier {
         if #available(iOS 26.0, *) {
             NavigationStack {
                 content.safeAreaPadding(.bottom, stop == nil ? 0 : barHeight)
+                    .modifier(LabEdge())
             }
             .safeAreaBar(edge: .bottom) {
                 if let stop {
