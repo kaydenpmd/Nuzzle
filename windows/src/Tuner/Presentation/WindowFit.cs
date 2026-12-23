@@ -8,7 +8,7 @@ using WinRT.Interop;
 namespace Tuner.Presentation;
 
 /// <summary>
-/// What the window gets: Mica, a size in view pixels with a minimum, centred
+/// What the window gets: Mica, a size in view pixels with a minimum, centered
 /// on its screen, and shrunk to fit a screen too small for it.
 ///
 /// This is Issun's Presentation/WindowFit.cs, the window's two icons included.

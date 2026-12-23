@@ -87,7 +87,7 @@ The listing in Kayden's Source takes the name from `source.config.json` at each 
 The Windows app's name, where a person sees it:
 
 - the window's title, in `windows/src/Tuner/MainWindow.cs`
-- the page's title and the About card, in `windows/src/Tuner/Views/MainView.xaml`
+- the About card, in `windows/src/Tuner/Views/MainView.xaml`
 - the title and first line of the message that appears when the app can't start, in `windows/src/Tuner/App.xaml.cs`
 - the `.exe`'s own name, which is `<AssemblyName>` in `windows/src/Tuner/Tuner.csproj`. The `.exe`'s Company, Product and Description fields and the name `build-windows.yml` gives its artifact come from it.
 - the log's folder and file, in `windows/src/Tuner/Platform/LogFile.cs`
@@ -118,7 +118,7 @@ Lovense toys take plain-text commands over Bluetooth LE. The app writes a comman
 
 ## If it doesn't work
 
-Open the log and read, share or copy what it says. On the iPhone it's behind the **Log** button, and the file `nuzzle.log` in the Files app has the same lines and more. On Windows it's the **Log** section of the window, and the file `%LOCALAPPDATA%\Nuzzle\nuzzle.log` has the same lines and more. The lines to look for, in order: `Found LVS-…`, `Connected`, `Services: …`, `Using service …`, `→ DeviceType;`, `← P:…`.
+Open the log and read, share or copy what it says. On the iPhone it's behind the **Log** button, and the file `nuzzle.log` in the Files app has the same lines and more. On Windows it's the **Log** section of the window, and the file `%LOCALAPPDATA%\Nuzzle\nuzzle.log`, which **Open log folder** there shows in File Explorer, has the same lines and more. The lines to look for, in order: `Found LVS-…`, `Connected`, `Services: …`, `Using service …`, `→ DeviceType;`, `← P:…`.
 
 - **Stuck on "Looking for a toy".** The toy is off, out of range, or connected to something else, such as the Lovense app on a phone.
 - **"No Bluetooth on this PC".** The PC has no Bluetooth that can connect to Bluetooth LE devices. A Bluetooth 4.0 or newer USB adapter fixes that.

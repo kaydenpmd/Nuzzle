@@ -88,7 +88,6 @@ public sealed partial class MainView : UserControl
     // start, so it's asked off the window's thread.
     private void OnOpenLogFolder(object sender, RoutedEventArgs e)
     {
-        App.Log.Write("[window] Open log folder pressed");
         Task.Run(() =>
         {
             try
@@ -101,6 +100,7 @@ public sealed partial class MainView : UserControl
                 App.Log.Error("couldn't open the log's folder", ex);
             }
         });
+        App.Log.Write("[window] Open log folder pressed");
     }
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
