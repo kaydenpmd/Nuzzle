@@ -86,7 +86,7 @@ public static class WindowFit
     /// taskbar's and Alt+Tab's, the small one the title bar's. At 150% they
     /// are 48 and 24 px, and the taskbar draws the big one at 36.
     ///
-    /// Unlike Issun's, they go on the window's class too. The taskbar gets a
+    /// They go on the window's class too, as Issun's do. The taskbar gets a
     /// new window's icon by sending it WM_GETICON, and reads the class's when
     /// the window's thread is too busy starting to answer. WinUI's class has
     /// none, so after a slow start the button kept Windows' default picture
