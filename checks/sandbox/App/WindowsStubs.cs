@@ -494,10 +494,8 @@ namespace Microsoft.UI.Windowing
 
     public enum TitleBarTheme
     {
-        Legacy,
-        UseDefaultAppMode,
-        Light,
-        Dark,
+        Light = 2,
+        Dark = 3,
     }
 
     public enum DisplayAreaFallback
@@ -757,6 +755,11 @@ namespace Microsoft.UI.Xaml
         Dark = 1,
     }
 
+    public enum ElementTheme
+    {
+        Dark = 2,
+    }
+
     public sealed class XamlRoot
     {
         private XamlRoot() { }
@@ -800,6 +803,10 @@ namespace Microsoft.UI.Xaml
         public object DataContext { get; set; }
 
         public ResourceDictionary Resources => throw new NotImplementedException();
+
+        public ElementTheme ActualTheme => throw new NotImplementedException();
+
+        public event TypedEventHandler<FrameworkElement, object> ActualThemeChanged;
 
         public event RoutedEventHandler Loaded;
 
@@ -859,8 +866,15 @@ namespace Microsoft.UI.Xaml
         public void Exit() => throw new NotImplementedException();
     }
 
+    public sealed class WindowEventArgs
+    {
+        private WindowEventArgs() { }
+    }
+
     public class Window
     {
+        public event TypedEventHandler<object, WindowEventArgs> Closed;
+
         public string Title { get; set; }
 
         public UIElement Content { get; set; }

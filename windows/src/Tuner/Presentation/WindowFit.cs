@@ -2,14 +2,16 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using Tuner.Platform;
+using Windows.Foundation;
 using Windows.Graphics;
 using WinRT.Interop;
 
 namespace Tuner.Presentation;
 
 /// <summary>
-/// What the window gets: Mica, a size in view pixels with a minimum, centered
-/// on its screen, and shrunk to fit a screen too small for it.
+/// What the window gets: Mica, a title bar in its content's theme, a size in
+/// view pixels with a minimum, centered on its screen, and shrunk to fit a
+/// screen too small for it. Called once the window has its content.
 ///
 /// This is Issun's Presentation/WindowFit.cs, the window's two icons included.
 /// That file records why each step is there: the sizes are the window's
@@ -30,8 +32,24 @@ public static class WindowFit
         var appWindow = window.AppWindow;
         var scale = dpi / 96.0;
 
-        // The title bar follows the app's theme.
-        appWindow.TitleBar.PreferredTheme = TitleBarTheme.UseDefaultAppMode;
+        // The caption buttons take the theme the window's content resolved,
+        // which --theme can set apart from Windows' own mode, as Microsoft's
+        // Title bar page asks ("Keep caption buttons consistent with the app
+        // theme", updated Dec 14, 2026). UseDefaultAppMode follows Windows'
+        // default app mode alone (HISTORY.md, Dec 22, 2026). WinUI may raise
+        // ActualThemeChanged on content whose window has closed, so the
+        // handler goes with the window, as MicaBackdrop's does.
+        var root = (FrameworkElement)window.Content;
+        void MatchTitleBar()
+        {
+            var theme = root.ActualTheme == ElementTheme.Dark ? TitleBarTheme.Dark : TitleBarTheme.Light;
+            appWindow.TitleBar.PreferredTheme = theme;
+            App.Log.Write($"[window] title bar {theme}, the theme of its content");
+        }
+        MatchTitleBar();
+        TypedEventHandler<FrameworkElement, object> follow = (_, _) => MatchTitleBar();
+        root.ActualThemeChanged += follow;
+        window.Closed += (_, _) => root.ActualThemeChanged -= follow;
 
         // Windows' title bar and borders, in pixels: the window's outside less
         // its inside.
