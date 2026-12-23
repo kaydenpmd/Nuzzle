@@ -473,32 +473,30 @@ struct LogView: View {
         // Made once for the page and for Share, because a pattern adds up to
         // 40 lines a second while the page shows.
         let text = log.text
-        ScrollView {
-            if !log.lines.isEmpty {
-                Text(text)
-                    .font(.system(.footnote, design: .monospaced))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
-                    .padding()
-            }
-        }
-        // The page opens at its newest line, at the bottom. The anchors are
-        // on the log's scroll view alone, because ContentUnavailableView has
-        // a scroll view of its own. In iOS 27.2, when the anchors came after
-        // the overlay, they reached that scroll view too. It opened 64 pt
-        // wide and scrolled to its foot, and the empty page was blank (the
-        // Screens lab, run 51348688988).
-        .defaultScrollAnchor(.bottom)
-        .modifier(ShortLogAtTop())
-        // Ammy's empty History has the same symbol and the same kind of
-        // words, as Files' empty Recents does.
-        .overlay {
+        Group {
             if log.lines.isEmpty {
+                // Ammy's empty History has the same symbol and the same kind
+                // of words, as Files' empty Recents does, and it takes the
+                // list's place in the same way. In iOS 27.2, as an overlay on
+                // the log's empty scroll view, it was 64 pt wide, the scroll
+                // view was 0 pt wide, and the page was blank (the Screens lab,
+                // runs 51348688988 and 51359150873).
                 ContentUnavailableView(
                     "No Entries",
                     systemImage: "clock.fill",
                     description: Text("What the app sends to the toy and what the toy says back appear here.")
                 )
+            } else {
+                ScrollView {
+                    Text(text)
+                        .font(.system(.footnote, design: .monospaced))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                        .padding()
+                }
+                // The page opens at its newest line, at the bottom.
+                .defaultScrollAnchor(.bottom)
+                .modifier(ShortLogAtTop())
             }
         }
         .stopBarPage(stop, background: .background)
