@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -80,6 +81,26 @@ public sealed partial class MainView : UserControl
         var copied = await CopyAsync(ViewModel.LogText);
         ViewModel.ShowCopyResult(copied);
         App.Log.Write("[window] Copy log pressed, " + (copied ? "and the log was copied" : "and the log wasn't copied"));
+    }
+
+    // As Issun's DesktopShell.OpenFolder does it: the folder is made first,
+    // so that there's always one to open, and Explorer can take seconds to
+    // start, so it's asked off the window's thread.
+    private void OnOpenLogFolder(object sender, RoutedEventArgs e)
+    {
+        App.Log.Write("[window] Open log folder pressed");
+        Task.Run(() =>
+        {
+            try
+            {
+                var folder = Directory.CreateDirectory(Path.GetDirectoryName(App.Log.FilePath)!);
+                using var _ = Process.Start(new ProcessStartInfo(folder.FullName) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                App.Log.Error("couldn't open the log's folder", ex);
+            }
+        });
     }
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)

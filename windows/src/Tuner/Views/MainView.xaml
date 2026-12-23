@@ -242,10 +242,13 @@
                                          ScrollViewer.VerticalScrollBarVisibility="Auto"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                          AutomationProperties.Name="Log" />
-                                <!-- Whether Copy log worked, for 3 seconds,
-                                     as Issun says beside its own. -->
+                                <!-- Open log folder is under Diagnostics in
+                                     Issun, which Nuzzle hasn't got. Beside the
+                                     buttons is whether Copy log worked, for 3
+                                     seconds, as Issun says beside its own. -->
                                 <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                     <Button Content="Copy log" Click="OnCopyLog" Margin="0,0,8,0" />
+                                    <Button Content="Open log folder" Click="OnOpenLogFolder" Margin="0,0,8,0" />
                                     <TextBlock Text="{x:Bind ViewModel.CopyResult}" Style="{StaticResource Caption}" VerticalAlignment="Center"
                                                v:Announce.Changes="Polite" />
                                 </StackPanel>
