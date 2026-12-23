@@ -26,7 +26,9 @@
              them out (ControlViewModel). A switch is a SettingsCard with a
              ToggleSwitch, as Linked motors was before. A level is a card with
              its title, its value at the right and a slider under them, as the
-             motors' sliders were.
+             motors' sliders were. The value is in Body and the secondary text
+             color, as the values in Issun's cards are and as the number beside
+             Settings' Volume slider is. It was Caption until Dec 23, 2026.
 
              MainView.ShowCards makes a new card for each new control. A card
              binds its switch or slider both ways, so a card that had shown
@@ -52,7 +54,8 @@
                     <Grid>
                         <TextBlock Text="{x:Bind Title, Mode=OneTime}" Style="{StaticResource RowTitle}" />
                         <TextBlock Text="{x:Bind ValueText, Mode=OneWay}"
-                                   Style="{StaticResource Caption}"
+                                   Style="{StaticResource BodyTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                    HorizontalAlignment="Right"
                                    VerticalAlignment="Center"
                                    AutomationProperties.AccessibilityView="Raw" />
@@ -181,7 +184,8 @@
                                 <Grid>
                                     <TextBlock Text="Cycle" Style="{StaticResource RowTitle}" />
                                     <TextBlock Text="{x:Bind ViewModel.PeriodText}"
-                                               Style="{StaticResource Caption}"
+                                               Style="{StaticResource BodyTextBlockStyle}"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                HorizontalAlignment="Right"
                                                VerticalAlignment="Center"
                                                AutomationProperties.AccessibilityView="Raw" />
