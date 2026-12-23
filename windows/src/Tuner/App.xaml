@@ -4,7 +4,7 @@
              xmlns:tk="using:CommunityToolkit.WinUI.Controls">
     <!-- No main window here: App.OnLaunched makes it.
 
-         The theme follows Windows' light or dark mode and accent colour. Every
+         The theme follows Windows' light or dark mode and accent color. Every
          brush below is a ThemeResource, so it follows a switch Windows makes
          while Tuner runs.
 
@@ -18,7 +18,7 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
                 <!-- The toolkit's SettingsCard resources, so the cards that
                      can't be SettingsCards (a slider under the title) take its
-                     padding, height and colours by name. -->
+                     padding, height and colors by name. -->
                 <ResourceDictionary Source="ms-appx:///CommunityToolkit.WinUI.Controls.SettingsControls/SettingsCard/SettingsCard.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
@@ -61,19 +61,6 @@
             <Style x:Key="Caption" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
                 <Setter Property="TextWrapping" Value="Wrap" />
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
-            </Style>
-
-            <!-- One glyph of the icon WinUI's InfoBar draws for a severity,
-                 Issun's style. Two make the icon, as in InfoBar's template:
-                 InfoBarIconBackgroundGlyph under the severity's glyph, at
-                 InfoBarIconFontSize, each in the severity's icon brush. In a
-                 Contrast theme those brushes are Highlight and HighlightText,
-                 so the icon shows in every theme. Screen readers skip the
-                 glyphs: the words beside the icon say what it means. -->
-            <Style x:Key="SeverityGlyph" TargetType="TextBlock">
-                <Setter Property="FontFamily" Value="{ThemeResource SymbolThemeFontFamily}" />
-                <Setter Property="FontSize" Value="{StaticResource InfoBarIconFontSize}" />
-                <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
             </Style>
         </ResourceDictionary>
     </Application.Resources>

@@ -67,13 +67,13 @@ public class MainViewModelTests
         screen.Run(0.05);
         Assert.Equal("Looking for a toy", vm.StatusTitle);
         Assert.Equal("Turn the toy on and keep it close.", vm.StatusDetail);
-        Assert.True(vm.HasStatusDetail);
-        Assert.False(vm.HasProblem);
+        Assert.True(vm.HasStatus);
+        Assert.Equal("", vm.Problem);
         Assert.False(vm.IsReady);
 
         screen.Run(1.5);
         Assert.Equal("Connecting to LVS-Edge36", vm.StatusTitle);
-        Assert.False(vm.HasStatusDetail);
+        Assert.Equal("", vm.StatusDetail);
         Assert.False(vm.IsReady);
 
         screen.Run(0.7);
@@ -97,26 +97,34 @@ public class MainViewModelTests
         var radio = new DemoRadio(clock);
         var toy = new Toy(radio, clock);
         var vm = new MainViewModel(toy, radio, clock);
-        var cases = new (RadioTrouble Reason, string Title)[]
+        var cases = new (RadioTrouble Reason, string Problem)[]
         {
-            (RadioTrouble.Off, "Bluetooth is off"),
-            (RadioTrouble.Missing, "No Bluetooth on this PC"),
-            (RadioTrouble.Denied, "Bluetooth isn't allowed"),
+            (RadioTrouble.Off, "Bluetooth is off. Turn it on in Settings or in Quick Settings."),
+            (RadioTrouble.Missing, "This app needs a Bluetooth 4.0 or newer adapter, and this PC doesn't have one."),
+            (RadioTrouble.Denied, "Windows is keeping this app from using Bluetooth. Check Privacy & security in Settings."),
         };
-        foreach (var (reason, title) in cases)
+        foreach (var (reason, problem) in cases)
         {
             toy.HandleEvent(new RadioEvent.Unavailable(reason, "whatever Windows said"));
             vm.Tick();
-            Assert.Equal(title, vm.StatusTitle);
-            Assert.True(vm.HasStatusDetail);
-            Assert.True(vm.HasProblem);
+            Assert.Equal(problem, vm.Problem);
+            // The window isn't looking for a toy, so it doesn't say it is.
+            Assert.False(vm.HasStatus);
             Assert.False(vm.IsReady);
         }
+
+        // Something else, which the radio tries again after. The window says
+        // what happened, and that it's still looking.
         toy.HandleEvent(new RadioEvent.Unavailable(RadioTrouble.Error, "Bluetooth didn't answer"));
         vm.Tick();
+        Assert.Equal("Bluetooth didn't answer", vm.Problem);
+        Assert.True(vm.HasStatus);
         Assert.Equal("Looking for a toy", vm.StatusTitle);
-        Assert.Equal("Bluetooth didn't answer", vm.StatusDetail);
-        Assert.False(vm.HasProblem);
+
+        toy.HandleEvent(new RadioEvent.Scanning());
+        vm.Tick();
+        Assert.Equal("", vm.Problem);
+        Assert.Equal("Looking for a toy", vm.StatusTitle);
     }
 
     [Fact]

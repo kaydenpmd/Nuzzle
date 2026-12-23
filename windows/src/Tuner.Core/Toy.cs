@@ -136,7 +136,7 @@ public sealed class Toy
 
     /// <summary>
     /// What Bluetooth said was wrong, when it was something <see cref="Link"/>
-    /// has no case for. Windows only; the window shows it under the status.
+    /// has no case for. Windows only; the window's InfoBar shows it.
     /// </summary>
     public string Problem { get; private set; } = "";
 

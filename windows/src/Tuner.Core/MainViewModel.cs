@@ -56,7 +56,7 @@ public sealed class MainViewModel : Observable
     /// <summary>How often the window's timer calls <see cref="Tick"/>, in seconds.</summary>
     public const double TickEvery = 0.05;
 
-    /// <summary>How long Copy's result stays beside it, in seconds, as Issun's Flash keeps its words.</summary>
+    /// <summary>How long Copy log's result stays beside it, in seconds, as Issun's Flash keeps its words.</summary>
     public const double CopyResultSeconds = 3.0;
 
     /// <summary>
@@ -89,10 +89,10 @@ public sealed class MainViewModel : Observable
     private string _copyResult = "";
     private double _copyResultUntil;
 
-    private bool _hasProblem;
+    private string _problem = "";
+    private bool _hasStatus;
     private string _statusTitle = "";
     private string _statusDetail = "";
-    private bool _hasStatusDetail;
     private bool _isReady;
     private bool _canTurnOff;
     private IReadOnlyList<Control> _controlsShown = [];
@@ -122,16 +122,20 @@ public sealed class MainViewModel : Observable
     // -- What the window shows
 
     /// <summary>
-    /// Bluetooth itself is the trouble: off, not allowed, or not there. The
-    /// window marks the status with InfoBar's warning icon then.
+    /// What's wrong with Bluetooth and what to do about it, for the InfoBar at
+    /// the top of the window. Empty while nothing is.
     /// </summary>
-    public bool HasProblem { get => _hasProblem; private set => Set(ref _hasProblem, value); }
+    public string Problem { get => _problem; private set => Set(ref _problem, value); }
+
+    /// <summary>
+    /// False while Bluetooth is off, not allowed or not there. Nothing looks
+    /// for a toy then, so there's no status, and <see cref="Problem"/> says why.
+    /// </summary>
+    public bool HasStatus { get => _hasStatus; private set => Set(ref _hasStatus, value); }
 
     public string StatusTitle { get => _statusTitle; private set => Set(ref _statusTitle, value); }
 
     public string StatusDetail { get => _statusDetail; private set => Set(ref _statusDetail, value); }
-
-    public bool HasStatusDetail { get => _hasStatusDetail; private set => Set(ref _hasStatusDetail, value); }
 
     /// <summary>The sliders, the patterns and Stop are only there for a toy that is ready.</summary>
     public bool IsReady { get => _isReady; private set => Set(ref _isReady, value); }
@@ -166,7 +170,7 @@ public sealed class MainViewModel : Observable
 
     public string PeriodText { get => _periodText; private set => Set(ref _periodText, value); }
 
-    /// <summary>The whole log, for the log box when it takes everything again, and for Copy.</summary>
+    /// <summary>The whole log, for the log box when it takes everything again, and for Copy log.</summary>
     public string LogText => _toy.Log.Lines.Count == 0 ? "Nothing yet" : _toy.Log.Text;
 
     /// <summary>
@@ -177,7 +181,7 @@ public sealed class MainViewModel : Observable
     /// </summary>
     public event Action<string, bool>? LogUpdated;
 
-    /// <summary>Whether Copy worked, for three seconds after it's pressed. Empty the rest of the time.</summary>
+    /// <summary>Whether Copy log worked, for three seconds after it's pressed. Empty the rest of the time.</summary>
     public string CopyResult { get => _copyResult; private set => Set(ref _copyResult, value); }
 
     /// <summary>
@@ -310,29 +314,23 @@ public sealed class MainViewModel : Observable
         var link = _toy.Link;
         var ready = link == Link.Ready;
 
-        HasProblem = link is Link.BluetoothOff or Link.NotAllowed or Link.Unsupported;
-        StatusTitle = link switch
+        Problem = link switch
         {
-            Link.BluetoothOff => "Bluetooth is off",
-            Link.NotAllowed => "Bluetooth isn't allowed",
-            Link.Unsupported => "No Bluetooth on this PC",
-            Link.Searching => "Looking for a toy",
-            Link.Connecting => "Connecting to " + _toy.BluetoothName,
-            _ => _toy.DisplayName,
-        };
-        var detail = link switch
-        {
-            Link.BluetoothOff => "Turn it on in Settings or in Quick Settings.",
+            Link.BluetoothOff => "Bluetooth is off. Turn it on in Settings or in Quick Settings.",
             Link.NotAllowed => "Windows is keeping this app from using Bluetooth. Check Privacy & security in Settings.",
-            Link.Unsupported => "This app needs a Bluetooth 4.0 or newer adapter.",
-            Link.Searching => _toy.Problem.Length > 0 ? _toy.Problem : "Turn the toy on and keep it close.",
-            Link.Connecting => "",
-            _ => _toy.Battery is { } battery
-                ? "Battery " + battery.ToString(CultureInfo.InvariantCulture) + "%"
-                : "Connected",
+            Link.Unsupported => "This app needs a Bluetooth 4.0 or newer adapter, and this PC doesn't have one.",
+            _ => _toy.Problem,
         };
-        StatusDetail = detail;
-        HasStatusDetail = detail.Length > 0;
+        (StatusTitle, StatusDetail) = link switch
+        {
+            Link.BluetoothOff or Link.NotAllowed or Link.Unsupported => ("", ""),
+            Link.Searching => ("Looking for a toy", "Turn the toy on and keep it close."),
+            Link.Connecting => ("Connecting to " + _toy.BluetoothName, ""),
+            _ => (_toy.DisplayName, _toy.Battery is { } battery
+                ? "Battery " + battery.ToString(CultureInfo.InvariantCulture) + "%"
+                : "Connected"),
+        };
+        HasStatus = StatusTitle.Length > 0;
 
         IsReady = ready;
         CanTurnOff = _toy.CanPowerOff;

@@ -34,6 +34,15 @@ public class StartupOptionsTests
     }
 
     [Fact]
+    public void EveryPhaseHasAName()
+    {
+        Assert.Equal(DemoPhase.Searching, StartupOptions.Parse(["--demo-phase", "searching"]).DemoPhase);
+        Assert.Equal(DemoPhase.BluetoothOff, StartupOptions.Parse(["--demo-phase", "bluetooth-off"]).DemoPhase);
+        Assert.Equal(DemoPhase.Ready, StartupOptions.Parse(["--demo-phase", "ready"]).DemoPhase);
+        Assert.Equal(DemoPhase.Running, StartupOptions.Parse(["--demo-phase", "running"]).DemoPhase);
+    }
+
+    [Fact]
     public void AMistypedArgumentIsAProblem()
     {
         // Passed over, --screenshoot would open the window and start looking
@@ -48,6 +57,6 @@ public class StartupOptionsTests
         Assert.Equal("--screenshot needs a value", Problems("--screenshot", "--demo"));
         Assert.Equal("--theme takes light, dark or system, not blue", Problems("--theme", "blue"));
         Assert.Equal("--demo-toy takes edge, hush, nora, max, keon or vibsiren, not lush", Problems("--demo", "--demo-toy", "lush"));
-        Assert.Equal("--demo-phase takes searching, ready or running, not later", Problems("--demo-phase", "later"));
+        Assert.Equal("--demo-phase takes searching, bluetooth-off, ready or running, not later", Problems("--demo-phase", "later"));
     }
 }

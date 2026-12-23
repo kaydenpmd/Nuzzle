@@ -80,7 +80,7 @@ public sealed partial class MainView : UserControl
     {
         var copied = await CopyAsync(ViewModel.LogText);
         ViewModel.ShowCopyResult(copied);
-        App.Log.Write("[window] Copy pressed, " + (copied ? "and the log was copied" : "and the log wasn't copied"));
+        App.Log.Write("[window] Copy log pressed, " + (copied ? "and the log was copied" : "and the log wasn't copied"));
     }
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)

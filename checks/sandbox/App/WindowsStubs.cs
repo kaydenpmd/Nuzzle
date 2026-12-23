@@ -724,6 +724,7 @@ namespace Microsoft.UI.Xaml
 
     public enum Visibility
     {
+        Visible = 0,
         Collapsed = 1,
     }
 
@@ -756,7 +757,7 @@ namespace Microsoft.UI.Xaml
     {
         private protected UIElement() { }
 
-        public Visibility Visibility => throw new NotImplementedException();
+        public Visibility Visibility { get; set; }
 
         public double Opacity => throw new NotImplementedException();
 
@@ -790,6 +791,8 @@ namespace Microsoft.UI.Xaml
         public event RoutedEventHandler Loaded;
 
         public event RoutedEventHandler Unloaded;
+
+        protected virtual void OnApplyTemplate() => throw new NotImplementedException();
     }
 
     public class ResourceDictionary : DependencyObject
@@ -872,6 +875,8 @@ namespace Microsoft.UI.Xaml.Controls
     public class Control : FrameworkElement
     {
         private protected Control() { }
+
+        protected DependencyObject GetTemplateChild(string childName) => throw new NotImplementedException();
     }
 
     public class UserControl : Control { }
@@ -936,6 +941,8 @@ namespace Microsoft.UI.Xaml.Controls
         public static DependencyProperty TextProperty => throw new NotImplementedException();
 
         public string Text => throw new NotImplementedException();
+
+        public bool IsTextSelectionEnabled { get; set; }
     }
 
     public sealed class TextBox : Control
@@ -943,6 +950,24 @@ namespace Microsoft.UI.Xaml.Controls
         private TextBox() { }
 
         public string Text { get; set; }
+    }
+
+    public enum InfoBarSeverity
+    {
+        Error = 3,
+    }
+
+    public class InfoBar : Control
+    {
+        public static DependencyProperty MessageProperty => throw new NotImplementedException();
+
+        public string Message { get; set; }
+
+        public InfoBarSeverity Severity { get; set; }
+
+        public bool IsClosable { get; set; }
+
+        public bool IsOpen { get; set; }
     }
 }
 

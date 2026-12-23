@@ -9,6 +9,8 @@ public enum DemoPhase
     Ready,
     /// <summary>Before the pretend toy is found.</summary>
     Searching,
+    /// <summary>Bluetooth turned off, for the window's InfoBar.</summary>
+    BluetoothOff,
     /// <summary>
     /// Every slider three fifths of the way along, Top at 90 and Bottom at 10,
     /// every switch on, and Wave chosen, so every control shows.
@@ -25,7 +27,7 @@ public enum DemoPhase
 ///   Nuzzle.exe                         the real thing
 ///   Nuzzle.exe --demo                  a pretend Edge; no Bluetooth is touched
 ///   Nuzzle.exe --demo --demo-toy hush  a pretend one-motor toy; nora, max, keon and vibsiren are pretend toys with other features
-///   Nuzzle.exe --screenshot a.png [--theme light|dark] [--demo-phase searching|ready|running] [--expanded] [--demo-toy hush]
+///   Nuzzle.exe --screenshot a.png [--theme light|dark] [--demo-phase searching|bluetooth-off|ready|running] [--expanded] [--demo-toy hush]
 ///                                      renders the window's content with the pretend toy to a PNG, and exits;
 ///                                      nothing appears on screen
 /// </summary>
@@ -43,7 +45,7 @@ public sealed record StartupOptions
     /// <summary>--theme light|dark|system: a theme in place of Windows' own mode. For screenshots of both.</summary>
     public ThemeChoice Theme { get; init; } = ThemeChoice.System;
 
-    /// <summary>--demo-phase searching|ready|running: the moment a screenshot shows.</summary>
+    /// <summary>--demo-phase searching|bluetooth-off|ready|running: the moment a screenshot shows.</summary>
     public DemoPhase DemoPhase { get; init; } = DemoPhase.Ready;
 
     /// <summary>--expanded: a screenshot with the log open.</summary>
@@ -103,10 +105,11 @@ public sealed record StartupOptions
                     switch (Next()?.ToLowerInvariant())
                     {
                         case "searching": options = options with { DemoPhase = DemoPhase.Searching }; break;
+                        case "bluetooth-off": options = options with { DemoPhase = DemoPhase.BluetoothOff }; break;
                         case "ready": options = options with { DemoPhase = DemoPhase.Ready }; break;
                         case "running": options = options with { DemoPhase = DemoPhase.Running }; break;
                         case null: break;
-                        case var other: problems.Add("--demo-phase takes searching, ready or running, not " + other); break;
+                        case var other: problems.Add("--demo-phase takes searching, bluetooth-off, ready or running, not " + other); break;
                     }
                     break;
                 case "--expanded":

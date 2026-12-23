@@ -7,15 +7,17 @@
              x:DefaultBindMode="OneWay"
              IsTabStop="False">
 
-    <!-- The whole window, top to bottom: what the toy is doing, and, once a
-         toy is ready, the controls for what it can do and
-         its patterns. Then the log and About, with Stop under the page.
-         ContentView.swift's screen, laid out as Issun's window is: a Windows
-         Settings page, with the fixes from Issun's look audit of Nov 27, 2026
-         (design-research\audits\issun-2026-11-27).
+    <!-- The whole window, top to bottom: an InfoBar while Bluetooth has a
+         problem, what the toy is doing, and, once a toy is ready, the controls
+         for what it can do and its patterns. Then the log and About, with Stop
+         under the page. ContentView.swift's screen, laid out as Issun's window
+         is: a Windows Settings page, with the fixes from Issun's look audit of
+         Nov 27, 2026 (design-research\audits\issun-2026-11-27).
 
          Tuner itself hasn't had a look audit. Its margins and styles are
-         Issun's, and Issun's files say where each was measured.
+         Issun's, and Issun's files say where each was measured. The two
+         windows were compared part by part on Dec 23, 2026 (HISTORY.md), and a
+         part that both have is a change to both.
 
          Stop is outside the ScrollViewer so that it never scrolls out of
          reach. -->
@@ -94,21 +96,29 @@
             <Grid>
             <StackPanel Margin="24,13,24,24" MaxWidth="1000">
 
+                <!-- ───────────── InfoBar ───────────── -->
+                <!-- What's wrong with Bluetooth, only while it's wrong, as
+                     Issun's window has shown its own problems since the owner
+                     asked for it on Dec 16, 2026: "i only want these things to
+                     show up as a banner if there's an error". Issun's
+                     MainView.xaml says where its place and the 4 under it were
+                     measured. -->
+                <v:ProblemInfoBar Message="{x:Bind ViewModel.Problem}" Margin="0,0,0,4" />
+
                 <!-- ───────────── Status ───────────── -->
                 <!-- A SettingsCard with the status as its header and the
-                     detail as its description, as Issun's status rows are
-                     (the look audit's M5). For a Bluetooth problem, InfoBar's
-                     warning icon goes before the detail, as Issun marks a
-                     warning (M9), 14 epx before the words. Turn toy off is
-                     the card's button, as Rename this PC is on the first card
-                     of Settings' System > About page. It is there only for a
-                     toy that can be told to turn off, which means a Lovense
-                     toy.
+                     detail as its description. Turn toy off is the card's
+                     button, as Rename this PC is on the first card of
+                     Settings' System > About page. It is there only for a toy
+                     that can be told to turn off, which means a Lovense toy.
+                     The whole card goes while Bluetooth is off, not allowed or
+                     missing, because Tuner isn't looking for a toy then.
 
                      The title is read out when it changes, wherever focus is.
                      The detail isn't, so that each new battery reading isn't
                      read out. -->
-                <tk:SettingsCard Style="{StaticResource Row}">
+                <tk:SettingsCard Description="{x:Bind ViewModel.StatusDetail}" Style="{StaticResource Row}"
+                                 Visibility="{x:Bind ViewModel.HasStatus}">
                     <tk:SettingsCard.HeaderIcon>
                         <!-- E702, Segoe Fluent Icons' Bluetooth glyph. -->
                         <FontIcon Glyph="&#xE702;" />
@@ -117,22 +127,6 @@
                         <TextBlock Text="{x:Bind ViewModel.StatusTitle}" TextWrapping="Wrap"
                                    v:Announce.Changes="Polite" />
                     </tk:SettingsCard.Header>
-                    <tk:SettingsCard.Description>
-                        <Grid Visibility="{x:Bind ViewModel.HasStatusDetail}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid VerticalAlignment="Top" Margin="0,0,14,0"
-                                  Visibility="{x:Bind ViewModel.HasProblem}">
-                                <TextBlock Style="{StaticResource SeverityGlyph}" Text="{StaticResource InfoBarIconBackgroundGlyph}"
-                                           Foreground="{ThemeResource InfoBarWarningSeverityIconBackground}" />
-                                <TextBlock Style="{StaticResource SeverityGlyph}" Text="{StaticResource InfoBarWarningIconGlyph}"
-                                           Foreground="{ThemeResource InfoBarWarningSeverityIconForeground}" />
-                            </Grid>
-                            <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.StatusDetail}" TextWrapping="Wrap" />
-                        </Grid>
-                    </tk:SettingsCard.Description>
                     <Button x:Name="PowerOffButton"
                             Content="Turn toy off"
                             Click="OnPowerOff"
@@ -211,13 +205,13 @@
                      "you haven't been keeping my apps uniform enough"). The
                      title is alone, as Issun's has been since the owner had
                      its description taken off on Nov 12, 2026. A
-                     SettingsExpander (the look audit's M6) with
-                     an icon, so that what it opens to lines up under its
-                     title, and a read-only text box that the keyboard can
-                     scroll. E81C, History, is the icon Windows Settings gives
-                     a record of what happened. The box takes new lines only
-                     while it's open (MainViewModel.LogUpdated). 28 above, as a
-                     section header has. -->
+                     SettingsExpander (the look audit's M6) with an icon, so
+                     that what it opens to lines up under its title, and a
+                     read-only text box that the keyboard can scroll. E81C,
+                     History, is the icon Windows Settings gives a record of
+                     what happened. The box takes new lines only while it's
+                     open (MainViewModel.LogUpdated). 28 above, as a section
+                     header has. -->
                 <tk:SettingsExpander x:Name="LogExpander"
                                      Header="Log"
                                      IsExpanded="{x:Bind ViewModel.LogExpanded, Mode=TwoWay}"
@@ -234,8 +228,8 @@
                                          ScrollViewer.VerticalScrollBarVisibility="Auto"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                          AutomationProperties.Name="Log" />
-                                <!-- Whether Copy worked, for 3 seconds, as
-                                     Issun says beside its Copy log button. -->
+                                <!-- Whether Copy log worked, for 3 seconds,
+                                     as Issun says beside its own. -->
                                 <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                     <Button Content="Copy log" Click="OnCopyLog" Margin="0,0,8,0" />
                                     <TextBlock Text="{x:Bind ViewModel.CopyResult}" Style="{StaticResource Caption}" VerticalAlignment="Center"

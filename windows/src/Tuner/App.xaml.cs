@@ -30,7 +30,7 @@ public partial class App : Application
     /// </summary>
     private static readonly string[] Recorded =
     [
-        nameof(MainViewModel.StatusTitle), nameof(MainViewModel.StatusDetail),
+        nameof(MainViewModel.Problem), nameof(MainViewModel.StatusTitle), nameof(MainViewModel.StatusDetail),
         nameof(MainViewModel.PatternIndex), nameof(MainViewModel.Period), nameof(MainViewModel.KeepAwake),
         nameof(MainViewModel.LogExpanded),
     ];

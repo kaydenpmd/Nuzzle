@@ -39,6 +39,8 @@ PRESENTATION = "http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 TARGET_TYPES = {
     "Text": "string",
     "Header": "string",
+    "Description": "object",
+    "Message": "string",
     "Content": "object",
     "Visibility": "bool",
     "Value": "double",
@@ -61,12 +63,10 @@ EVENTS = {
 }
 
 # WinUI's own resources that the views use by name. CaptionTextBlockFontSize
-# and the three InfoBar resources were checked in the generic.xaml of the
-# WinUI 2.6.5 NuGet package.
+# was checked in the generic.xaml of the WinUI 2.6.5 NuGet package.
 WINUI_STATIC = {
     "TitleTextBlockStyle", "BodyStrongTextBlockStyle", "BodyTextBlockStyle", "CaptionTextBlockStyle",
     "AccentButtonStyle", "CaptionTextBlockFontSize",
-    "InfoBarIconFontSize", "InfoBarIconBackgroundGlyph", "InfoBarWarningIconGlyph",
 }
 
 BIND = re.compile(r"^\{x:Bind\s+([A-Za-z0-9_.]+)\s*((?:,\s*[A-Za-z]+\s*=\s*[A-Za-z0-9]+\s*)*)\}$")

@@ -169,9 +169,15 @@ public static class Screenshot
             }
         }
 
-        if (options.DemoPhase == DemoPhase.Searching)
+        if (options.DemoPhase is DemoPhase.Searching or DemoPhase.BluetoothOff)
         {
             Run(0.5);
+            if (options.DemoPhase == DemoPhase.BluetoothOff)
+            {
+                // With the words WindowsRadio has for it, which go in the log.
+                toy.HandleEvent(new RadioEvent.Unavailable(RadioTrouble.Off, "Bluetooth is turned off"));
+                Run(MainViewModel.TickEvery);
+            }
         }
         else
         {
