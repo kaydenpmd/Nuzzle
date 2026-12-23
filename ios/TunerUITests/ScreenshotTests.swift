@@ -107,6 +107,7 @@ final class ScreenshotTests: XCTestCase {
     func testScreens() {
         photographWithoutDemo()
         photographSearching()
+        photographDenied()
         photographShortLog()
         photographUnlinked()
         photographDemo()
@@ -149,11 +150,24 @@ final class ScreenshotTests: XCTestCase {
         app.terminate()
     }
 
+    /// Lab only: the demo as if Bluetooth weren't allowed, with the reason
+    /// the status gives.
+    @MainActor
+    private func photographDenied() {
+        let app = launch(["-demo", "-demo-toy", "denied"])
+        capture(app, "demo-denied")
+        app.terminate()
+    }
+
     /// Lab only: the log's page right after the demo's Edge connects, when
-    /// the log is shorter than the page.
+    /// the log is shorter than the page. On the SE, Stop covers half of the
+    /// Log row as the app opens, and a tap at the row's middle pressed Stop
+    /// (run 51348688988), so the page is scrolled first, as in
+    /// `photographDemo`.
     @MainActor
     private func photographShortLog() {
         let app = launch(["-demo"])
+        scrollUp(app)
         if tap(app.buttons["Log"].firstMatch, "Log") {
             capture(app, "demo-log-short")
         }

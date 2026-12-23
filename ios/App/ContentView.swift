@@ -482,6 +482,14 @@ struct LogView: View {
                     .padding()
             }
         }
+        // The page opens at its newest line, at the bottom. The anchors are
+        // on the log's scroll view alone, because ContentUnavailableView has
+        // a scroll view of its own. In iOS 27.2, when the anchors came after
+        // the overlay, they reached that scroll view too. It opened 64 pt
+        // wide and scrolled to its foot, and the empty page was blank (the
+        // Screens lab, run 51348688988).
+        .defaultScrollAnchor(.bottom)
+        .modifier(ShortLogAtTop())
         // Ammy's empty History has the same symbol and the same kind of
         // words, as Files' empty Recents does.
         .overlay {
@@ -493,9 +501,6 @@ struct LogView: View {
                 )
             }
         }
-        // The page opens at its newest line, at the bottom.
-        .defaultScrollAnchor(.bottom)
-        .modifier(ShortLogAtTop())
         .stopBarPage(stop, background: .background)
         .navigationTitle("Log")
         .navigationBarTitleDisplayMode(.inline)
