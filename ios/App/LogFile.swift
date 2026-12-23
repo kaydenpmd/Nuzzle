@@ -32,10 +32,14 @@ enum LogFile {
     private static let url = URL.documentsDirectory.appendingPathComponent("nuzzle.log")
     private static let oldURL = url.appendingPathExtension("old")
 
-    // These three are used on `queue` only.
+    // These are used on `queue` only.
     private static let stamp = DateFormatter(fixedFormat: "yyyy-MM-dd HH:mm:ss.SSS")
     private static var file: FileHandle?
     private static var syncPending = false
+    /// The lines that couldn't be written since the last one that could, and
+    /// why the last of them couldn't.
+    private static var lost = 0
+    private static var lostError: NSError?
 
     /// One line, stamped with `date`. The first call of a run puts the run's
     /// first line in ahead of it. Log sharing gets `shared`, the words the
@@ -91,6 +95,9 @@ enum LogFile {
         do {
             let handle = try file ?? openFile()
             file = handle
+            if lost > 0, let lostError {
+                try writeLost(lostError, to: handle)
+            }
             try handle.write(contentsOf: Data(line.utf8))
             synchronizeSoon()
             // Full. The next line opens the file again, and openFile moves a
@@ -100,9 +107,24 @@ enum LogFile {
             }
         } catch {
             // There is nowhere to report a log that can't be written. This
-            // line is lost, and the next one tries the file again.
+            // line is lost, and the next one tries the file again and says how
+            // many were lost, as Issun's LogFileWriter.cs does.
+            lost += 1
+            lostError = error as NSError
             closeFile()
         }
+    }
+
+    /// The line that says how many lines before it couldn't be written, in
+    /// the words of Issun's log, with the last one's reason. Ammy's and
+    /// Albums' copies share it too. Nuzzle's stays in this log, because many
+    /// of Nuzzle's lines are what it sent the toy, so their count, and the
+    /// moment the file works again, would say when the toy was busy. On
+    /// `queue` only.
+    private static func writeLost(_ error: NSError, to handle: FileHandle) throws {
+        let note = stamp.string(from: Date()) + "  [log] \(lost == 1 ? "1 line" : "\(lost) lines") before this one couldn't be written to this file: "
+        try handle.write(contentsOf: Data((note + error.localizedDescription + "\n").utf8))
+        lost = 0
     }
 
     /// Synchronizes the file a second from now, unless that is already due.
