@@ -74,16 +74,14 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- The page above a command area, as WinUI's ContentDialog divides
-             its content from its buttons (its template in generic.xaml,
-             Windows App SDK 2.6.5): the page on ContentDialogTopOverlay, and
-             Stop under it on the window's own backdrop. Issun's setup window
-             does the same (the look audit's S1). -->
+        <!-- The page is on the window's own backdrop, as Issun's is and as
+             Windows Settings' pages are, so it matches the title bar. It was on
+             ContentDialogTopOverlay until Dec 23, 2026, which made it lighter
+             than both. -->
         <ScrollViewer Grid.Row="0"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled"
-                      IsTabStop="False"
-                      Background="{ThemeResource ContentDialogTopOverlay}">
+                      IsTabStop="False">
             <!-- MaxWidth 1000: the width Windows Settings gives its content,
                  measured for Issun (design-research\microsoft\
                  windows11-settings-content-width). No theme resource gives a
