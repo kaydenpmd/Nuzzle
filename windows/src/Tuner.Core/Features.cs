@@ -33,8 +33,9 @@ public enum ControlRole
 
 /// <summary>
 /// One control on the window. <see cref="Feature"/> is the index of the part
-/// it drives in the toy's features, -1 for Linked motors. A slider goes from 0
-/// to <see cref="Steps"/> in steps of <see cref="Step"/>, and shows its
+/// it drives in the toy's features, -1 for Linked motors. The one slider for
+/// linked motors has the index of the motor with the most steps. A slider goes
+/// from 0 to <see cref="Steps"/> in steps of <see cref="Step"/>, and shows its
 /// position plus <see cref="Offset"/>, followed by <see cref="Unit"/>.
 /// </summary>
 public sealed record Control(ControlRole Role, int Feature, string Title, int Steps = 1, int Step = 1, int Offset = 0, string Unit = "")
@@ -163,18 +164,28 @@ public static class Features
     /// shows them.
     ///
     /// Each part gets one control, in the order the toy lists them. Linked
-    /// motors goes first, for two or more vibration motors. A rotation that
-    /// turns either way has Reverse rotation under it. A stroker's parts that
-    /// move get the Stroke section's three sliders, last. A stroker that also
-    /// oscillates, as the Solace Pro and the OSSM do, takes either a position
-    /// or a speed for the same motion, so its oscillation gets no control of
-    /// its own.
+    /// motors goes first, for two or more vibration motors. While it's on
+    /// (<paramref name="linked"/>), the motors share one slider, in the first
+    /// one's place and with the range of the motor with the most steps. A
+    /// rotation that turns either way has Reverse rotation under it. A
+    /// stroker's parts that move get the Stroke section's three sliders, last.
+    /// A stroker that also oscillates, as the Solace Pro and the OSSM do,
+    /// takes either a position or a speed for the same motion, so its
+    /// oscillation gets no control of its own.
     /// </summary>
-    public static IReadOnlyList<Control> Controls(IReadOnlyList<Feature> features)
+    public static IReadOnlyList<Control> Controls(IReadOnlyList<Feature> features, bool linked)
     {
         var stroke = StrokeFeature(features);
         bool Shown(Feature feature) =>
             Titles.ContainsKey(feature.Kind) && !(feature.Kind == "oscillate" && stroke is not null);
+        Control Level(int index, string title)
+        {
+            var feature = features[index];
+            var (offset, unit) = Span(feature) > MostSteps
+                ? (0, Percent)
+                : (Lowest(feature), feature.Kind == "temperature" ? Celsius : "");
+            return new Control(ControlRole.Level, index, title, Steps(feature), 1, offset, unit);
+        }
 
         var counts = new Dictionary<string, int>();
         foreach (var feature in features)
@@ -184,7 +195,8 @@ public static class Features
         }
 
         var found = new List<Control>();
-        if (counts.GetValueOrDefault("vibrate") >= 2)
+        int[] motors = [.. Enumerable.Range(0, features.Count).Where(index => features[index].Kind == "vibrate")];
+        if (motors.Length >= 2)
             found.Add(new Control(ControlRole.Linked, -1, LinkedTitle));
         var seen = new Dictionary<string, int>();
         for (var index = 0; index < features.Count; index++)
@@ -192,18 +204,22 @@ public static class Features
             var feature = features[index];
             if (!Shown(feature))
                 continue;
+            var title = Titles[feature.Kind];
+            if (linked && motors.Length >= 2 && feature.Kind == "vibrate")
+            {
+                // The first of the motors that have the most steps.
+                if (index == motors[0])
+                    found.Add(Level(motors.MaxBy(motor => Steps(features[motor])), title));
+                continue;
+            }
             seen[feature.Kind] = seen.GetValueOrDefault(feature.Kind) + 1;
             var number = counts[feature.Kind] > 1 ? " " + Number(seen[feature.Kind]) : "";
-            var title = Titles[feature.Kind];
             if (feature.IsSwitch)
             {
                 found.Add(new Control(ControlRole.Switch, index, title + number));
                 continue;
             }
-            var (offset, unit) = Span(feature) > MostSteps
-                ? (0, Percent)
-                : (Lowest(feature), feature.Kind == "temperature" ? Celsius : "");
-            found.Add(new Control(ControlRole.Level, index, title + number, Steps(feature), 1, offset, unit));
+            found.Add(Level(index, title + number));
             if (feature.TurnsEitherWay)
                 found.Add(new Control(ControlRole.Reverse, index, ReverseTitle + number));
         }

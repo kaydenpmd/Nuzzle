@@ -87,7 +87,7 @@ public class ToyTests
     }
 
     [Fact]
-    public void LinkedSlidersMoveTogether()
+    public void LinkedMotorsMoveTogether()
     {
         var rig = new Rig();
         rig.Ready();

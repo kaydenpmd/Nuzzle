@@ -415,7 +415,7 @@ class ToyTests(unittest.TestCase):
         rig.step(0.1)
         self.assertEqual(rig.take(), ["Vibrate2:9;"], "a dragged slider sends where it ended up")
 
-    def test_linked_sliders_move_together(self):
+    def test_linked_motors_move_together(self):
         rig = Rig()
         rig.ready()
         self.assertTrue(rig.toy.linked)
@@ -775,16 +775,28 @@ class ToyTests(unittest.TestCase):
 class FeatureTests(unittest.TestCase):
     """The rules that turn what a toy can do into the controls on screen."""
 
-    def roles(self, spec: str) -> list[tuple[str, int, str]]:
-        return [(c.role, c.feature, c.title) for c in parts.controls(parts.parse(spec))]
+    def roles(self, spec: str, linked: bool = False) -> list[tuple[str, int, str]]:
+        return [(c.role, c.feature, c.title) for c in parts.controls(parts.parse(spec), linked)]
 
     def test_the_edge_has_linked_motors_and_two_vibrations(self):
         self.assertEqual(self.roles(parts.spec(lovense.features("P"))), [
             ("linked", -1, "Linked motors"), ("level", 0, "Vibration 1"), ("level", 1, "Vibration 2"),
         ])
 
+    def test_linked_motors_have_one_slider(self):
+        self.assertEqual(self.roles(parts.spec(lovense.features("P")), linked=True), [
+            ("linked", -1, "Linked motors"), ("level", 0, "Vibration"),
+        ])
+        # In the first motor's place, with the range of the motor with the
+        # most steps. The other parts keep their own controls.
+        self.assertEqual(self.roles("led:0:1,vibrate:0:3,rotate:-20:20,vibrate:0:100,vibrate:0:100", linked=True), [
+            ("linked", -1, "Linked motors"), ("switch", 0, "Light"), ("level", 3, "Vibration"),
+            ("level", 2, "Rotation"), ("reverse", 2, "Reverse rotation"),
+        ])
+
     def test_a_one_motor_toy_has_one_vibration(self):
-        self.assertEqual(self.roles(parts.spec(lovense.features("Z"))), [("level", 0, "Vibration")])
+        for linked in (True, False):
+            self.assertEqual(self.roles(parts.spec(lovense.features("Z")), linked), [("level", 0, "Vibration")])
 
     def test_a_rotation_that_turns_either_way_has_reverse_under_it(self):
         self.assertEqual(self.roles(parts.PRETEND["nora"][1]), [
@@ -822,7 +834,7 @@ class FeatureTests(unittest.TestCase):
         self.assertEqual(self.roles(""), [])
 
     def test_iphone_titles_are_title_style(self):
-        found = parts.controls(parts.parse("vibrate:0:20,vibrate:0:20,constrict:0:3,rotate:-20:20"))
+        found = parts.controls(parts.parse("vibrate:0:20,vibrate:0:20,constrict:0:3,rotate:-20:20"), linked=False)
         self.assertEqual([c.ios_title for c in found],
                          ["Linked Motors", "Vibration 1", "Vibration 2", "Air Pump", "Rotation", "Reverse Rotation"])
 
@@ -841,10 +853,10 @@ class FeatureTests(unittest.TestCase):
         self.assertEqual(parts.value(heat, 3), 40)
         self.assertEqual(parts.percent_value(Feature("hw_position_with_duration", 0, 99), 90), 89)
         self.assertEqual(parts.percent_value(Feature("hw_position_with_duration", 0, 99), 50), 50)
-        level, = parts.controls([edge])
-        percent, = parts.controls([wide])
-        degrees, = parts.controls([heat])
-        speed = parts.controls([Feature("position", 0, 100)])[0]
+        level, = parts.controls([edge], linked=False)
+        percent, = parts.controls([wide], linked=False)
+        degrees, = parts.controls([heat], linked=False)
+        speed = parts.controls([Feature("position", 0, 100)], linked=False)[0]
         self.assertEqual([parts.text(level, 12), parts.text(percent, 45), parts.text(speed, 60)],
                          ["12", "45%", "60 per minute"])
         self.assertEqual([parts.text(degrees, 3), parts.text(degrees, 3, ios=True)], ["40 °C", "40° C"])
@@ -887,8 +899,8 @@ class DescribedToyTests(unittest.TestCase):
 
     def test_each_control_reads_and_moves_its_own_part(self):
         toy = self.rig("vibsiren").toy
-        linked, first, _, _, heat = toy.controls
-        toy.set_position(linked, 0)
+        toy.set_position(toy.controls[0], 0)
+        _, first, _, _, heat = toy.controls
         toy.set_position(first, 60)
         toy.set_position(heat, 1)
         self.assertEqual([toy.position(control) for control in toy.controls], [0, 60, 0, 0, 1])
@@ -905,6 +917,29 @@ class DescribedToyTests(unittest.TestCase):
         keon.set_position(bottom, 10)
         self.assertEqual([keon.position(control) for control in keon.controls], [60, 90, 10])
         self.assertFalse(keon.has_patterns, "patterns move vibration motors only")
+
+    def test_turning_linked_motors_on_moves_nothing_until_the_slider_moves(self):
+        toy = self.rig("vibsiren").toy
+        toy.linked = False
+        toy.set_level(20, 0)
+        toy.set_level(70, 1)
+        toy.linked = True
+        slider = toy.controls[1]
+        self.assertEqual((slider.title, toy.position(slider)), ("Vibration", 70), "the strongest motor's level")
+        toy.set_position(slider, 70)
+        self.assertEqual(toy.base, [20, 70, 0, 0], "the position it shows is no move")
+        toy.set_position(slider, 71)
+        self.assertEqual(toy.base, [71, 71, 0, 0])
+
+    def test_the_slider_stays_where_it_was_put_when_ranges_differ(self):
+        rig = Rig()
+        rig.toy.handle_event(("found", 1, "Toy"))
+        rig.toy.handle_event(("described", 1, "Toy", parts.parse("vibrate:0:3,vibrate:0:100")))
+        slider = rig.toy.controls[1]
+        for position in range(101):
+            rig.toy.set_position(slider, position)
+            self.assertEqual(rig.toy.position(slider), position)
+        self.assertEqual(rig.toy.base, [3, 100])
 
     def test_stop_ends_everything_at_once(self):
         rig = self.rig("vibsiren")

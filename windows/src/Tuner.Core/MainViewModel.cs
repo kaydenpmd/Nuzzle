@@ -139,13 +139,14 @@ public sealed class MainViewModel : Observable
     /// <summary>Turn toy off is only there for a toy that can be told to turn off, which means a Lovense toy.</summary>
     public bool CanTurnOff { get => _canTurnOff; private set => Set(ref _canTurnOff, value); }
 
-    /// <summary>Every control, the Intensity section's and then the Stroke section's, in the toy's order. A new list whenever the toy's features change.</summary>
+    /// <summary>Every control, the Intensity section's and then the Stroke section's, in the toy's order. A new list whenever the toy's features or Linked motors change.</summary>
     public IReadOnlyList<ControlViewModel> Controls { get; private set; } = [];
 
     /// <summary>
     /// The Intensity section's sliders and switches: one for each part the toy
-    /// keeps at a level, in the order <see cref="Features.Controls"/> gives
-    /// them. A new list whenever the toy's features change.
+    /// keeps at a level, or one for all its linked motors, in the order
+    /// <see cref="Features.Controls"/> gives them. A new list whenever the
+    /// toy's features or Linked motors change.
     /// </summary>
     public IReadOnlyList<ControlViewModel> Intensity { get => _intensity; private set => Set(ref _intensity, value); }
 
@@ -337,7 +338,8 @@ public sealed class MainViewModel : Observable
         IsReady = ready;
         CanTurnOff = _toy.CanPowerOff;
 
-        // A toy with other features gets its controls made again. After
+        // A toy with other features gets its controls made again, and so does
+        // one whose motors are linked or no longer linked. After
         // IsReady, so that the window has moved focus off a control that goes
         // with a lost toy before the control is taken away.
         if (!ReferenceEquals(_controlsShown, _toy.Controls))

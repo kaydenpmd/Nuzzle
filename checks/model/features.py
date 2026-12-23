@@ -103,8 +103,9 @@ class Control:
     way), or "speed", "top" and "bottom" (the Stroke section's sliders). The
     roles level, speed, top and bottom are sliders, and the rest switches.
     `feature` is the index of the part it drives in the toy's features, -1 for
-    Linked motors. A slider goes from 0 to `steps` in steps of `step`, and
-    shows its position plus `offset`, followed by `unit`.
+    Linked motors. The one slider for linked motors has the index of the motor
+    with the most steps. A slider goes from 0 to `steps` in steps of `step`,
+    and shows its position plus `offset`, followed by `unit`.
     """
 
     role: str
@@ -166,15 +167,17 @@ def stroke_feature(features: list[Feature]) -> int | None:
     return None
 
 
-def controls(features: list[Feature]) -> list[Control]:
+def controls(features: list[Feature], linked: bool) -> list[Control]:
     """The controls a toy with these features gets, in the order the screen
     shows them.
 
     Each part gets one control, in the order the toy lists them. Linked motors
-    goes first, for two or more vibration motors. A rotation that turns either
-    way has Reverse rotation under it. A stroker's parts that move get the
-    Stroke section's three sliders, last. A stroker that also oscillates, as
-    the Solace Pro and the OSSM do, takes either a position or a speed for the
+    goes first, for two or more vibration motors. While it's on (`linked`),
+    the motors share one slider, in the first one's place and with the range
+    of the motor with the most steps. A rotation that turns either way has
+    Reverse rotation under it. A stroker's parts that move get the Stroke
+    section's three sliders, last. A stroker that also oscillates, as the
+    Solace Pro and the OSSM do, takes either a position or a speed for the
     same motion, so its oscillation gets no control of its own.
     """
     stroke = stroke_feature(features)
@@ -184,29 +187,39 @@ def controls(features: list[Feature]) -> list[Control]:
             return False
         return not (feature.kind == "oscillate" and stroke is not None)
 
+    def level(index: int, title: str, ios_title: str) -> Control:
+        feature = features[index]
+        if span(feature) > MOST_STEPS:
+            offset, unit = 0, PERCENT
+        else:
+            offset, unit = lowest(feature), CELSIUS if feature.kind == "temperature" else ""
+        return Control("level", index, title, ios_title, steps(feature), 1, offset, unit)
+
     counts: dict[str, int] = {}
     for feature in features:
         if shown(feature):
             counts[feature.kind] = counts.get(feature.kind, 0) + 1
 
     found: list[Control] = []
-    if counts.get("vibrate", 0) >= 2:
+    motors = [index for index, feature in enumerate(features) if feature.kind == "vibrate"]
+    if len(motors) >= 2:
         found.append(Control("linked", -1, *LINKED_TITLES))
     seen: dict[str, int] = {}
     for index, feature in enumerate(features):
         if not shown(feature):
             continue
+        title, ios_title = TITLES[feature.kind]
+        if linked and len(motors) >= 2 and index in motors:
+            if index == motors[0]:
+                # The first of the motors that have the most steps.
+                found.append(level(max(motors, key=lambda motor: steps(features[motor])), title, ios_title))
+            continue
         seen[feature.kind] = seen.get(feature.kind, 0) + 1
         number = f" {seen[feature.kind]}" if counts[feature.kind] > 1 else ""
-        title, ios_title = TITLES[feature.kind]
         if feature.is_switch:
             found.append(Control("switch", index, title + number, ios_title + number))
             continue
-        if span(feature) > MOST_STEPS:
-            offset, unit = 0, PERCENT
-        else:
-            offset, unit = lowest(feature), CELSIUS if feature.kind == "temperature" else ""
-        found.append(Control("level", index, title + number, ios_title + number, steps(feature), 1, offset, unit))
+        found.append(level(index, title + number, ios_title + number))
         if feature.turns_either_way:
             found.append(Control("reverse", index, REVERSE_TITLES[0] + number, REVERSE_TITLES[1] + number))
     if stroke is not None:

@@ -195,12 +195,14 @@ def main() -> None:
         "vibrate:0:100,vibrate:0:3", "vibrate:0:10,vibrate:0:10,vibrate:0:5", "temperature:0:50", "led:0:3",
         "vibrate:0:101,oscillate:0:100,constrict:0:7,rotate:-100:100",
     ]
+    specs += ["vibrate:0:3,rotate:-20:20,vibrate:0:100,vibrate:0:100"]
     rows = []
     for spec in specs:
-        rows.append((spec, " | ".join(f'{c.role} {c.feature} "{c.title}" {c.steps} {c.step} {c.offset} "{c.unit}"'
-                                      for c in model_parts.controls(model_parts.parse(spec)))))
-    parts.append(table("Controls", "(string Spec, string Controls)", rows,
-                       "The controls each list of features gets, in order, each as role, feature, title, steps, step, offset and unit."))
+        for linked in [True, False]:
+            rows.append((spec, linked, " | ".join(f'{c.role} {c.feature} "{c.title}" {c.steps} {c.step} {c.offset} "{c.unit}"'
+                                                  for c in model_parts.controls(model_parts.parse(spec), linked))))
+    parts.append(table("Controls", "(string Spec, bool Linked, string Controls)", rows,
+                       "The controls each list of features gets with Linked motors on and off, in order, each as role, feature, title, steps, step, offset and unit."))
 
     rows = []
     for spec in ["vibrate:0:20", "vibrate:0:255", "vibrate:0:10000", "vibrate:0:101", "rotate:-20:20", "rotate:-99:99",
@@ -223,7 +225,7 @@ def main() -> None:
 
     rows = []
     for spec in ["vibrate:0:20", "vibrate:0:255", "temperature:37:42", "position:0:100"]:
-        control = model_parts.controls(model_parts.parse(spec))[0]
+        control = model_parts.controls(model_parts.parse(spec), linked=False)[0]
         for position in [0, 3, 12, 45, 60, 100]:
             rows.append((spec, position, model_parts.text(control, position)))
     parts.append(table("Texts", "(string Spec, int Position, string Text)", rows,
