@@ -322,8 +322,8 @@ public sealed class MainViewModel : Observable
 
         Problem = link switch
         {
-            Link.BluetoothOff => "Bluetooth is off. Turn it on in Settings or in Quick Settings.",
-            Link.NotAllowed => "Windows is keeping this app from using Bluetooth. Check Privacy & security in Settings.",
+            Link.BluetoothOff => "Bluetooth is off. Turn it on in Quick Settings or Settings.",
+            Link.NotAllowed => "Bluetooth isn't allowed for this app. Check Privacy & security in Settings.",
             Link.Unsupported => "This app needs a Bluetooth 4.0 or newer adapter, and this PC doesn't have one.",
             _ => _toy.Problem,
         };

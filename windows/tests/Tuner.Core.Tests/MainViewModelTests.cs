@@ -102,9 +102,9 @@ public class MainViewModelTests
         var vm = new MainViewModel(toy, radio, clock);
         var cases = new (RadioTrouble Reason, string Problem)[]
         {
-            (RadioTrouble.Off, "Bluetooth is off. Turn it on in Settings or in Quick Settings."),
+            (RadioTrouble.Off, "Bluetooth is off. Turn it on in Quick Settings or Settings."),
             (RadioTrouble.Missing, "This app needs a Bluetooth 4.0 or newer adapter, and this PC doesn't have one."),
-            (RadioTrouble.Denied, "Windows is keeping this app from using Bluetooth. Check Privacy & security in Settings."),
+            (RadioTrouble.Denied, "Bluetooth isn't allowed for this app. Check Privacy & security in Settings."),
         };
         foreach (var (reason, problem) in cases)
         {
