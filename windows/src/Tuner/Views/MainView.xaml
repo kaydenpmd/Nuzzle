@@ -207,9 +207,13 @@
                 <!-- ───────────── Log ───────────── -->
                 <!-- Everything sent to the toy and everything it said back.
                      When something doesn't work, this is the first thing to
-                     read, and Copy puts it on the clipboard to send on.
+                     read, and Copy log puts it on the clipboard to send on.
 
-                     Issun's log (the look audit's M6): a SettingsExpander with
+                     Issun's log, with the same words (the owner, Dec 23, 2026:
+                     "you haven't been keeping my apps uniform enough"). The
+                     title is alone, as Issun's has been since the owner had
+                     its description taken off on Nov 12, 2026. A
+                     SettingsExpander (the look audit's M6) with
                      an icon, so that what it opens to lines up under its
                      title, and a read-only text box that the keyboard can
                      scroll. E81C, History, is the icon Windows Settings gives
@@ -218,7 +222,6 @@
                      section header has. -->
                 <tk:SettingsExpander x:Name="LogExpander"
                                      Header="Log"
-                                     Description="What was sent and received"
                                      IsExpanded="{x:Bind ViewModel.LogExpanded, Mode=TwoWay}"
                                      Margin="0,28,0,4">
                     <tk:SettingsExpander.HeaderIcon>
@@ -236,7 +239,7 @@
                                 <!-- Whether Copy worked, for 3 seconds, as
                                      Issun says beside its Copy log button. -->
                                 <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                    <Button Content="Copy" Click="OnCopyLog" Margin="0,0,8,0" />
+                                    <Button Content="Copy log" Click="OnCopyLog" Margin="0,0,8,0" />
                                     <TextBlock Text="{x:Bind ViewModel.CopyResult}" Style="{StaticResource Caption}" VerticalAlignment="Center"
                                                v:Announce.Changes="Polite" />
                                 </StackPanel>
@@ -248,12 +251,14 @@
                 <!-- ───────────── About ───────────── -->
                 <!-- An About section at the bottom, which Microsoft's
                      Guidelines for app settings recommend, built as Issun's
-                     is (the look audit's M7): the app's name as a card's
-                     header, and the version at its right in the secondary
-                     text color, selectable. Issun's card has the app's icon
-                     as well. This one doesn't yet. -->
+                     is (the look audit's M7): the app's icon, its name as a
+                     card's header, and the version at its right in the
+                     secondary text color, selectable. -->
                 <TextBlock Text="About" Style="{StaticResource SectionHeader}" />
                 <tk:SettingsCard Header="Nuzzle" Style="{StaticResource Row}">
+                    <tk:SettingsCard.HeaderIcon>
+                        <ImageIcon Source="ms-appx:///Assets/nuzzle.ico" />
+                    </tk:SettingsCard.HeaderIcon>
                     <TextBlock Text="{x:Bind ViewModel.Version, Mode=OneTime}" IsTextSelectionEnabled="True"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </tk:SettingsCard>
