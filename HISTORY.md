@@ -307,3 +307,27 @@ Microsoft's support for .NET 9 ended on Nov 10, 2026. The Windows app's .exe has
 **The recheck.** The rulebook for interface text changed on Dec 18, 2026. Its new sections, GNOME's and KDE's rules, are for Linux apps, and Nuzzle has none. The rulebook's 38 pages from Microsoft and 24 from Google were fetched again that day, and its rules for Windows and Android stayed as they were. Nuzzle's interface text stays as it is.
 
 **Held work.** The six commits on the shared checkout's main that aren't on GitHub, and the branch `date-versions-windows`, start from a main on .NET 9. They leave every `TargetFramework` line as it was. ab5f937, one of the six, changes `build-windows.yml`, `checks.yml` and `Tuner.csproj`. `git merge-tree` merged local main and `date-versions-windows` each with d691b6b, with no conflict in those files. Both already conflicted with GitHub's main in CLAUDE.md, HISTORY.md and SETUP.md before this change, and still do.
+
+## Dec 22, 2026: the Windows app gets its icon
+
+The Windows app had no icon, so its title bar and its taskbar button showed Windows' own pictures for a program without one. Claude drew the iPhone's icon again for Windows and for Android, and on Dec 22, 2026, the owner saw both and said yes to putting them in. The Android one is on the branch `claude/android-01dab3`.
+
+**The drawing.** It is the iPhone's light icon with the corner that Apple Music 1.1795 has on Windows, a radius of 0.264 of the width with 0.6 smoothing. A ripple is 20 of the iPhone icon's 1024 units wide, which is 0.3 px in a 16 px picture. So a picture under 20 px has one ripple, 1.15 px wide, and one under 30 px has two, 1.2 px wide. One under 48 px has three, 1.2 px wide, and a larger one has three that are at least 1.35 px wide. The design library's `cross-platform/app-icons-windows-android/` has the pictures the owner saw, the measurements, and Microsoft's and Google's guidance.
+
+**The script.** `scripts/make_windows_icon.py` writes `windows/src/Tuner/Assets/nuzzle.ico` in the 16 sizes of Issun's icon, from 16 to 256 px, with the `.ico` writer from Issun's `tools/make_icon.py`. It draws with `scripts/make_icon.py`, whose drawing was split into functions for it. The changed `make_icon.py` still writes the iPhone's three icons byte for byte as they were, and nothing in `ios/` changed. Each of the `.ico`'s 16 pictures is the same to the pixel as the one from the script that drew what the owner saw.
+
+**The app.** `ApplicationIcon` puts the `.ico` in the `.exe`. `WindowFit.SetIcons` loads the window's big and its small icon from there, in the sizes Windows gives for the window's DPI, and sets both with WM_SETICON, as Issun does. The log says `[window] icons 48 and 24 px at 144 dpi`.
+
+**What Windows shows.** The `.ico` put together again from the published `.exe`'s resources is the file in the repository, byte for byte. At 100, 125, 150, 200, 225, 250, 300 and 400%, the `.ico` has a picture of the size Windows uses for each of the window's two icons, and Windows loads it as it is. At 175% those sizes are 56 and 28 px, and at 350% they are 112 and 56 px. The `.ico` has none of the three, so Windows scales another picture there. In Windows Sandbox at 150%, WM_GETICON gave back the 48 px picture and the 24 px one, each the same as the `.ico`'s to the pixel. The title bar shows the 24 px picture as it is, within 1 of 255. The taskbar's icon is 36 px. The 48 px picture scaled down comes closest to it, 1.4 of 255 away on average, and the `.ico`'s own 36 px picture is 3.0 away. So the taskbar of Windows 11, build 26100, draws the window's big icon and not the 36 px picture.
+
+**The site's picture.** `pictures/windows/run.ps1` took it again with the icon, 2160 x 1350, in the run `20261222-210718`. It isn't on the site yet.
+
+**The reviews.** /simplify's four reviews went over this change and the Android one together. The window's DPI is read once now, the script's angle limit is gone, and a ripple's width is in the icon's units. Left, with the reasons:
+
+- The Windows App SDK's own `AppWindow.SetTaskbarIcon` and `SetTitleBarIcon` take an icon each, and could replace the calls to Windows in Issun and here. Nobody has tried them yet.
+- The icons are set once, as Issun's are. A window moved to a display at another scale keeps the ones it opened with.
+- The build also puts `nuzzle.ico` in the single-file `.exe` as a loose file, about 48 KB compressed. An icon on the About card would read it from there, as Issun's does.
+
+Microsoft's WinUI review found nothing to fix. Its analyzer didn't run, because main doesn't have the package yet.
+
+**Checks.** `dotnet build windows/Tuner.sln` gave no warnings and no errors, and all 81 tests passed. The model's 75 tests, `parity.py`, `parse_swift.py` and `bash checks/sandbox/run.sh` passed. Stubcheck compared 104 stand-in types and 241 of their members with the 41 real assemblies, and it printed "No differences".

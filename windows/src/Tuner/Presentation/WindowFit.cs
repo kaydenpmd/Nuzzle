@@ -11,8 +11,8 @@ namespace Tuner.Presentation;
 /// What the window gets: Mica, a size in view pixels with a minimum, centred
 /// on its screen, and shrunk to fit a screen too small for it.
 ///
-/// This is Issun's Presentation/WindowFit.cs without the icon (Tuner has none
-/// yet). That file records why each step is there: the sizes are the window's
+/// This is Issun's Presentation/WindowFit.cs, the window's two icons included.
+/// That file records why each step is there: the sizes are the window's
 /// inside, Windows adds its own frame at whatever size it has at that scale,
 /// and the scale is read from the window, never assumed.
 /// </summary>
@@ -25,8 +25,10 @@ public static class WindowFit
         // drawn as layers over it, as in Windows 11 Settings.
         window.SystemBackdrop = new MicaBackdrop();
         var hwnd = WindowNative.GetWindowHandle(window);
+        var dpi = Native.GetDpiForWindow(hwnd);
+        SetIcons(hwnd, dpi);
         var appWindow = window.AppWindow;
-        var scale = Native.GetDpiForWindow(hwnd) / 96.0;
+        var scale = dpi / 96.0;
 
         // The title bar follows the app's theme.
         appWindow.TitleBar.PreferredTheme = TitleBarTheme.UseDefaultAppMode;
@@ -50,5 +52,24 @@ public static class WindowFit
         }
         int w = (int)Math.Round(width * scale) + frameWidth, h = (int)Math.Round(height * scale) + frameHeight;
         appWindow.MoveAndResize(new RectInt32(area.X + (area.Width - w) / 2, area.Y + (area.Height - h) / 2, w, h));
+    }
+
+    /// <summary>
+    /// Both icons at the window's DPI, as Issun sets them: the big one is the
+    /// taskbar's and Alt+Tab's, the small one the title bar's. At 150% they
+    /// are 48 and 24 px, and the taskbar draws the big one at 36.
+    /// </summary>
+    private static void SetIcons(nint hwnd, uint dpi)
+    {
+        int bigSize = Native.GetSystemMetricsForDpi(Native.SM_CXICON, dpi), smallSize = Native.GetSystemMetricsForDpi(Native.SM_CXSMICON, dpi);
+        nint big = Native.LoadAppIcon(bigSize), small = Native.LoadAppIcon(smallSize);
+        if (big != 0 && small != 0)
+        {
+            Native.SendMessageW(hwnd, Native.WM_SETICON, Native.ICON_BIG, big);
+            Native.SendMessageW(hwnd, Native.WM_SETICON, Native.ICON_SMALL, small);
+            App.Log.Write($"[window] icons {bigSize} and {smallSize} px at {dpi} dpi");
+        }
+        else
+            App.Log.Write("[window] the icon is missing from the build");
     }
 }

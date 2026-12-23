@@ -247,8 +247,8 @@
                      Guidelines for app settings recommend, built as Issun's
                      is (the look audit's M7): the app's name as a card's
                      header, and the version at its right in the secondary
-                     text color, selectable. Issun's card has the app's icon.
-                     Nuzzle has no icon yet, so its card has none. -->
+                     text color, selectable. Issun's card has the app's icon
+                     as well. This one doesn't yet. -->
                 <TextBlock Text="About" Style="{StaticResource SectionHeader}" />
                 <tk:SettingsCard Header="Nuzzle" Style="{StaticResource Row}">
                     <TextBlock Text="{x:Bind ViewModel.Version, Mode=OneTime}" IsTextSelectionEnabled="True"

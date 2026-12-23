@@ -21,6 +21,7 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <Platforms>x64</Platforms>
     <Platform>x64</Platform>
+    <ApplicationIcon>Assets\nuzzle.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Issun.csproj explains these three: a single-file WinUI .exe has to

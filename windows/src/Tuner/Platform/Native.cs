@@ -16,6 +16,11 @@ internal static class Native
     public const int WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000, WS_EX_APPWINDOW = 0x40000;
     public const int DWMWA_CLOAK = 13;
 
+    // For the window's icons (Presentation/WindowFit.cs).
+    public const int SM_CXICON = 11, SM_CXSMICON = 49;
+    public const uint WM_SETICON = 0x80;
+    public const nint ICON_SMALL = 0, ICON_BIG = 1;
+
     [DllImport("user32.dll")]
     public static extern uint GetDpiForWindow(nint hwnd);
 
@@ -40,6 +45,22 @@ internal static class Native
 
     [DllImport("wtsapi32.dll")]
     public static extern void WTSFreeMemory(nint memory);
+
+    [DllImport("user32.dll")]
+    public static extern int GetSystemMetricsForDpi(int index, uint dpi);
+
+    [DllImport("user32.dll")]
+    public static extern nint SendMessageW(nint hwnd, uint message, nint wParam, nint lParam);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern nint GetModuleHandleW(string? name);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern nint LoadImageW(nint module, nint name, uint type, int width, int height, uint flags);
+
+    /// <summary>The .exe's own icon at a size, or 0. The SDK embeds ApplicationIcon as resource 32512.</summary>
+    public static nint LoadAppIcon(int size) =>
+        LoadImageW(GetModuleHandleW(null), 32512, 1 /* IMAGE_ICON */, size, size, 0);
 }
 
 /// <summary>
