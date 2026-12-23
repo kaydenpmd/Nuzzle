@@ -27,7 +27,11 @@ enum LogPrivacy: Sendable {
 ///   Its message is only in the app's own log, because it may name a file,
 ///   an address or a person.
 /// - Every other value, text above all, is "<private>" in the shared line,
-///   unless its interpolation says `privacy: .public`.
+///   unless its interpolation says `privacy: .public`. An empty value stays
+///   empty, so the shared line shows that something wasn't set.
+/// - An identifier of an item's type, such as a pasted item's, goes as it is
+///   when it's the system's, starting with "public." or "com.apple.", and is
+///   private otherwise, because it can name the app the item came from.
 /// - A message inside another message keeps its own private values, so a
 ///   helper that builds part of a line returns a `LogMessage`, not a string.
 ///
@@ -39,8 +43,9 @@ enum LogPrivacy: Sendable {
 /// gives it.
 ///
 /// The design is logs/NOTES.md in the site's repository, kaydenpmd/apps.
-/// Ammy, Albums and Nuzzle have the same file, byte for byte, and Ammy's
-/// tests/log-sharing tests it. A fix to one goes to the others.
+/// Ammy, Albums, Nuzzle and Issun's Mac app have the same file, byte for
+/// byte, and Ammy's tests/log-sharing tests it. A fix to one goes to the
+/// others.
 struct LogMessage: ExpressibleByStringInterpolation, CustomStringConvertible, Equatable, Sendable {
     /// What a private value becomes in the shared line.
     static let hidden = "<private>"
@@ -127,6 +132,25 @@ struct LogMessage: ExpressibleByStringInterpolation, CustomStringConvertible, Eq
             append("\(message) (\(number))", number)
         }
 
+        /// Identifiers of an item's types, joined with commas, such as
+        /// "public.url, public.plain-text". One of the system's, starting
+        /// with "public." or "com.apple.", goes as it is, and any other is
+        /// private, because it can name the app the item came from.
+        mutating func appendInterpolation(typeIdentifiers: [String]) {
+            for (index, identifier) in typeIdentifiers.enumerated() {
+                if index > 0 {
+                    appendLiteral(", ")
+                }
+                let system = identifier.hasPrefix("public.") || identifier.hasPrefix("com.apple.")
+                append(identifier, system ? .public : .private)
+            }
+        }
+
+        /// One identifier of an item's type, by the same rule.
+        mutating func appendInterpolation(typeIdentifier: String) {
+            appendInterpolation(typeIdentifiers: [typeIdentifier])
+        }
+
         /// A part of a line that something else made, with its own private
         /// values.
         mutating func appendInterpolation(_ part: LogMessage) {
@@ -151,8 +175,10 @@ struct LogMessage: ExpressibleByStringInterpolation, CustomStringConvertible, Eq
             append(text, mirror.children.first?.label ?? text)
         }
 
+        /// An empty value is empty in the shared line too, so that the line
+        /// shows that something wasn't set.
         private mutating func append(_ text: String, _ privacy: LogPrivacy) {
-            append(text, privacy == .public ? text : LogMessage.hidden)
+            append(text, privacy == .public || text.isEmpty ? text : LogMessage.hidden)
         }
 
         private mutating func append(_ text: String, _ sharedText: String) {
