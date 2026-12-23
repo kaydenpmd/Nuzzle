@@ -60,4 +60,25 @@ final class SliderTests: XCTestCase {
         app.terminate()
         log("done")
     }
+
+    /// Nuzzle, started with -labAdjust, moves Vibration 1 as VoiceOver's swipes do (AdjustLab.swift) from 4 s after it opens, once a second. This logs what XCUITest reads meanwhile.
+    @MainActor
+    func testAdjust() {
+        let app = XCUIApplication(bundleIdentifier: "com.local.nuzzle")
+        app.launchArguments = ["-demo", "-labAdjust"]
+        app.launch()
+        _ = app.wait(for: .runningForeground, timeout: 20)
+        let one = app.sliders["Vibration 1"].firstMatch
+        let two = app.sliders["Vibration 2"].firstMatch
+        guard one.waitForExistence(timeout: 20), two.exists else {
+            XCTFail("Nuzzle's demo didn't show Vibration 1 and Vibration 2")
+            return
+        }
+        for second in 0..<10 {
+            log("adjust lab +\(second) s: one \(value(one)), two \(value(two))")
+            Thread.sleep(forTimeInterval: 1)
+        }
+        app.terminate()
+        log("adjust lab done")
+    }
 }

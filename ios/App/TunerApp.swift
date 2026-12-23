@@ -18,6 +18,8 @@ struct TunerApp: App {
         WindowGroup {
             ContentView()
                 .environmentObject(toy)
+                // Lab only: -labAdjust moves Vibration 1 as VoiceOver does.
+                .task { AdjustLab.run() }
         }
         // ScenePhase's own case names: active, inactive and background.
         .onChange(of: scenePhase) { _, phase in

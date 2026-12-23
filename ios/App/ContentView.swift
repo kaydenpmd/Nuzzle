@@ -409,6 +409,8 @@ struct LevelSlider: View {
         return Binding {
             position
         } set: { value in
+            // Lab only: says when the thumb's binding is set.
+            LogFile.write("[lab] \(title) thumb set to \(value)")
             hold.share = (value - range.lowerBound) / span
             let nearest = range.lowerBound + ((value - range.lowerBound) / step).rounded() * step
             if nearest != level {
