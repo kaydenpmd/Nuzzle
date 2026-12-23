@@ -103,14 +103,22 @@ final class Toy: NSObject, ObservableObject {
 
     /// What the toy can do. Empty until it is known.
     @Published private(set) var features: [Feature] = []
-    /// The controls the screen gives those features (Features.controls).
+    /// The controls the screen gives those features, as `linked` has them
+    /// (Features.controls).
     @Published private(set) var controls: [Control] = []
     /// Where each part's control is, one entry per feature: a slider's
     /// position, or 1 and 0 for a switch. Before any pattern.
     @Published private(set) var base: [Int] = []
     /// Which rotations go the other way.
     @Published private(set) var reversed: [Bool] = []
-    @Published var linked = true
+    /// The Linked Motors switch. Turning it on or off changes the controls
+    /// and nothing in the toy.
+    @Published var linked = true {
+        didSet {
+            guard linked != oldValue else { return }
+            controls = Features.controls(features, linked: linked)
+        }
+    }
     /// Strokes per minute. 0 is not stroking.
     @Published private(set) var speed = 0
     /// Where strokes turn, as percentages of the stroker's range.
@@ -204,8 +212,22 @@ final class Toy: NSObject, ObservableObject {
         case .speed: return speed
         case .top: return top
         case .bottom: return bottom
+        case .level where linked && motors.contains(control.feature): return linkedLevel(control.feature)
         case .level, .toggle: return base.indices.contains(control.feature) ? base[control.feature] : 0
         }
+    }
+
+    /// Where the one slider for linked motors stands, in the steps of motor
+    /// `index`: at that motor's level while the others are at the same share
+    /// of their ranges, as moving the slider leaves them. After `linked` is
+    /// turned on they may not be, and until the slider is moved it stands at
+    /// the strongest motor's level.
+    private func linkedLevel(_ index: Int) -> Int {
+        let most = Features.steps(features[index])
+        if motors.allSatisfy({ base[$0] == Features.scale(base[index], wide: Features.steps(features[$0]), narrow: most) }) {
+            return base[index]
+        }
+        return motors.map { Features.scale(base[$0], wide: most, narrow: Features.steps(features[$0])) }.max() ?? 0
     }
 
     /// Moves a control: a slider to `position`, a switch on for 1 and off
@@ -234,6 +256,9 @@ final class Toy: NSObject, ObservableObject {
         let most = Features.steps(feature)
         let position = max(0, min(most, position))
         if motors.contains(index) && linked {
+            // A two-way binding can send back the position its slider already
+            // shows. That is no move, so motors at different levels stay there.
+            if position == linkedLevel(index) { return }
             for other in motors {
                 base[other] = Features.scale(position, wide: Features.steps(features[other]), narrow: most)
             }
@@ -437,14 +462,14 @@ final class Toy: NSObject, ObservableObject {
     /// Takes the toy's features. Every control starts again from zero.
     private func know(_ features: [Feature]) {
         self.features = features
-        controls = Features.controls(features)
+        controls = Features.controls(features, linked: linked)
         base = Array(repeating: 0, count: features.count)
         reversed = Array(repeating: false, count: features.count)
         sent = Array(repeating: nil, count: features.count)
         speed = 0
         strokeEnd = nil
         strokeUp = false
-        leveled = controls.filter { $0.role == .level || $0.role == .toggle }.map(\.feature)
+        leveled = Features.controls(features, linked: false).filter { $0.role == .level || $0.role == .toggle }.map(\.feature)
         motors = leveled.filter { features[$0].kind == "vibrate" }
         stroke = Features.strokeFeature(features)
     }

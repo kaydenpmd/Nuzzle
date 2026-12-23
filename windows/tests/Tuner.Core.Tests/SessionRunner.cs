@@ -114,6 +114,12 @@ internal static class SessionRunner
                 case "linked":
                     toy.Linked = rest == "on";
                     break;
+                case "move":
+                {
+                    var (place, position) = Cut(rest);
+                    toy.SetPosition(toy.Controls[Int(place)], Int(position));
+                    break;
+                }
                 case "reverse":
                 {
                     var (feature, on) = Cut(rest);
@@ -156,6 +162,9 @@ internal static class SessionRunner
                 }
                 case "state":
                     transcript.Add(StateLine(toy));
+                    break;
+                case "controls":
+                    transcript.Add("= " + string.Join(", ", toy.Controls.Select(c => c.Title + " " + Number(toy.Position(c)) + " of " + Number(c.Steps))));
                     break;
                 default:
                     throw new ArgumentException("unknown script line: " + line);

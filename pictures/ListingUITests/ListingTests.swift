@@ -43,13 +43,13 @@ final class ListingTests: XCTestCase {
         _ = app.wait(for: .runningForeground, timeout: 20)
         log("launched with \(app.launchArguments)")
 
-        // Stop shows once the toy is ready. Linked Motors is on as the app opens, so the first vibration slider moves both of the Edge's motors.
+        // Stop shows once the toy is ready. Linked Motors is on as the app opens, so one slider, Vibration, moves both of the Edge's motors.
         let stop = app.buttons["Stop"].firstMatch
-        let slider = app.sliders["Vibration 1"].firstMatch
+        let slider = app.sliders["Vibration"].firstMatch
         let wave = app.buttons["Wave"].firstMatch
         guard stop.waitForExistence(timeout: 20), slider.waitForExistence(timeout: 5), wave.exists else {
             capture(app, "unfinished")
-            XCTFail("Nuzzle's demo didn't show a ready Edge with Vibration 1 and Wave")
+            XCTFail("Nuzzle's demo didn't show a ready Edge with Vibration and Wave")
             return
         }
         slider.adjust(toNormalizedSliderPosition: 0.6)
@@ -61,7 +61,7 @@ final class ListingTests: XCTestCase {
             XCTFail("Wave wasn't chosen")
             return
         }
-        log("Vibration 1 at \(slider.value as? String ?? "no value"), Wave chosen")
+        log("Vibration at \(slider.value as? String ?? "no value"), Wave chosen")
         capture(app, "main")
         app.terminate()
         log("done")

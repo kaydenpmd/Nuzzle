@@ -14,9 +14,10 @@ struct Feature: Equatable {
 }
 
 /// One control on the screen. `feature` is the index of the part it drives in
-/// the toy's features, -1 for Linked Motors. A slider goes from 0 to `steps`
-/// in steps of `step`, and shows its position plus `offset`, followed by
-/// `unit`.
+/// the toy's features, -1 for Linked Motors. The one slider for linked motors
+/// has the index of the motor with the most steps. A slider goes from 0 to
+/// `steps` in steps of `step`, and shows its position plus `offset`, followed
+/// by `unit`.
 struct Control: Equatable, Identifiable {
     /// What a control is. `toggle` is the model's and the C#'s "switch",
     /// which is a word Swift keeps for itself.
@@ -160,16 +161,25 @@ enum Features {
     /// shows them.
     ///
     /// Each part gets one control, in the order the toy lists them. Linked
-    /// Motors goes first, for two or more vibration motors. A rotation that
-    /// turns either way has Reverse Rotation under it. A stroker's parts that
-    /// move get the Stroke section's three sliders, last. A stroker that also
+    /// Motors goes first, for two or more vibration motors. While it's on
+    /// (`linked`), the motors share one slider, in the first one's place and
+    /// with the range of the motor with the most steps. A rotation that turns
+    /// either way has Reverse Rotation under it. A stroker's parts that move
+    /// get the Stroke section's three sliders, last. A stroker that also
     /// oscillates, as the Solace Pro and the OSSM do, takes either a position
     /// or a speed for the same motion, so its oscillation gets no control of
     /// its own.
-    static func controls(_ features: [Feature]) -> [Control] {
+    static func controls(_ features: [Feature], linked: Bool) -> [Control] {
         let stroke = strokeFeature(features)
         func shown(_ feature: Feature) -> Bool {
             title(of: feature.kind) != nil && !(feature.kind == "oscillate" && stroke != nil)
+        }
+        func level(_ index: Int, _ title: String) -> Control {
+            let feature = features[index]
+            let (offset, unit) = span(feature) > mostSteps
+                ? (0, percent)
+                : (lowest(feature), feature.kind == "temperature" ? celsius : "")
+            return Control(role: .level, feature: index, title: title, steps: steps(feature), step: 1, offset: offset, unit: unit)
         }
 
         var counts: [String: Int] = [:]
@@ -178,22 +188,27 @@ enum Features {
         }
 
         var found: [Control] = []
-        if counts["vibrate", default: 0] >= 2 {
+        let motors = features.indices.filter { features[$0].kind == "vibrate" }
+        if motors.count >= 2 {
             found.append(Control(role: .linked, feature: -1, title: linkedTitle))
         }
         var seen: [String: Int] = [:]
         for (index, feature) in features.enumerated() where shown(feature) {
-            seen[feature.kind, default: 0] += 1
-            let number = counts[feature.kind, default: 0] > 1 ? " \(seen[feature.kind, default: 0])" : ""
-            let name = (title(of: feature.kind) ?? feature.kind) + number
-            if feature.isSwitch {
-                found.append(Control(role: .toggle, feature: index, title: name))
+            let name = title(of: feature.kind) ?? feature.kind
+            if linked && motors.count >= 2 && feature.kind == "vibrate" {
+                // The first of the motors that have the most steps.
+                if index == motors.first, let widest = motors.max(by: { steps(features[$0]) < steps(features[$1]) }) {
+                    found.append(level(widest, name))
+                }
                 continue
             }
-            let (offset, unit) = span(feature) > mostSteps
-                ? (0, percent)
-                : (lowest(feature), feature.kind == "temperature" ? celsius : "")
-            found.append(Control(role: .level, feature: index, title: name, steps: steps(feature), step: 1, offset: offset, unit: unit))
+            seen[feature.kind, default: 0] += 1
+            let number = counts[feature.kind, default: 0] > 1 ? " \(seen[feature.kind, default: 0])" : ""
+            if feature.isSwitch {
+                found.append(Control(role: .toggle, feature: index, title: name + number))
+                continue
+            }
+            found.append(level(index, name + number))
             if feature.turnsEitherWay {
                 found.append(Control(role: .reverse, feature: index, title: reverseTitle + number))
             }

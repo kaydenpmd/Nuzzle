@@ -110,14 +110,15 @@ class Toy:
 
         #: What the toy can do. Empty until it is known.
         self.features: list[Feature] = []
-        #: The controls the screen gives those features (features.controls).
+        #: The controls the screen gives those features, as `linked` has them
+        #: (features.controls).
         self.controls: list[parts.Control] = []
         #: Where each part's control is, one entry per feature: a slider's
         #: position, or 1 and 0 for a switch. Before any pattern.
         self.base: list[int] = []
         #: Which rotations go the other way.
         self.reversed: list[bool] = []
-        self.linked = True
+        self._linked = True
         #: Strokes per minute. 0 is not stroking.
         self.speed = 0
         #: Where strokes turn, as percentages of the stroker's range.
@@ -182,6 +183,19 @@ class Toy:
         self._period = seconds
 
     @property
+    def linked(self) -> bool:
+        """The Linked motors switch. Turning it on or off changes the controls
+        and nothing in the toy."""
+        return self._linked
+
+    @linked.setter
+    def linked(self, on: bool) -> None:
+        if on == self._linked:
+            return
+        self._linked = on
+        self.controls = parts.controls(self.features, on)
+
+    @property
     def is_running(self) -> bool:
         return self.speed > 0 or any(level > 0 for level in self.base)
 
@@ -219,7 +233,21 @@ class Toy:
             return self.top
         if control.role == "bottom":
             return self.bottom
+        if self.linked and control.feature in self._motors:
+            return self._linked_level(control.feature)
         return self.base[control.feature]
+
+    def _linked_level(self, index: int) -> int:
+        """Where the one slider for linked motors stands, in the steps of motor
+        `index`: at that motor's level while the others are at the same share
+        of their ranges, as moving the slider leaves them. After Linked motors
+        is turned on they may not be, and until the slider is moved it stands
+        at the strongest motor's level."""
+        most = parts.steps(self.features[index])
+        levels = [(self.base[motor], parts.steps(self.features[motor])) for motor in self._motors]
+        if all(level == parts.scale(self.base[index], steps, most) for level, steps in levels):
+            return self.base[index]
+        return max(parts.scale(level, most, steps) for level, steps in levels)
 
     def set_position(self, control: parts.Control, position: int) -> None:
         """Moves a control: a slider to `position`, a switch on for 1 and off
@@ -251,6 +279,10 @@ class Toy:
         most = parts.steps(feature)
         position = max(0, min(most, position))
         if index in self._motors and self.linked:
+            # A two-way binding can send back the position its slider already
+            # shows. That is no move, so motors at different levels stay there.
+            if position == self._linked_level(index):
+                return
             for other in self._motors:
                 self.base[other] = parts.scale(position, parts.steps(self.features[other]), most)
         else:
@@ -386,14 +418,15 @@ class Toy:
     def _know(self, features: list[Feature]) -> None:
         """Takes the toy's features. Every control starts again from zero."""
         self.features = list(features)
-        self.controls = parts.controls(self.features)
+        self.controls = parts.controls(self.features, self.linked)
         self.base = [0] * len(features)
         self.reversed = [False] * len(features)
         self._sent = [None] * len(features)
         self.speed = 0
         self._stroke_end = None
         self._stroke_up = False
-        self._leveled = [control.feature for control in self.controls if control.role in ("level", "switch")]
+        self._leveled = [control.feature for control in parts.controls(self.features, linked=False)
+                         if control.role in ("level", "switch")]
         self._motors = [index for index in self._leveled if features[index].kind == "vibrate"]
         self._stroke = parts.stroke_feature(features)
 

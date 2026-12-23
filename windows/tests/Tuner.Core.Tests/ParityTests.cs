@@ -127,15 +127,15 @@ public class ParityTests
         }
     }
 
-    /// <summary>The controls each list of features gets, in order.</summary>
+    /// <summary>The controls each list of features gets, in order, with Linked motors on and off.</summary>
     [Fact]
     public void Controls()
     {
-        foreach (var (spec, want) in ParityData.Controls)
+        foreach (var (spec, linked, want) in ParityData.Controls)
         {
-            var got = string.Join(" | ", Features.Controls(Features.Parse(spec)).Select(c =>
+            var got = string.Join(" | ", Features.Controls(Features.Parse(spec), linked).Select(c =>
                 $"{SessionRunner.LowerFirst(c.Role.ToString())} {c.Feature} \"{c.Title}\" {c.Steps} {c.Step} {c.Offset} \"{c.Unit}\""));
-            Assert.True(want == got, $"\"{spec}\":\n    the model: {want}\n    the C#:    {got}");
+            Assert.True(want == got, $"\"{spec}\"{(linked ? ", linked" : "")}:\n    the model: {want}\n    the C#:    {got}");
         }
     }
 
@@ -164,7 +164,7 @@ public class ParityTests
     {
         foreach (var (spec, position, shown) in ParityData.Texts)
         {
-            var got = Features.Text(Features.Controls(Features.Parse(spec))[0], position);
+            var got = Features.Text(Features.Controls(Features.Parse(spec), linked: false)[0], position);
             Assert.True(shown == got, $"{spec} at {position}: the model says \"{shown}\", the C# says \"{got}\"");
         }
     }

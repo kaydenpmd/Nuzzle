@@ -27,7 +27,8 @@ Script lines:
     battery <conn> <level>                a described toy's battery
 
     level <feature> <position>            a slider is moved, or a switch: 1 is on, 0 off
-    linked on|off                         the switch that gives the vibration motors one level
+    linked on|off                         the switch that gives the vibration motors one slider
+    move <place> <position>               the control at <place> on the screen, from 0, is moved
     reverse <feature> on|off              the switch that turns a rotation the other way
     speed <strokes per minute>
     top <percent>
@@ -41,6 +42,7 @@ Script lines:
     step <seconds>                        the clock moves, then one tick
     run <seconds>                         the same in 50 ms ticks, as the app does
     state                                 put the toy's state in the transcript
+    controls                              put the screen's controls in it, and where each stands
 """
 
 from __future__ import annotations
@@ -138,6 +140,9 @@ def play(script: list[str]) -> list[str]:
             toy.set_level(int(position), int(feature))
         elif op == "linked":
             toy.linked = rest == "on"
+        elif op == "move":
+            place, _, position = rest.partition(" ")
+            toy.set_position(toy.controls[int(place)], int(position))
         elif op == "reverse":
             feature, _, on = rest.partition(" ")
             toy.set_reversed(on == "on", int(feature))
@@ -164,6 +169,8 @@ def play(script: list[str]) -> list[str]:
                 step(TICK)
         elif op == "state":
             transcript.append(state_line(toy))
+        elif op == "controls":
+            transcript.append("= " + ", ".join(f"{c.title} {toy.position(c)} of {c.steps}" for c in toy.controls))
         else:
             raise ValueError(f"unknown script line: {line}")
 
@@ -237,9 +244,47 @@ SCRIPTS: dict[str, list[str]] = {
         "level 1 5", "level 1 7", "level 1 9", "step 0.1",
     ],
 
-    "linked sliders": ready() + [
+    "linked motors": ready() + [
         "level 1 14", "state", "step 0.1", "linked off", "level 0 3", "level 2 4", "level 1 99", "level 0 -4", "state", "step 0.1",
     ],
+
+    # Turned on with the motors at 12 and 5, the slider shows 12. Sent back to
+    # it, 12 moves nothing, and 7 moves both.
+    "linked motors share one slider, and turning them on moves nothing": ready() + [
+        "controls", "move 1 12", "controls", "step 0.1", "linked off", "controls", "step 0.1", "move 2 5", "step 0.1",
+        "linked on", "controls", "step 0.1", "move 1 12", "step 0.1", "state", "move 1 7", "step 0.1", "controls",
+        "linked off", "controls", "step 0.1",
+    ],
+
+    "three linked motors": [
+        "scanning", "found 1 Toy", "described 1 vibrate:0:20,vibrate:0:20,vibrate:0:20 Toy", "step 0.1",
+        "controls", "move 1 9", "step 0.1", "controls", "linked off", "controls", "move 3 20", "step 0.1",
+        "linked on", "controls", "step 0.1", "move 1 19", "step 0.1", "controls", "stop", "controls",
+    ],
+
+    # The second motor has the most steps, so the slider goes to 100. At 50 the
+    # first motor is at 2 of 3, and the slider still says 50.
+    "linked motors with different ranges": [
+        "scanning", "found 1 Toy", "described 1 vibrate:0:3,vibrate:0:100 Toy", "step 0.1",
+        "controls", "move 1 50", "step 0.1", "controls", "linked off", "controls", "move 1 3", "move 2 10", "step 0.1",
+        "linked on", "controls", "step 0.1", "move 1 100", "step 0.1", "state", "move 1 99", "step 0.1", "controls",
+    ],
+
+    "two linked motors beside a rotation": [
+        "scanning", "found 1 Toy", "described 1 vibrate:0:20,rotate:-20:20,vibrate:0:20 Toy", "step 0.1",
+        "controls", "move 2 6", "move 3 1", "step 0.1", "move 1 10", "step 0.1", "controls", "linked off", "controls",
+        "step 0.1", "linked on", "controls", "state",
+    ],
+
+    "a one-motor toy has no switch to link": ready(name="LVS-Hush11", identity=HUSH) + [
+        "controls", "move 0 4", "step 0.1", "linked off", "controls", "linked on", "controls", "step 0.1", "state",
+    ],
+
+    # The bug of Dec 11, 2026, was in the window. Here the toy comes back
+    # stopped, with the switch as it was.
+    "a dropped connection while the motors are linked": ready() + [
+        "linked off", "move 1 9", "move 2 4", "linked on", "step 0.1", "ended 1 Disconnected", "controls", "scanning",
+    ] + connect(2)[1:] + [f"notified 2 {EDGE}", "controls", "run 1", "state", "linked off", "controls", "run 0.2"],
 
     "a one-motor toy": ready(name="LVS-Hush11", identity=HUSH) + [
         "state", "linked off", "level 0 8", "state", "step 0.1", "level 1 3", "step 0.1", "stop", "stop", "power_off",

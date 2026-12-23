@@ -71,6 +71,7 @@ public sealed class Toy
     private IReadOnlyList<Control> _controls = [];
     private int[] _base = [];
     private bool[] _reversed = [];
+    private bool _linked = true;
     private VibePattern _pattern = VibePattern.Steady;
     private double _patternStart;
     private double _period = 2.0;
@@ -146,7 +147,7 @@ public sealed class Toy
     /// <summary>What the toy can do. Empty until it is known.</summary>
     public IReadOnlyList<Feature> Features => _features;
 
-    /// <summary>The controls the window gives those features (<see cref="Parts.Controls"/>). A new list whenever the features change.</summary>
+    /// <summary>The controls the window gives those features (<see cref="Parts.Controls"/>). A new list whenever the features or <see cref="Linked"/> change.</summary>
     public IReadOnlyList<Control> Controls => _controls;
 
     /// <summary>
@@ -158,7 +159,21 @@ public sealed class Toy
     /// <summary>Which rotations go the other way, one entry per feature.</summary>
     public IReadOnlyList<bool> Reversed => _reversed;
 
-    public bool Linked { get; set; } = true;
+    /// <summary>
+    /// The Linked motors switch. Turning it on or off changes the controls and
+    /// nothing in the toy.
+    /// </summary>
+    public bool Linked
+    {
+        get => _linked;
+        set
+        {
+            if (value == _linked)
+                return;
+            _linked = value;
+            _controls = Parts.Controls(_features, value);
+        }
+    }
 
     /// <summary>Strokes per minute. 0 is not stroking.</summary>
     public int Speed { get; private set; }
@@ -229,8 +244,24 @@ public sealed class Toy
         ControlRole.Speed => Speed,
         ControlRole.Top => Top,
         ControlRole.Bottom => Bottom,
+        _ when Linked && Array.IndexOf(_motors, control.Feature) >= 0 => LinkedLevel(control.Feature),
         _ => _base[control.Feature],
     };
+
+    /// <summary>
+    /// Where the one slider for linked motors stands, in the steps of motor
+    /// <paramref name="index"/>: at that motor's level while the others are at
+    /// the same share of their ranges, as moving the slider leaves them. After
+    /// <see cref="Linked"/> is turned on they may not be, and until the slider
+    /// is moved it stands at the strongest motor's level.
+    /// </summary>
+    private int LinkedLevel(int index)
+    {
+        var most = Parts.Steps(_features[index]);
+        return Array.TrueForAll(_motors, motor => _base[motor] == Parts.Scale(_base[index], Parts.Steps(_features[motor]), most))
+            ? _base[index]
+            : _motors.Max(motor => Parts.Scale(_base[motor], most, Parts.Steps(_features[motor])));
+    }
 
     /// <summary>Moves a control: a slider to <paramref name="position"/>, a switch on for 1 and off for 0.</summary>
     public void SetPosition(Control control, int position)
@@ -276,6 +307,10 @@ public sealed class Toy
         position = Math.Max(0, Math.Min(most, position));
         if (Array.IndexOf(_motors, index) >= 0 && Linked)
         {
+            // A two-way binding can send back the position its slider already
+            // shows. That is no move, so motors at different levels stay there.
+            if (position == LinkedLevel(index))
+                return;
             foreach (var other in _motors)
                 _base[other] = Parts.Scale(position, Parts.Steps(_features[other]), most);
         }
@@ -464,14 +499,14 @@ public sealed class Toy
     private void Know(IReadOnlyList<Feature> features)
     {
         _features = [.. features];
-        _controls = Parts.Controls(_features);
+        _controls = Parts.Controls(_features, Linked);
         _base = new int[_features.Length];
         _reversed = new bool[_features.Length];
         _sent = new int?[_features.Length];
         Speed = 0;
         _strokeEnd = null;
         _strokeUp = false;
-        _leveled = [.. _controls.Where(control => control.Role is ControlRole.Level or ControlRole.Switch).Select(control => control.Feature)];
+        _leveled = [.. Parts.Controls(_features, linked: false).Where(control => control.Role is ControlRole.Level or ControlRole.Switch).Select(control => control.Feature)];
         _motors = [.. _leveled.Where(index => _features[index].Kind == "vibrate")];
         _stroke = Parts.StrokeFeature(_features);
     }

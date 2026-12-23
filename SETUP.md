@@ -2,14 +2,14 @@
 
 Nuzzle is a small remote for Lovense toys, with an iPhone app and a Windows app. Each app finds the toy over Bluetooth and sends it commands directly, in place of the Lovense app. Everything stays on the phone or the PC.
 
-It has been tried with the Edge 2, which has two motors. Vibration 1 is its inner motor, and Vibration 2 its outer one. Other Lovense toys may work too, with a slider for each vibration motor.
+It has been tried with the Edge 2, which has two motors. With Linked motors off, Vibration 1 is its inner motor, and Vibration 2 its outer one. Other Lovense toys may work too, with a slider for each vibration motor.
 
 **Status on Dec 11, 2026.** The Windows app builds, and it has run against an Edge 2 three times. The runs on Nov 29, 2026, both froze the window just after the toy turned off. The run on Dec 11, 2026, with the screen built from the toy's features, didn't freeze. It showed one bug, fixed the same day but not yet tried on the toy. Linked motors could turn itself off after the connection dropped. The iPhone app is an alpha in Kayden's Source. GitHub builds it, and it has run in iOS simulators, but not yet on an iPhone or with a toy. `CLAUDE.md` says what is checked and what isn't.
 
 ## Features
 
 - It finds the toy by its Bluetooth name and connects by itself.
-- The screen builds itself from what the toy can do. A Lovense toy gets a slider for each motor, from 0 to 20, and a switch that moves them all together. The demo's pretend toys show the controls that other toys would get, such as rotation, an air pump, oscillation, heat and strokes.
+- The screen builds itself from what the toy can do. A Lovense toy gets a slider from 0 to 20 for its motor. A toy with two motors also gets a switch, Linked motors. While it's on, one slider moves both motors. While it's off, each motor has its own. The demo's pretend toys show the controls that other toys would get, such as rotation, an air pump, oscillation, heat and strokes.
 - Four patterns, Steady, Pulse, Wave and Climb, each with a cycle length you can change.
 - A Stop button stays in reach. On Windows, Esc presses Stop too.
 - The window shows the battery level and has a "Turn toy off" button. A log keeps everything sent to the toy and everything it said back, to share on the iPhone or copy on Windows.
