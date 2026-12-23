@@ -56,10 +56,6 @@ internal sealed class LogFile
     /// <summary>One line, stamped with the date and the time now.</summary>
     public void Write(string text) => Queue(Stamp(text));
 
-    /// <summary>A line that already starts with its time of day, as the toy's log lines do. Only the date is added.</summary>
-    public void WriteTimed(string line) =>
-        Queue(DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + " " + line);
-
     /// <summary>
     /// An error, with everything the exception says: its type, its message,
     /// what caused it and where it was thrown.

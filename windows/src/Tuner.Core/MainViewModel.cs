@@ -273,11 +273,11 @@ public sealed class MainViewModel : Observable
         Refresh();
     }
 
-    private void OnLogAdded(string line)
+    private void OnLogAdded(string text)
     {
         _logInBox++;
         if (_logExpanded)
-            _logWaiting.Append('\n').Append(line);
+            _logWaiting.Append('\n').Append(_toy.Log.Lines[^1]);
         else
             _logBoxStale = true;
     }

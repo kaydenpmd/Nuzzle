@@ -309,7 +309,7 @@ public class ToyTests
         Assert.EndsWith("line 250", log.Lines[0]);
         Assert.EndsWith("line 449", log.Lines[^1]);
         Assert.Equal(450, passed.Count);
-        Assert.Equal(log.Lines[^1], passed[^1]);
+        Assert.Equal("line 449", passed[^1]);
     }
 
     [Fact]
@@ -317,13 +317,12 @@ public class ToyTests
     {
         var log = new ToyLog();
         log.Add("hello");
-        // "HH:mm:ss.fff  hello"
+        // "HH:mm:ss  hello"
         var line = log.Lines[0];
-        Assert.Equal(19, line.Length);
+        Assert.Equal(15, line.Length);
         Assert.Equal(':', line[2]);
         Assert.Equal(':', line[5]);
-        Assert.Equal('.', line[8]);
-        Assert.Equal("  hello", line[12..]);
+        Assert.Equal("  hello", line[8..]);
     }
 
     [Fact]

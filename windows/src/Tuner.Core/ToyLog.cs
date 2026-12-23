@@ -17,18 +17,19 @@ public sealed class ToyLog
     public string Text => string.Join("\n", _lines);
 
     /// <summary>
-    /// Each line as it is added, stamped. The window's log box and the log
-    /// file take the toy's lines from here.
+    /// Raised with each line's words as it is added, without its time, once
+    /// it is the last of <see cref="Lines"/>. The window's log box takes it
+    /// from there. The log file writes the words with a stamp of its own.
     /// </summary>
     public event Action<string>? Added;
 
     public void Add(string text)
     {
-        // The same stamp the iPhone's log has: "HH:mm:ss.SSS", two spaces.
-        var line = DateTime.Now.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture) + "  " + text;
-        _lines.Add(line);
+        // "21:14:03", two spaces and the words, as Issun's log has them
+        // (its Presentation/LogTail.cs). The file's lines have milliseconds.
+        _lines.Add(DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture) + "  " + text);
         if (_lines.Count > Limit)
             _lines.RemoveRange(0, _lines.Count - Limit);
-        Added?.Invoke(line);
+        Added?.Invoke(text);
     }
 }

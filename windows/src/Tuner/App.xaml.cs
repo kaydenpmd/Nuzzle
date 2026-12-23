@@ -157,7 +157,7 @@ public partial class App : Application
         _toy = new Toy(_radio, clock);
         // Every line of the toy's log goes in the file as it's added, so the
         // file keeps the order things happened in.
-        _toy.Log.Added += Log.WriteTimed;
+        _toy.Log.Added += Log.Write;
         _toy.Log.Add(TunerInfo.LogTitle(demo));
         // The view model starts listening to the radio here, so it has to
         // exist before the radio starts.
