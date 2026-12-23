@@ -7,3 +7,7 @@ The iPhone app is an alpha. It has run in the iOS Simulator but hasn't been trie
 The iPhone app needs iOS 17 or later. To install it with AltStore or SideStore, open [Nuzzle's page](https://apps.kaydenpmd.net/app/nuzzle) on the iPhone, tap Add to AltStore or Add to SideStore, and install Nuzzle from Kayden's Source. For any other way to sideload, each build is in [Releases](https://github.com/kaydenpmd/Nuzzle/releases) as an unsigned `.ipa`.
 
 [SETUP.md](SETUP.md) says how to build both apps and run the Windows one.
+
+## Log sharing
+
+The iPhone app asks once, on a screen of its own, whether it can share its log with the developer, who uses it to find and fix problems. The log says when Nuzzle connected and disconnected, your toy's model, and what went wrong, with the versions of Nuzzle and of iOS, the model of your iPhone, and the offset from UTC. It never says what the toy was doing. To change your answer, use **Share Log with Developer**, above Version at the end of Nuzzle's screen.
