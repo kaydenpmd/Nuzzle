@@ -171,6 +171,11 @@ enum LogSharing {
             close(descriptor)
             if size > limit {
                 trim(outbox)
+                // A line too long for the outbox took the outbox with it. The
+                // app starts a new one for the lines after it.
+                if !isExtension, isWriting, !FileManager.default.fileExists(atPath: outbox.path) {
+                    startOutbox()
+                }
             }
         }
     }
@@ -241,13 +246,17 @@ enum LogSharing {
 
     /// Drops the oldest half of a file past `limit`, as often as it takes.
     /// The half that stays keeps the first line of the run it starts in. A
-    /// line longer than `limit` takes the file with it. On `queue` only.
+    /// line that can't fit under `limit` with that first line takes the file
+    /// with it. On `queue` only.
     private static func trim(_ url: URL) {
         guard let data = try? Data(contentsOf: url), data.count > limit else { return }
         var lines = String(decoding: data, as: UTF8.self).split(separator: "\n").map(String.init)
         var size = data.count
         while size > limit, lines.count > 1 {
-            let cut = lines.count / 2
+            // When the oldest half is the run's first line alone, that line
+            // would go back in and the file would get no shorter, so the line
+            // after it goes too.
+            let cut = lines.count / 2 == 1 && isRun(lines[0]) ? 2 : lines.count / 2
             let run = lines[..<cut].last { isRun($0) }
             lines.removeFirst(cut)
             if let run, let first = lines.first, !isRun(first) {
@@ -255,7 +264,7 @@ enum LogSharing {
             }
             size = lines.reduce(0) { $0 + $1.utf8.count + 1 }
         }
-        guard size <= limit else {
+        guard size <= limit, !lines.isEmpty else {
             try? FileManager.default.removeItem(at: url)
             return
         }
