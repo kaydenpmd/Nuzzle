@@ -506,3 +506,9 @@ SwiftUI Pro's one finding, `NavigationLink` with a destination, stays, because A
 The release went on top of the Windows branch, windows-release at 0824067, as one commit after the two test commits. A push of the Windows work alone would have released an iPhone build without this part, and What's New is the message of the newest commit that changed `ios/`.
 
 The empty log on Windows said "Nothing yet". It says "No entries" now, as the iPhone's says "No Entries" and Android's "No entries" on its branch.
+
+## Dec 23, 2026: the site's pictures of 2026.12.23-dev
+
+Run 51503423664 of the Listing pictures took the five iPhone pictures again from af51acc, 2026.12.23-dev, in iOS 27.2, as the Everything session asked that day: "Nuzzle's iPhone listing pictures from main, with Linked Motors on". They show the large title and the one slider, Vibration, at 13. Since Dec 23, 2026, the site shows them in place of c8b6069's, which had no title and two sliders. Since the same day, the site's Windows picture is of af51acc, with the window level with Issun's, and its Android picture is of 3816e03 on the branch `android-uniform`, with one slider. kaydenpmd/apps' HISTORY.md, Dec 23, 2026, says how each went up.
+
+The Windows and Android pictures show the slider at 12, and the iPhone's show 13. The Everything session left them so: "Leave Nuzzle's iPhone Vibration at 13. Nobody compares that number between platforms, and a retake costs Macs."
