@@ -421,10 +421,22 @@ enum LogSharing {
         // The limit for the whole try, 30 s, comes before the system's limit
         // of 60 s without data, so the request needs no limit of its own.
         configuration.timeoutIntervalForResource = timeout
-        let session = URLSession(configuration: configuration)
+        // A redirect isn't followed, so only the receiver's own answer counts.
+        // The redirect's answer, such as 307, is the try's answer, and the log
+        // waits for the next try. The session's delegate turns redirects down,
+        // because Linux's Foundation, where the tests run, never asks a
+        // delegate given to `upload` about one.
+        let session = URLSession(configuration: configuration, delegate: NoRedirects(), delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
         let answer = try? await session.upload(for: request, from: body)
         return (answer?.1 as? HTTPURLResponse)?.statusCode
+    }
+
+    /// Turns down every redirect, as Nuzzle's apps for Android and Windows do.
+    private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+            completionHandler(nil)
+        }
     }
 }
 
