@@ -45,7 +45,7 @@ Things to know:
 
 The iPhone app is an alpha in Kayden's Source, the owner's AltStore and SideStore source. It needs iOS 17 or later.
 
-1. On the iPhone, open [Nuzzle's page](https://apps.kaydenpmd.net/app/nuzzle), tap **Add to AltStore** or **Add to SideStore**, and install Nuzzle from Kayden's Source. For any other way to sideload an app, each build's `.ipa` is in the repository's Releases.
+1. On the iPhone, open [Nuzzle's page](https://apps.kaydenpmd.net/nuzzle), tap **Add to AltStore** or **Add to SideStore**, and install Nuzzle from Kayden's Source. For any other way to sideload an app, each build's `.ipa` is in the repository's Releases.
 2. Open the app and allow Bluetooth when it asks. Turn the toy on.
 
 The app builds the way Ammy and Albums do, with no Mac. A push to `main` that changes anything under `ios/`, apart from the UI tests, runs the **Publish to Kayden's Source** workflow. It builds the `.ipa` with the **Build unsigned IPA** workflow, publishes it as a GitHub prerelease and adds it to the source, which then offers it as an update. The version is the date of the commit it was built from, such as 2026.12.17-dev, so the source offers a day's first build as an update and not the ones after it. The message of the newest commit that changed `ios/` is the release's What's New. To build the app without releasing it, start **Build unsigned IPA** from the Actions tab, and download the `.ipa` from the run's Artifacts.
@@ -54,7 +54,7 @@ The iPhone app writes everything it does to `nuzzle.log`, which the Files app sh
 
 The **Screens** workflow builds the app and photographs its screen in iOS simulators, an iPhone SE and an iPhone 17e, in dark mode and in light. A simulator has no Bluetooth, so most of its pictures are of pretend toys, which the app shows when it's opened with `-demo`. `-demo-toy` picks the same ones as on Windows. The workflow runs only when someone starts it from the Actions tab or with `gh workflow run screens.yml`, and the pictures are in the run's Artifacts.
 
-The **Listing pictures** workflow takes the pictures on [Nuzzle's page](https://apps.kaydenpmd.net/app/nuzzle): the pretend Edge running, in dark mode, in one simulator for each of the App Store's iPhone screenshot sizes. It also runs only when someone starts it, with `gh workflow run listing-pictures.yml`, and each size's picture is in the run's Artifacts.
+The **Listing pictures** workflow takes the pictures on [Nuzzle's page](https://apps.kaydenpmd.net/nuzzle): the pretend Edge running, in dark mode, in one simulator for each of the App Store's iPhone screenshot sizes. It also runs only when someone starts it, with `gh workflow run listing-pictures.yml`, and each size's picture is in the run's Artifacts.
 
 ## Build costs
 
