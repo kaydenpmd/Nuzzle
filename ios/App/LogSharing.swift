@@ -128,12 +128,28 @@ enum LogSharing {
         isExtension || answer == true
     }
 
-    /// Saves the answer the person gave on the page, and puts the outbox in
-    /// step.
+    /// Saves the answer the person gave on the page, puts the outbox in step,
+    /// and lets go of what waits in `answered`.
+    @MainActor
     static func setAnswer(_ share: Bool) {
         UserDefaults.standard.set(share, forKey: settingKey)
         apply()
+        for wait in held { wait.resume() }
+        held = []
     }
+
+    /// Returns once the person has answered the page, or at once when they
+    /// have before. An app's first request for access to something, such as
+    /// Nuzzle's for Bluetooth, waits for it, so that iOS's alert doesn't come
+    /// up over the page.
+    @MainActor
+    static func answered() async {
+        guard answer == nil else { return }
+        await withCheckedContinuation { held.append($0) }
+    }
+
+    /// What waits in `answered`.
+    @MainActor private static var held: [CheckedContinuation<Void, Never>] = []
 
     /// Puts the outbox in step with the setting: a new one, with this run's
     /// first line, when there's none and shared lines should go to it, and
