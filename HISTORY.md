@@ -566,3 +566,13 @@ Run 51907551081 on the branch `stop-and-turn-off-lab` took the pictures with the
 It's the first change of Nuzzle's that was built on the owner's PC before GitHub built it (`ios-builds` in Kayden's PC).
 
 2026.12.26-dev (ab85b6f) released it at 12:42 AM.
+
+## Dec 26, 2026: App Analytics on the iPhone, with the owner's words and the switch in Settings
+
+The owner settled the wording of the page that asks about log sharing for all three iPhone apps, and moved the switch to each app's page in the Settings app. Ammy's HISTORY.md of that day has the owner's words and how the page was built. Nuzzle has it on the branch `app-analytics`, which is main at c7da946 with the work of `log-sharing-ios` in one commit (0aad3b5), and `log-sharing-ios` stays as it was at 3c961cc.
+
+- **The page** says "Help Kayden improve Nuzzle by choosing to share app activity and errors with him. What your toy was doing is never shared. You can change your decision later in Settings." It no longer says that the log has the toy's model. README.md does.
+- **The switch** left the last section of Nuzzle's screen, where Version is alone now.
+- **iOS's question about Bluetooth waits** (df7add8). On a new install Nuzzle made its `CBCentralManager` as it opened, so iOS's alert would have come up over the page. No simulator showed it, because a simulator has no Bluetooth to ask about. `Toy` makes the manager after the answer now. Whoever has allowed Bluetooth before gets it at once, as before.
+
+**Seen in simulators** with Ammy and Albums, on an iPhone SE and an iPhone 18 Pro with iOS 27.2 (runs 51914681411 and 51924461146 in kaydenpmd/Ammy). The page came first. The switch was on after Share with Kayden, turning it off deleted the outbox, and turning it on started a new one. The outbox had only its first line, because Nuzzle had nothing to share yet. After Don't Share there was no outbox, and the page didn't come at the second start. Whether iOS's question about Bluetooth waits hasn't been seen yet, because that takes a real iPhone. Nothing is released.

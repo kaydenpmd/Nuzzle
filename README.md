@@ -8,6 +8,6 @@ The iPhone app needs iOS 17 or later. To install it with AltStore or SideStore, 
 
 [SETUP.md](SETUP.md) says how to build both apps and run the Windows one.
 
-## Log sharing
+## App Analytics
 
-The iPhone app asks once, on a screen of its own, whether it can share its log with the developer, who uses it to find and fix problems. The log says when Nuzzle connected and disconnected, your toy's model, and what went wrong, with the versions of Nuzzle and of iOS, the model of your iPhone, and the offset from UTC. It never says what the toy was doing. To change your answer, use **Share Log with Developer**, above Version at the end of Nuzzle's screen.
+The iPhone app asks once, on a screen of its own, whether it can share app activity and errors with Kayden, its developer, who uses them to find and fix problems. What it sends says when Nuzzle connected and disconnected, your toy's model, and what went wrong, with the versions of Nuzzle and of iOS, the model of your iPhone, and the offset from UTC. It never says what your toy was doing. To change your answer, use **Share App Analytics** on Nuzzle's page in the Settings app.
