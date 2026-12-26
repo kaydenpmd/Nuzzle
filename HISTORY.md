@@ -548,3 +548,5 @@ Run 51907551081 on the branch `stop-and-turn-off-lab` took the pictures with the
 It's the first change of Nuzzle's that was built on the owner's PC before GitHub built it (`ios-builds` in Kayden's PC).
 
 2026.12.26-dev (ab85b6f) released it at 12:42 AM.
+
+The site has had new iPhone pictures of it since 1:15 AM that night (run 51910960731, on the release's tag).
