@@ -97,7 +97,9 @@ struct ContentView: View {
                     if let detail = statusDetail {
                         Text(detail)
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            // In a list's rows `.secondary` ignores Increase
+                            // Contrast, and this follows it.
+                            .foregroundStyle(Color.secondary)
                     }
                 }
                 // While the app looks for a toy, the spinner Ammy shows while
@@ -445,7 +447,7 @@ struct LevelSlider: View {
                 Spacer()
                 shown
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondary)
             }
             // Read once, as the slider's label and value. On its own the
             // slider would say what share of its range it is at.
