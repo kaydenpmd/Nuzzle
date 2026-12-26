@@ -567,6 +567,8 @@ It's the first change of Nuzzle's that was built on the owner's PC before GitHub
 
 2026.12.26-dev (ab85b6f) released it at 12:42 AM.
 
+The site has had new iPhone pictures of it since 1:15 AM that night (run 51910960731, on the release's tag).
+
 ## Dec 26, 2026: App Analytics on the iPhone, with the owner's words and the switch in Settings
 
 The owner settled the wording of the page that asks about log sharing for all three iPhone apps, and moved the switch to each app's page in the Settings app. Ammy's HISTORY.md of that day has the owner's words and how the page was built. Nuzzle has it on the branch `app-analytics`, which is main at c7da946 with the work of `log-sharing-ios` in one commit (0aad3b5), and `log-sharing-ios` stays as it was at 3c961cc.
