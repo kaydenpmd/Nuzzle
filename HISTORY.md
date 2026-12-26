@@ -550,3 +550,14 @@ It's the first change of Nuzzle's that was built on the owner's PC before GitHub
 2026.12.26-dev (ab85b6f) released it at 12:42 AM.
 
 The site has had new iPhone pictures of it since 1:15 AM that night (run 51910960731, on the release's tag).
+
+## Dec 26, 2026: larger text, more contrast and VoiceOver on the iPhone
+
+The owner asked for an Accessibility section on each app's page on apps.kaydenpmd.net, which may name only what an app does by Apple's own criteria. So Claude tested Ammy, Albums and Nuzzle in iOS 27.2 simulators, on branches of kaydenpmd/Ammy whose names start with `accessibility`.
+
+- Steady, Pulse, Wave and Climb were in a segmented control, whose words were as small at the third accessibility text size as at the usual one. They're rows with a check mark at the accessibility sizes now.
+- The battery and the sliders' values ignored Increase Contrast. They're `Color.secondary` now, which is also a little lighter at the usual settings.
+- VoiceOver, driven by the test service that Xcode 27 has for it, read every screen and pressed Stop, Turn Off, the patterns, a slider and the Log row (run 51987190842). Linked Motors looked wrong in an earlier run. In this one it worked the same as a plain switch beside it.
+- Larger Text, Dark Interface, Differentiate Without Color Alone, Sufficient Contrast, Reduced Motion and VoiceOver passed. Voice Control doesn't run in a simulator, so nobody has tested it.
+
+The owner said yes to the release at 1:04 PM, and 2026.12.26.1-dev (3ff4da3) had it at 1:16 PM. The site's iPhone pictures are still those of ab85b6f, with the slightly darker gray.
