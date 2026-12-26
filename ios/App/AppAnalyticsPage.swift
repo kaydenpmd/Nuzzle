@@ -13,6 +13,9 @@ import SwiftUI
 /// day from iOS 27.2's own page, in simulators (design library,
 /// apple/ios-setup-analytics).
 ///
+/// At the accessibility text sizes the buttons are at the end of the text and
+/// scroll with it, as on iOS's page. Over the text they would cover most of it.
+///
 /// Ammy, Albums and Nuzzle have the same file, so a change goes into all
 /// three.
 struct AppAnalyticsPage: View {
@@ -21,9 +24,10 @@ struct AppAnalyticsPage: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    /// The whole screen's.
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// The page's height between the safe areas.
     @State private var height: CGFloat = 0
-    @State private var bottomSafeArea: CGFloat = 0
+    @State private var safeArea = EdgeInsets()
     @State private var isIconDrawn = false
 
     /// From an iPhone's sides to the text and the buttons, and from the foot of
@@ -31,37 +35,58 @@ struct AppAnalyticsPage: View {
     private static let margin: CGFloat = 38
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 1) {
-                // iOS leaves 9% of the screen's height free under the status
-                // bar, and 40 pt between the icon's place and the title.
-                icon
-                    .frame(height: 80)
-                    .padding(.top, height * 0.09)
-                    .padding(.bottom, 39)
-                    .frame(maxWidth: .infinity)
-                Text("App Analytics")
-                    .bold()
-                    .accessibilityAddTraits(.isHeader)
-                Text(LogSharing.app.question)
-                    .foregroundStyle(.secondary)
+        page
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { safeArea = $0 }
+            .task {
+                LogFile.writeUnshared("[screen] App Analytics page shown")
+                // The page takes half a second to slide in. iOS draws the icon
+                // a third of a second after its page has stopped.
+                try? await Task.sleep(for: .milliseconds(850))
+                isIconDrawn = true
             }
-            .font(.title2)
-            // In a regular-width window, as on an iPad, iOS gives the text
-            // wider margins.
-            .padding(.horizontal, horizontalSizeClass == .regular ? 88 : Self.margin)
+    }
+
+    @ViewBuilder
+    private var page: some View {
+        if typeSize.isAccessibilitySize {
+            ScrollView {
+                VStack(spacing: 0) {
+                    text
+                    // iOS's room between the text and the upper button. On a
+                    // page that fits, the buttons are at the screen's foot.
+                    Spacer(minLength: 44)
+                    buttons
+                }
+                .frame(minHeight: height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        } else {
+            ScrollView { text }
+                .scrollBounceBehavior(.basedOnSize)
+                .modifier(BottomBar(content: bar))
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .modifier(BottomBar(content: buttons))
-        .onGeometryChange(for: CGFloat.self) { $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom } action: { height = $0 }
-        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomSafeArea = $0 }
-        .task {
-            LogFile.writeUnshared("[screen] App Analytics page shown")
-            // The page takes half a second to slide in. iOS draws the icon a
-            // third of a second after its page has stopped.
-            try? await Task.sleep(for: .milliseconds(850))
-            isIconDrawn = true
+    }
+
+    private var text: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            // iOS leaves 9% of the screen's height free under the status bar,
+            // and 40 pt between the icon's place and the title.
+            icon
+                .frame(height: 80)
+                .padding(.top, (height + safeArea.top + safeArea.bottom) * 0.09)
+                .padding(.bottom, 39)
+                .frame(maxWidth: .infinity)
+            Text("App Analytics")
+                .bold()
+                .accessibilityAddTraits(.isHeader)
+            Text(LogSharing.app.question)
+                .foregroundStyle(.secondary)
         }
+        .font(.title2)
+        // In a regular-width window, as on an iPad, iOS gives the text wider
+        // margins.
+        .padding(.horizontal, horizontalSizeClass == .regular ? 88 : Self.margin)
     }
 
     @ViewBuilder
@@ -84,7 +109,8 @@ struct AppAnalyticsPage: View {
         }
     }
 
-    /// The two buttons, both with Semibold words.
+    /// The two buttons, both with Semibold words, which stop growing one text
+    /// size before the largest, as on iOS's page.
     private var buttons: some View {
         ButtonStack {
             Button {
@@ -103,12 +129,18 @@ struct AppAnalyticsPage: View {
             .modifier(GlassStyle(isProminent: false))
         }
         .controlSize(.large)
-        .background(alignment: .top) { BlurStart() }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility4)
         // iOS's wide Continue is this wide on an iPad.
         .frame(maxWidth: horizontalSizeClass == .regular ? 326 : nil)
-        .padding(.top)
         .padding(.horizontal, Self.margin)
-        .padding(.bottom, max(0, Self.margin - bottomSafeArea))
+        .padding(.bottom, max(0, Self.margin - safeArea.bottom))
+    }
+
+    /// The buttons over the text, with iOS's room and blur above them.
+    private var bar: some View {
+        buttons
+            .background(alignment: .top) { BlurStart() }
+            .padding(.top)
     }
 
     private func label(_ title: LocalizedStringKey) -> some View {
