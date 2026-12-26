@@ -346,10 +346,7 @@ struct ContentView: View {
 /// somehow fallen out of step. It's built as Ammy's Stop is, a glass button
 /// of the system's large size with its word in Medium, as the owner asked on
 /// Dec 23, 2026, that the apps match. It stays red, because it's the one
-/// control on the screen that has to stand out. In iOS 27.2 the system drew a
-/// strip behind the filled button that Stop was until then, with a line along
-/// the strip's top, and it draws nothing behind the glass one, as it draws
-/// nothing behind Ammy's buttons (the bar lab, run 51295478009).
+/// control on the screen that has to stand out.
 struct StopButton: View {
     let action: () -> Void
 
@@ -529,9 +526,9 @@ private struct ShortLogAtTop: ViewModifier {
 private extension View {
     /// Stop over the foot of the screen, while a toy is ready. From iOS 26
     /// it's a bar on the main screen's stack with no background, as Ammy's
-    /// bar has none, and the rows show under Stop. Before iOS 26 each page of
-    /// the stack has one, on `background`, the page's own, so nothing shows
-    /// through around it.
+    /// bar has none, and the rows blur as they pass behind Stop. Before iOS 26
+    /// each page of the stack has one, on `background`, the page's own, so
+    /// nothing shows through around it.
     func stopBar<Background: ShapeStyle>(_ stop: (() -> Void)?, background: Background, height: Binding<CGFloat>? = nil) -> some View {
         modifier(StopBar(stop: stop, background: background, height: height))
     }
@@ -551,10 +548,17 @@ private struct StopBarPage<Background: ShapeStyle>: ViewModifier {
 
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            content.overlay {
-                BarRoom(height: room)
-                    .frame(width: 0, height: 0)
-            }
+            content
+                // Rows and the log's lines blur and fade as they pass behind
+                // Stop, as rows do behind Ammy's buttons and text behind the
+                // wide button of iOS's own welcome pages. iOS 27's automatic
+                // style doesn't blur them. In iOS 27.2 it drew nothing behind
+                // a glass Stop (the bar lab, run 51295478009).
+                .scrollEdgeEffectStyle(.soft, for: .bottom)
+                .overlay {
+                    BarRoom(height: room)
+                        .frame(width: 0, height: 0)
+                }
         } else {
             content.stopBar(stop, background: background)
         }
