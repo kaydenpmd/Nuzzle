@@ -10,8 +10,8 @@ import SwiftUI
 /// hears, brings the half to 22 pt. Measured in iOS 27.2 simulators on Dec 25,
 /// 2026 (design library, apple/ios-bottom-bar-widths).
 ///
-/// Goes behind the button with `.background(alignment: .top)`. Ammy and Nuzzle
-/// have the same file, so a change goes into both.
+/// Goes behind the button with `.background(alignment: .top)`. Ammy, Albums and
+/// Nuzzle have the same file, so a change goes into all three.
 struct BlurStart: View {
     /// From the button's top down to the word's foot.
     private static let depth: CGFloat = 20

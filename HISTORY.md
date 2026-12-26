@@ -507,6 +507,24 @@ The release went on top of the Windows branch, windows-release at 0824067, as on
 
 The empty log on Windows said "Nothing yet". It says "No entries" now, as the iPhone's says "No Entries" and Android's "No entries" on its branch.
 
+## Dec 23, 2026: log sharing's lab on the iPhone
+
+The log sharing lab, branch log-sharing-ios-lab-2 at 3544ab0, run 51397475943, photographed the Log Sharing page and the switch Share Log with Developer on an iPhone SE (3rd generation) and an iPhone 18 Pro, iOS 27.2, in dark mode. It gave Nuzzle the address https://127.0.0.1:9, where nothing answers, so nothing left the simulators. On one fresh install, Share with Developer turned the switch on. On another, Don't Share left it off until the test turned it on. Each time the outbox had only the run's first line, because Nuzzle shares only the lines whose call gives `shared`, and none was written after the yes. The lab's main screen is b2fc647's, with the Log button that opened a sheet.
+
+When Nuzzle left the screen, each run took a try, and three of the four logged "[logs] nothing to send" 0.4 to 1 s later. The SE's Share with Developer run didn't log a line for its try, although the test waited 8 s before it ended. `sendIfDue` ended its background task as soon as `send()` returned, and `send()` hands its line to LogFile's queue, which writes it on another thread. iOS may suspend the app as soon as the task ends. If the app is then ended before it runs again, as it is at the end of a test, a line still on the queue is lost. Since then, `sendIfDue` waits for `LogFile.waitUntilWritten()` before it ends the task. Ammy and Albums have the same change, because LogSharing.swift is the same file in the three apps.
+
+## Dec 23, 2026: log sharing on af51acc, and three fixes to the shared file
+
+log-sharing-ios now sits on af51acc, the look release. The lab, branch log-sharing-ios-lab-3 at a6ac98c, run 51479107785, photographed it again on the iPhone SE (3rd generation) and the iPhone 18 Pro, iOS 27.2. Each outbox had only the run's first line, without the [signing] line. All four tries logged "[logs] nothing to send", the SE's Share with Developer run's too, so the `waitUntilWritten` change above holds.
+
+LogSharing.swift, the file Ammy and Albums share, got three fixes the same day. Ammy's tests on Linux checked each one, and a proof branch in Ammy with the code from before each fix failed the new checks:
+
+- **The trim ends.** The session that built Nuzzle's log sharing for Android found that the trim never ended when a file came down to its run's first line and one or two lines that passed the limit together. Since 549b760, each pass cuts at least one line besides the run's first line, and a line that can't fit with the run's first line takes the file with it. Runs 51488980992 and 51488986326, proof branch log-sharing-trim-lab.
+- **A no stops a try that is under way**, as on Android. The post starts in the same step that moves the outbox aside, so a no always finds it. Runs 51491918787 and 51491923493, proof branch log-sharing-stop-lab.
+- **A try doesn't follow a redirect**, as on Android and Windows. The session's delegate turns redirects down, because Swift's Foundation on Linux, version 6.4.3, asks only the session's delegate about one, never a delegate given to `upload`. Runs 51494574349 and 51494578329, proof branch log-sharing-redirect-lab.
+
+CLAUDE.md gained the exception to the rule against network calls, in the Android branch's words, and a "Log sharing" section whose first paragraph is the Android branch's. At the merge, README.md has three "Log sharing" parts to keep, from this branch, log-sharing-android and log-sharing-windows. CLAUDE.md's section has bullets from this branch and from the Android branch.
+
 ## Dec 23, 2026: the site's pictures of 2026.12.23-dev
 
 Run 51503423664 of the Listing pictures took the five iPhone pictures again from af51acc, 2026.12.23-dev, in iOS 27.2, as the Everything session asked that day: "Nuzzle's iPhone listing pictures from main, with Linked Motors on". They show the large title and the one slider, Vibration, at 13. Since Dec 23, 2026, the site shows them in place of c8b6069's, which had no title and two sliders. Since the same day, the site's Windows picture is of af51acc, with the window level with Issun's, and its Android picture is of 3816e03 on the branch `android-uniform`, with one slider. kaydenpmd/apps' HISTORY.md, Dec 23, 2026, says how each went up.

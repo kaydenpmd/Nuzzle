@@ -4,7 +4,7 @@ This file is the current state and the rules. Edit it to say what is true now, i
 
 ## What it is
 
-Nuzzle is a personal remote for Lovense toys, written for the owner's Edge 2. It speaks their Bluetooth LE protocol directly: no Lovense app, account or SDK. That is the point of it, so **don't add the Lovense SDK, the Lovense Remote/Connect APIs, or any network call.**
+Nuzzle is a personal remote for Lovense toys, written for the owner's Edge 2. It speaks their Bluetooth LE protocol directly: no Lovense app, account or SDK. That is the point of it, so **don't add the Lovense SDK, the Lovense Remote/Connect APIs, or any network call.** The one exception is log sharing, by the owner's decision of Dec 22, 2026, for all their apps: "do what you think is good for logging" ("Log sharing", below).
 
 Its screen builds itself from what the toy can do, as "The screen" says. That is phase 1 of the plan the owner said yes to on Dec 11, 2026, for every toy Buttplug supports, with Buttplug's own Rust library inside both apps. "Not built" has the other phases.
 
@@ -68,7 +68,7 @@ The projects target .NET 10, since Dec 18, 2026. `global.json` asks for a .NET 1
 ```
 ios/
   project.yml                     XcodeGen spec; no .xcodeproj is committed
-  App/                            Lovense.swift, Features.swift, VibePattern.swift, Toy.swift, ContentView.swift, TunerApp.swift, LogFile.swift
+  App/                            Lovense.swift, Features.swift, VibePattern.swift, Toy.swift, ContentView.swift, TunerApp.swift, LogFile.swift, LogMessage.swift, LogSharing.swift, SigningExpiry.swift
   App/Assets.xcassets/            the app's icon, light, dark and tinted, which scripts/make_icon.py draws
   TunerUITests/                   photographs the screen in a simulator, for screens.yml; never in the IPA
 windows/
@@ -235,6 +235,15 @@ The Windows app:
 - **AppDrop.** Since Dec 17, 2026, Nuzzle's page on the site has Install with AppDrop, as the owner asked that day: "also put albums and nuzzle on appdrop and put the appdrop link with the other buttons at the top of each app's page". The link is https://appdrop.app/d/k45x2fc777. Since Dec 17, 2026, when the owner said yes to it, each release puts its build there, from the last step of `publish-source.yml`, which reads the link from the site's `public/site.json` and the link's key from the `APPDROP_MANAGE_KEY` secret. The owner's PC also keeps the key, in `~/.appdrop/drops.json`, and the link belongs to no AppDrop account. Claude read version 0.12.0 of the command before running it, so read a newer one before using it. The step runs the command outside the checkout, because in a git repository the command labels the build with the branch, and AppDrop's page shows the label after the app's name, as "Nuzzle (main)". From the PC too, run it outside a git repository.
 - `README.md` says what the apps are and how to install the iPhone app, as Albums' README does. `SETUP.md` is the guide, rewritten on Dec 5, 2026, by the writing rules. Since Dec 5, 2026, both are Claude's to write ("Public-facing text" in the global CLAUDE.md), and so are the listing and the release notes. When the state changes, `SETUP.md`'s status paragraph changes with the table above.
 
+## Log sharing
+
+After a yes, the app sends the lines it may share to logs.kaydenpmd.net, where they wait until the owner's PC fetches them. The design is `logs/NOTES.md` in kaydenpmd/apps, which lists every line that Nuzzle may share, in the same words on each platform. The Android app has it on the branch `log-sharing-android` and the iPhone app on `log-sharing-ios`. The Windows app's is being built on `log-sharing-windows` (Dec 23, 2026).
+
+- **A line is shared only when its call gives the words to share**, as in `log.add("Found \(name)", shared: "Found a toy")`. They never say what the toy does or is told to do. They never have its Bluetooth name or address, or an error's message. A new shared line goes on the design's list first.
+- **Nothing is kept for the receiver, and nothing is sent, before a yes.** A no deletes what wasn't sent at once and ends a try that is under way. On the iPhone, Nuzzle asks on a page over the whole screen the first time it opens, as the owner asked on Dec 23, 2026: "for my ios apps i think i would want a whole screen for it on first open too". The page closes only with Share with Developer or Don't Share. The switch, Share Log with Developer, is right above Version, as the owner asked on Dec 23, 2026: "and actually put diagnostic data with version".
+- **A pretend toy's lines aren't shared.** The demo's lines don't give words to share. With `-demo` the outbox has only the run's first line, and a try writes "[logs] nothing to send". The UI tests that photograph the screen and the listing start the app with `-ShareLog NO`. No demo, test or picture may send anything to logs.kaydenpmd.net.
+- On the iPhone, `LogSharing.swift` and `LogMessage.swift` are Ammy's and Albums' files, byte for byte, and Ammy's `tests/log-sharing` tests them on Linux, so a fix to one goes to all three. Tries are due when the app comes to the screen or leaves it, at most once an hour. They don't follow redirects. Nuzzle's part is `LogSharing.app` in `LogFile.swift`. Its `numbersItsCopy: false` keeps Nuzzle's copy without a number, so that nobody can put its logs together into a record of when one person used a toy.
+
 ## Interface text
 
 Microsoft's rules apply to the Windows app and Apple's to the iPhone app (the design library's rulebook, `cross-platform/interface-text/NOTES.md`). Since Dec 5, 2026, new or changed strings go out without the owner checking the wording (global CLAUDE.md). A recheck's changes to existing text are the exception, and wait for the owner's yes. The owner said yes to the recheck's changes, the choices below, on Dec 6, 2026. Choices made here:
@@ -252,6 +261,7 @@ Microsoft's rules apply to the Windows app and Apple's to the iPhone app (the de
 - On Windows, Narrator reads Speed's help text, "Strokes per minute.", and a temperature's, "Degrees Celsius." On the iPhone, VoiceOver reads a temperature with its unit in full, "40 degrees Celsius", and the Stroke box's footnote is "Strokes run while this screen is showing.", as the Pattern box's is for patterns.
 - On the iPhone, switch rows and buttons are title-style ("Linked Motors", "Turn Off"), as the rows in Apple's Settings are, because Apple gives no rule for a settings row's label. Status titles and details are sentence-style.
 - The Bluetooth purpose string says "The app", as Apple's own example does, so a rename doesn't touch it. On the iPhone, the status gives it as the reason when Bluetooth isn't allowed, read from Info.plist, so the two always say the same.
+- On the iPhone, the log sharing page is titled "Log Sharing", with the design's text and the buttons "Share with Developer" and "Don't Share". The switch is "Share Log with Developer". Ammy and Albums have the same title, buttons and switch, with page text of their own.
 - On the iPhone, denied Bluetooth has an "Open Settings" button, which opens the app's own page in Settings, because Apple says to give a button rather than directions.
 - On the iPhone, VoiceOver reads each slider once, as its title and value. A level's value is the number shown. VoiceOver reads the value of the Cycle slider with the unit in full: "1 second", "2.5 seconds".
 - Left as it is, with the reason. On Windows, the denied-Bluetooth message sends people to Privacy & security without naming a switch, because nobody has checked which switch Windows means.

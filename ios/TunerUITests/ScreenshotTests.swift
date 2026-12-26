@@ -63,7 +63,8 @@ final class ScreenshotTests: XCTestCase {
     @MainActor
     private func launch(_ arguments: [String]) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = arguments
+        // -ShareLog NO answers the Log Sharing question, so it stays away.
+        app.launchArguments = arguments + ["-ShareLog", "NO"]
         app.launch()
         _ = app.wait(for: .runningForeground, timeout: 20)
         Thread.sleep(forTimeInterval: 2.5)
