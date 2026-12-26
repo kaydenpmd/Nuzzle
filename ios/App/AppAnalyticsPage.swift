@@ -110,7 +110,9 @@ struct AppAnalyticsPage: View {
     }
 
     /// The two buttons, both with Semibold words, which stop growing one text
-    /// size before the largest, as on iOS's page.
+    /// size before the largest, as on iOS's page. At the accessibility text
+    /// sizes iOS's buttons have 7 pt above and under their words, as SwiftUI's
+    /// regular size has. The large size has 15.
     private var buttons: some View {
         ButtonStack {
             Button {
@@ -128,7 +130,7 @@ struct AppAnalyticsPage: View {
             }
             .modifier(GlassStyle(isProminent: false))
         }
-        .controlSize(.large)
+        .controlSize(typeSize.isAccessibilitySize ? .regular : .large)
         .dynamicTypeSize(...DynamicTypeSize.accessibility4)
         // iOS's wide Continue is this wide on an iPad.
         .frame(maxWidth: horizontalSizeClass == .regular ? 326 : nil)
@@ -144,9 +146,10 @@ struct AppAnalyticsPage: View {
     }
 
     private func label(_ title: LocalizedStringKey) -> some View {
+        // iOS's buttons are 52 pt high until their words need more.
         Text(title)
             .fontWeight(.semibold)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, minHeight: typeSize.isAccessibilitySize ? 38 : nil)
     }
 }
 
