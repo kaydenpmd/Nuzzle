@@ -514,3 +514,13 @@ Run 51503423664 of the Listing pictures took the five iPhone pictures again from
 The Windows and Android pictures show the slider at 12, and the iPhone's show 13. The Everything session left them so: "Leave Nuzzle's iPhone Vibration at 13. Nobody compares that number between platforms, and a retake costs Macs."
 
 CLAUDE.md still named the screenshot test as the source of the site's Android picture. The site has had a picture from the Android emulator since Dec 17, 2026, with Android's own status bar and gesture bar (kaydenpmd/apps' HISTORY.md, "Dec 17, 2026: Nuzzle's Android picture from the emulator"), and CLAUDE.md says so now.
+
+## Dec 25, 2026: the list and the log blur as they pass behind Stop
+
+The owner asked for the blur that Apple's welcome pages have behind their wide button, which Ammy's buttons and Nuzzle's Stop copy: "GAAA GIVR MR THAT BLUR I WANT IT I'VE BEEN WAITING FOR AN EXCUSE IT LOOKS LIKE SHIT WITHOUT THE BLUR I NEED IT COPY IT". Ammy and Nuzzle both got it that evening, by the global rule that the apps match on the screen.
+
+It's one line in `StopBarPage`, `.scrollEdgeEffectStyle(.soft, for: .bottom)`, which covers the list and the Log page. The bar lab of Dec 23, 2026 (run 51295478009), had tried the same line, and neither app asked for it then. Ammy's lab of Dec 25, 2026, compared the styles with Apple's own page, and Ammy's HISTORY.md of that day and the design library's `apple/ios-bottom-bar-widths/NOTES.md` have the measurements.
+
+Until then the rows showed sharp around the glass Stop. The Screens workflow, run 51882451039 on the branch `soft-edge`, photographed the change on the SE and the 17e with iOS 27.2, in dark and in light, with six pretend toys. The row behind Stop is soft above it and fades out below it on each. iOS drew no strip there. The Log page's pictures have too few lines to pass behind Stop, so the blur there hasn't been seen yet.
+
+2026.12.25-dev (56f0c4c) released it at 8:50 PM on Dec 25, 2026.
