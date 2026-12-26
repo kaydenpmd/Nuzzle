@@ -21,7 +21,9 @@ struct BlurStart: View {
             .font(.system(size: 1))
             .foregroundStyle(.clear)
             .fixedSize()
-            .accessibilityHidden(true)
+            // In a bar with the soft effect, `accessibilityHidden` leaves the
+            // word for VoiceOver to find.
+            .accessibilityRepresentation { EmptyView() }
             .alignmentGuide(.top) { $0[.bottom] - Self.depth }
     }
 }
