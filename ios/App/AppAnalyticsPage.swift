@@ -9,10 +9,9 @@ import SwiftUI
 /// It copies the App Analytics page of the iPhone's own setup in iOS 27, which
 /// also has a link to more information. The owner settled the text on Dec 26,
 /// 2026, and left the link out: "i don't want the blue link with more info
-/// yet". The system exposes none of that page's measures, so they come from a
-/// video of it on an iPhone 18 Pro (design library, apple/ios-setup-analytics)
-/// and from What's New in Calendar on four devices in iOS 27.0
-/// (apple/ios-bottom-bar-widths).
+/// yet". The system exposes none of that page's measures. They were read that
+/// day from iOS 27.2's own page, in simulators (design library,
+/// apple/ios-setup-analytics).
 ///
 /// Ammy, Albums and Nuzzle have the same file, so a change goes into all
 /// three.
@@ -22,24 +21,24 @@ struct AppAnalyticsPage: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    /// From the status bar's foot to the screen's.
+    /// The whole screen's.
     @State private var height: CGFloat = 0
     @State private var bottomSafeArea: CGFloat = 0
     @State private var isIconDrawn = false
 
-    /// From the screen's sides to the text and the buttons, and from its foot
-    /// to the lower button. It's where iOS puts the wide Continue of its
-    /// Welcome and What's New pages, and where Ammy's own bar is.
+    /// From an iPhone's sides to the text and the buttons, and from the foot of
+    /// the screen to the lower button, where Ammy's own bar is too.
     private static let margin: CGFloat = 38
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 1) {
+                // iOS leaves 9% of the screen's height free under the status
+                // bar, and 40 pt between the icon's place and the title.
                 icon
-                    // iOS starts such a page 9% of its height down, and the
-                    // icon is 10 pt lower on the iPhone 18 Pro.
-                    .padding(.top, height * 0.09 + 10)
-                    .padding(.bottom, 43)
+                    .frame(height: 80)
+                    .padding(.top, height * 0.09)
+                    .padding(.bottom, 39)
                     .frame(maxWidth: .infinity)
                 Text("App Analytics")
                     .bold()
@@ -48,15 +47,13 @@ struct AppAnalyticsPage: View {
                     .foregroundStyle(.secondary)
             }
             .font(.title2)
-            // In a regular-width window, as on an iPad, the text has the width
-            // it has in Calendar's sheet there.
-            .frame(maxWidth: horizontalSizeClass == .regular ? 448 : nil)
-            .padding(.horizontal, Self.margin)
-            .frame(maxWidth: .infinity)
+            // In a regular-width window, as on an iPad, iOS gives the text
+            // wider margins.
+            .padding(.horizontal, horizontalSizeClass == .regular ? 88 : Self.margin)
         }
         .scrollBounceBehavior(.basedOnSize)
         .modifier(BottomBar(content: buttons))
-        .onGeometryChange(for: CGFloat.self) { $0.size.height + $0.safeAreaInsets.bottom } action: { height = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom } action: { height = $0 }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomSafeArea = $0 }
         .task {
             LogFile.writeUnshared("[screen] App Analytics page shown")
@@ -69,23 +66,27 @@ struct AppAnalyticsPage: View {
 
     @ViewBuilder
     private var icon: some View {
-        // 80 x 66 pt at this size, which doesn't follow the text size.
+        // iOS's weight and scale, at the size that fills its 80 pt. The icon
+        // doesn't follow the text size.
         let bars = Image(systemName: "chart.bar.xaxis")
-            .font(.system(size: 78))
+            .font(.system(size: 58, weight: .light))
+            .imageScale(.large)
             .foregroundStyle(.tint)
             .accessibilityHidden(true)
         if #available(iOS 26.0, *) {
             // The icon is hidden while the effect is active, and draws itself
             // when it ends.
-            bars.symbolEffect(.drawOn, isActive: !isIconDrawn && !reduceMotion)
+            bars
+                .symbolColorRenderingMode(.gradient)
+                .symbolEffect(.drawOn, isActive: !isIconDrawn && !reduceMotion)
         } else {
             bars
         }
     }
 
-    /// The two buttons, 10 pt apart, both with Semibold words.
+    /// The two buttons, both with Semibold words.
     private var buttons: some View {
-        VStack(spacing: 10) {
+        ButtonStack {
             Button {
                 LogFile.writeUnshared("[screen] Share with Kayden pressed on the App Analytics page")
                 answer(true)
@@ -131,6 +132,21 @@ private struct BottomBar<Bar: View>: ViewModifier {
             page.safeAreaInset(edge: .bottom) {
                 content.background(.bar)
             }
+        }
+    }
+}
+
+/// The buttons one above the other, 10 pt apart. The container keeps the blue
+/// button's light off the glass of the one below it, as on iOS's page.
+private struct ButtonStack<Buttons: View>: View {
+    @ViewBuilder let buttons: Buttons
+
+    var body: some View {
+        let stack = VStack(spacing: 10) { buttons }
+        if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: 10) { stack }
+        } else {
+            stack
         }
     }
 }
