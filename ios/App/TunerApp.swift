@@ -2,8 +2,9 @@ import SwiftUI
 
 @main
 struct TunerApp: App {
-    /// One `Toy` for the life of the app. Creating it is what asks for
-    /// Bluetooth permission on first launch, except with `-demo`.
+    /// One `Toy` for the life of the app. It asks for Bluetooth permission on
+    /// first launch, once the App Analytics page is answered, except with
+    /// `-demo`.
     @StateObject private var toy = Toy()
     @Environment(\.scenePhase) private var scenePhase
 

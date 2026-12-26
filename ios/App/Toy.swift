@@ -199,6 +199,14 @@ final class Toy: NSObject, ObservableObject {
         // file).
         if Toy.isDemo {
             startDemo()
+        } else if CBCentralManager.authorization == .notDetermined {
+            // The first time Nuzzle opens, iOS's question about Bluetooth,
+            // which comes with the central manager, waits for the answer to
+            // the App Analytics page's.
+            Task { @MainActor in
+                await LogSharing.answered()
+                central = CBCentralManager(delegate: self, queue: nil)
+            }
         } else {
             central = CBCentralManager(delegate: self, queue: nil)
         }
