@@ -12,7 +12,7 @@ It has been tried with the Edge 2, which has two motors. With Linked motors off,
 - The screen builds itself from what the toy can do. A Lovense toy gets a slider from 0 to 20 for its motor. A toy with two motors also gets a switch, Linked motors. While it's on, one slider moves both motors. While it's off, each motor has its own. The demo's pretend toys show the controls that other toys would get, such as rotation, an air pump, oscillation, heat and strokes.
 - Four patterns, Steady, Pulse, Wave and Climb, each with a cycle length you can change.
 - A Stop button stays in reach. On Windows, Esc presses Stop too.
-- The window shows the battery level and has a "Turn toy off" button. A log keeps everything sent to the toy and everything it said back, to share on the iPhone or copy on Windows.
+- The screen shows the battery level. To turn the toy off, the iPhone has Turn Off beside Stop, and Windows has "Turn toy off". A log keeps everything sent to the toy and everything it said back, to share on the iPhone or copy on Windows.
 
 ## Windows
 
@@ -99,7 +99,7 @@ The Windows app's name, where a person sees it:
 
 - **Stop** sets every slider to zero and turns every switch off, at once.
 - **The toy's own button always works**, whatever the phone or the PC is doing.
-- When the toy turns off, from its button or from "Turn toy off", the app ends the connection and goes back to looking for a toy.
+- When the toy turns off, from its button or from the app, the app ends the connection and goes back to looking for a toy.
 - If the connection drops, the app sets its sliders back to zero and turns its switches off. A reconnect then never starts the toy by itself. The toy may keep its last level until its button is pressed. Nobody has checked that yet.
 - On Windows, closing the window stops the toy first. If the app ends some other way, such as from Task Manager, after an error or in a power cut, it doesn't send anything, and the toy's button is what stops the toy.
 

@@ -534,3 +534,17 @@ Both apps have the same `BlurStart.swift` now, a clear word of 1 pt behind the b
 Run 51899565285 photographed the app with pretend toys on an iPhone SE and an iPhone 17e with iOS 27.2, in dark and light mode, 60 pictures in all. Beside the same pictures of 2026.12.25-dev, nothing higher than 114 pt above the screen's foot changed but the log's times, and a row right above Stop is softer. The app has no text field, so the keyboard never brings the blur over text being typed, as it did in Ammy that night. Claude pushed the release before these pictures were in. It was out within two minutes, and the pictures came 13 minutes after it.
 
 2026.12.25.1-dev (3cfbbe7) released it at 11:19 PM.
+
+## Dec 26, 2026: Stop and Turn Off side by side
+
+The owner asked for it on the iPhone after midnight: "in nuzzle ios i want bottom button to be a split stop/turn off situation", then "so that would mean remove the inline turn toy off button", "also make stop the same style as ammy's" and "and start if it isn't". Nuzzle has no Start, because moving a slider starts the toy.
+
+Until then Stop was alone at the foot of the screen, in red, and Turn Toy Off was a red row at the end of the list. `BarButtons` in `ContentView.swift` has both now, on the main screen and on the Log page. The log's line for a press is "[screen] Turn Off pressed". Windows and Android still have Turn toy off in the card, because the owner asked for the iPhone alone.
+
+The first version gave Turn Off the destructive role, and iOS 27.2 drew its word white, the same as Stop's. So the lab photographed four looks: the role, no color, a red word and a red button. The owner saw three of them and picked the red word.
+
+Run 51907551081 on the branch `stop-and-turn-off-lab` took the pictures with the pretend Edge, on an iPhone SE and an iPhone 17e with iOS 27.2, in dark and light mode. Both buttons have the same size, 145.5 x 50.5 pt each on the SE and 153 x 50.3 pt on the 17e, 8 pt apart. At the largest regular text size they are still side by side, 57.5 pt tall. At the accessibility sizes they are stacked, as wide as the old Stop. Turn Off sent `PowerOff;` and set the slider to 0, and Stop worked after it. The SE's first try ended because the simulator couldn't close the app, and its second passed.
+
+It's the first change of Nuzzle's that was built on the owner's PC before GitHub built it (`ios-builds` in Kayden's PC).
+
+2026.12.26-dev (ab85b6f) released it at 12:42 AM.
