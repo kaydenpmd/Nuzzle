@@ -25,10 +25,6 @@ struct ContentView: View {
                 }
             }
             logSection
-            // Only a Lovense toy can be told to turn off.
-            if toy.canPowerOff {
-                turnOffSection
-            }
         }
         // The large title, as Ammy's main screen has its name, since Dec 22,
         // 2026, when the owner asked for it: "add a title to the top of
@@ -41,7 +37,7 @@ struct ContentView: View {
         // may not reach, as the bar's room doesn't (BarRoom). The one outside
         // the stack is for Stop, which is the stack's from iOS 26.
         .accessibilityAction(.magicTap) { magicTap() }
-        .modifier(StopBarStack(stop: stop))
+        .modifier(StopBarStack(actions: barActions))
         .accessibilityAction(.magicTap) { magicTap() }
         // Every line of `recorded` goes in the log file when the screen
         // appears, and each line again whenever it changes. The first call
@@ -295,22 +291,17 @@ struct ContentView: View {
             // row opens its page, since Dec 23, 2026, when the owner said yes
             // to it. It was a button that opened the log in a sheet.
             NavigationLink("Log") {
-                LogView(log: toy.log, stop: stop)
+                LogView(log: toy.log, actions: barActions)
                     // Magic Tap stops the toy on the log's page too.
                     .accessibilityAction(.magicTap) { magicTap() }
             }
         }
     }
 
-    private var turnOffSection: some View {
-        Section {
-            Button("Turn Toy Off", role: .destructive, action: pressTurnOff)
-        }
-    }
-
-    /// Stop, while a toy is ready to be stopped.
-    private var stop: (() -> Void)? {
-        toy.link == .ready ? pressStop : nil
+    /// Stop and Turn Off, while a toy is ready to be stopped.
+    private var barActions: BarActions? {
+        guard toy.link == .ready else { return nil }
+        return BarActions(stop: pressStop, turnOff: toy.canPowerOff ? pressTurnOff : nil)
     }
 
     // MARK: What the person did
@@ -330,7 +321,7 @@ struct ContentView: View {
 
     private func pressTurnOff() {
         toy.powerOff()
-        LogFile.write("[screen] Turn Toy Off pressed")
+        LogFile.write("[screen] Turn Off pressed")
     }
 
     private func openSettings() {
@@ -341,34 +332,63 @@ struct ContentView: View {
     }
 }
 
-/// Stop, at the foot of the screen and at the foot of the log. Never
-/// disabled, because it has to work even if the screen and the toy have
-/// somehow fallen out of step. It's built as Ammy's Stop is, a glass button
-/// of the system's large size with its word in Medium, as the owner asked on
-/// Dec 23, 2026, that the apps match. It stays red, because it's the one
-/// control on the screen that has to stand out.
-struct StopButton: View {
-    let action: () -> Void
+/// What the buttons at the foot of the screen do.
+struct BarActions {
+    let stop: () -> Void
+    /// Nil for a toy that can't be told to turn off. Only a Lovense toy can.
+    let turnOff: (() -> Void)?
+}
+
+/// Stop and Turn Off, at the foot of the screen and at the foot of the log,
+/// side by side as Ammy's Stop and Restart are, since Dec 26, 2026, when the
+/// owner asked for "a split stop/turn off situation" and for Stop in "the same
+/// style as ammy's": a glass button of the system's large size with its word
+/// in Medium. Until then Stop was alone and red, and Turn Toy Off was a row of
+/// the list. Stop is never disabled, because it has to work even if the screen
+/// and the toy have somehow fallen out of step.
+struct BarButtons: View {
+    let actions: BarActions
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let button = Button(action: action) {
-            Text("Stop")
+        // At the accessibility text sizes half the screen is too narrow for
+        // Turn Off, so the two are stacked.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: gap)) : AnyLayout(HStackLayout(spacing: gap))
+        let buttons = layout {
+            button("Stop", action: actions.stop)
+            if let turnOff = actions.turnOff {
+                // The red word is the owner's choice of Dec 26, 2026. On a
+                // glass button iOS 27.2 draws the destructive role's word
+                // white, so the color is set here.
+                button("Turn Off", action: turnOff)
+                    .foregroundStyle(.red)
+            }
+        }
+        if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: gap) { buttons.buttonStyle(.glass) }
+        } else {
+            buttons.buttonStyle(.bordered)
+        }
+    }
+
+    /// Ammy's room between its two buttons, and the room iOS leaves between a
+    /// tab bar and the search button beside it. Ammy's AmmyApp.swift says how
+    /// it was measured (`buttonGap`).
+    private let gap: CGFloat = 8
+
+    private func button(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
                 .fontWeight(.medium)
                 .frame(maxWidth: .infinity)
         }
         .controlSize(.large)
-        .tint(.red)
-        if #available(iOS 26.0, *) {
-            button.buttonStyle(.glassProminent)
-        } else {
-            button.buttonStyle(.borderedProminent)
-        }
     }
 }
 
-/// Stop's place over the foot of the screen, which is Ammy's buttons' place:
-/// where iOS puts its own wide bottom button, 38 pt from each side and from
-/// the bottom of the screen, and no wider than 326 pt in a regular-width
+/// The buttons' place over the foot of the screen, which is Ammy's buttons'
+/// place: where iOS puts its own wide bottom button, 38 pt from each side and
+/// from the bottom of the screen, and no wider than 326 pt in a regular-width
 /// window. The system exposes none of these numbers, and Ammy's AmmyApp.swift
 /// says where each was measured (`edgeGap`, `sideGap` and `regularWidth`).
 private struct StopPlacement: ViewModifier {
@@ -463,9 +483,9 @@ struct LevelSlider: View {
 /// more.
 struct LogView: View {
     @ObservedObject var log: ToyLog
-    /// Stop, at the foot of the page while a toy is ready, as it is at the
-    /// foot of the main screen. Nil while no toy is ready.
-    let stop: (() -> Void)?
+    /// Stop and Turn Off, at the foot of the page while a toy is ready, as
+    /// they are at the foot of the main screen. Nil while no toy is ready.
+    let actions: BarActions?
 
     var body: some View {
         // Made once for the page and for Share, because a pattern adds up to
@@ -497,7 +517,7 @@ struct LogView: View {
                 .modifier(ShortLogAtTop())
             }
         }
-        .stopBarPage(stop, background: .background)
+        .stopBarPage(actions, background: .background)
         .navigationTitle("Log")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -525,25 +545,26 @@ private struct ShortLogAtTop: ViewModifier {
 }
 
 private extension View {
-    /// Stop over the foot of the screen, while a toy is ready. From iOS 26
+    /// Stop's bar over the foot of the screen, while a toy is ready. Turn Off
+    /// is in it too, for a toy that can be told to turn off. From iOS 26
     /// it's a bar on the main screen's stack with no background, as Ammy's
     /// bar has none, and the rows blur as they pass behind Stop. Before iOS 26
     /// each page of the stack has one, on `background`, the page's own, so
     /// nothing shows through around it.
-    func stopBar<Background: ShapeStyle>(_ stop: (() -> Void)?, background: Background, height: Binding<CGFloat>? = nil) -> some View {
-        modifier(StopBar(stop: stop, background: background, height: height))
+    func stopBar<Background: ShapeStyle>(_ actions: BarActions?, background: Background, height: Binding<CGFloat>? = nil) -> some View {
+        modifier(StopBar(actions: actions, background: background, height: height))
     }
 
     /// Stop at the foot of a page of the main screen's stack. From iOS 26 the
     /// bar is the stack's, and the page gets the bar's room from `BarRoom`.
     /// Before iOS 26 the page has a bar of its own.
-    func stopBarPage<Background: ShapeStyle>(_ stop: (() -> Void)?, background: Background) -> some View {
-        modifier(StopBarPage(stop: stop, background: background))
+    func stopBarPage<Background: ShapeStyle>(_ actions: BarActions?, background: Background) -> some View {
+        modifier(StopBarPage(actions: actions, background: background))
     }
 }
 
 private struct StopBarPage<Background: ShapeStyle>: ViewModifier {
-    let stop: (() -> Void)?
+    let actions: BarActions?
     let background: Background
     @Environment(\.stopBarRoom) private var room
 
@@ -561,7 +582,7 @@ private struct StopBarPage<Background: ShapeStyle>: ViewModifier {
                         .frame(width: 0, height: 0)
                 }
         } else {
-            content.stopBar(stop, background: background)
+            content.stopBar(actions, background: background)
         }
     }
 }
@@ -574,7 +595,7 @@ extension EnvironmentValues {
 }
 
 private struct StopBar<Background: ShapeStyle>: ViewModifier {
-    let stop: (() -> Void)?
+    let actions: BarActions?
     let background: Background
     /// Set to Stop's height while it shows, for `StopBarStack`, whose list
     /// doesn't get the bar's room by itself.
@@ -593,16 +614,16 @@ private struct StopBar<Background: ShapeStyle>: ViewModifier {
     private func bar(on content: Content) -> some View {
         if #available(iOS 26.0, *) {
             content.safeAreaBar(edge: .bottom) {
-                if let stop {
-                    StopButton(action: stop)
+                if let actions {
+                    BarButtons(actions: actions)
                         .modifier(StopPlacement(bottomSafeArea: bottomSafeArea))
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height?.wrappedValue = $0 }
                 }
             }
         } else {
             content.safeAreaInset(edge: .bottom) {
-                if let stop {
-                    StopButton(action: stop)
+                if let actions {
+                    BarButtons(actions: actions)
                         .modifier(StopPlacement(bottomSafeArea: bottomSafeArea))
                         .background(background)
                 }
@@ -629,18 +650,18 @@ private struct StopBar<Background: ShapeStyle>: ViewModifier {
 /// list's, from `stopBar`, because `safeAreaInset` doesn't make the title
 /// jump.
 private struct StopBarStack: ViewModifier {
-    let stop: (() -> Void)?
+    let actions: BarActions?
     /// Stop's height, measured while it shows.
     @State private var barHeight: CGFloat = 0
 
     func body(content: Content) -> some View {
         let stack = NavigationStack {
-            content.stopBarPage(stop, background: Color(.systemGroupedBackground))
+            content.stopBarPage(actions, background: Color(.systemGroupedBackground))
         }
         if #available(iOS 26.0, *) {
             stack
-                .stopBar(stop, background: Color(.systemGroupedBackground), height: $barHeight)
-                .environment(\.stopBarRoom, stop == nil ? 0 : barHeight)
+                .stopBar(actions, background: Color(.systemGroupedBackground), height: $barHeight)
+                .environment(\.stopBarRoom, actions == nil ? 0 : barHeight)
         } else {
             stack
         }
