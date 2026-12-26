@@ -524,3 +524,13 @@ It's one line in `StopBarPage`, `.scrollEdgeEffectStyle(.soft, for: .bottom)`, w
 Until then the rows showed sharp around the glass Stop. The Screens workflow, run 51882451039 on the branch `soft-edge`, photographed the change on the SE and the 17e with iOS 27.2, in dark and in light, with six pretend toys. The row behind Stop is soft above it and fades out below it on each. iOS drew no strip there. The Log page's pictures have too few lines to pass behind Stop, so the blur there hasn't been seen yet.
 
 2026.12.25-dev (56f0c4c) released it at 8:50 PM on Dec 25, 2026.
+
+## Dec 25, 2026: the blur starts above Stop
+
+The owner looked at Ammy's new blur on their iPhone SE: "blur doesn't start above the button like apple's examples". Most of that was a fault of Ammy's alone, which its HISTORY.md of that day tells. Over Nuzzle's glass Stop the blur was where iOS puts it by itself, with rows half blurred 14 pt above the button. On iOS's own welcome pages they are half blurred from 24 pt above it.
+
+Both apps have the same `BlurStart.swift` now, a clear word of 1 pt behind the button, which moves the blur up to about Apple's height. Nuzzle got it so that the two match on the screen.
+
+Run 51899565285 photographed the app with pretend toys on an iPhone SE and an iPhone 17e with iOS 27.2, in dark and light mode, 60 pictures in all. Beside the same pictures of 2026.12.25-dev, nothing higher than 114 pt above the screen's foot changed but the log's times, and a row right above Stop is softer. The app has no text field, so the keyboard never brings the blur over text being typed, as it did in Ammy that night. Claude pushed the release before these pictures were in. It was out within two minutes, and the pictures came 13 minutes after it.
+
+2026.12.25.1-dev (3cfbbe7) released it at 11:19 PM.
