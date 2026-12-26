@@ -4,6 +4,7 @@ import UIKit
 struct ContentView: View {
     @EnvironmentObject private var toy: Toy
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         // A grouped list, as Settings shows a device's controls, since
@@ -96,7 +97,9 @@ struct ContentView: View {
                     if let detail = statusDetail {
                         Text(detail)
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            // In a list's rows `.secondary` ignores Increase
+                            // Contrast, and this follows it.
+                            .foregroundStyle(Color.secondary)
                     }
                 }
                 // While the app looks for a toy, the spinner Ammy shows while
@@ -250,12 +253,17 @@ struct ContentView: View {
 
     private var patternSection: some View {
         Section {
-            Picker("Pattern", selection: $toy.pattern) {
-                ForEach(VibePattern.allCases) { choice in
-                    Text(choice.title).tag(choice)
-                }
+            // A segmented control's words stay small at every text size, so at
+            // the accessibility sizes the patterns are rows with a check mark,
+            // as Settings shows a choice.
+            if typeSize.isAccessibilitySize {
+                patternPicker
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+            } else {
+                patternPicker
+                    .pickerStyle(.segmented)
             }
-            .pickerStyle(.segmented)
 
             if toy.pattern != .steady {
                 LevelSlider(title: "Cycle", level: $toy.period, range: 0.5...8, step: 0.5,
@@ -266,6 +274,14 @@ struct ContentView: View {
         } footer: {
             if toy.pattern != .steady {
                 Text("Patterns run while this screen is showing. A steady level keeps going when the phone locks.")
+            }
+        }
+    }
+
+    private var patternPicker: some View {
+        Picker("Pattern", selection: $toy.pattern) {
+            ForEach(VibePattern.allCases) { choice in
+                Text(choice.title).tag(choice)
             }
         }
     }
@@ -431,7 +447,7 @@ struct LevelSlider: View {
                 Spacer()
                 shown
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondary)
             }
             // Read once, as the slider's label and value. On its own the
             // slider would say what share of its range it is at.

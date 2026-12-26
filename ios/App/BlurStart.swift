@@ -21,7 +21,10 @@ struct BlurStart: View {
             .font(.system(size: 1))
             .foregroundStyle(.clear)
             .fixedSize()
-            .accessibilityHidden(true)
+            // In a bar with the soft effect, `accessibilityHidden` leaves the
+            // word among the elements that accessibility features see. VoiceOver
+            // didn't stop at it (iOS 27.2).
+            .accessibilityRepresentation { EmptyView() }
             .alignmentGuide(.top) { $0[.bottom] - Self.depth }
     }
 }
