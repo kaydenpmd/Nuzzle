@@ -33,9 +33,14 @@ enum SigningExpiry {
     }
 
     /// One line in the log, which the apps write when they start and each
-    /// time they come back to the front.
+    /// time they come back to the front. The line stays in the app's own log
+    /// and out of the copy shared with the developer (`LogSharing`). The
+    /// profile's name in it is text that the signing app chose, and Nuzzle
+    /// shares only the lines that logs/NOTES.md in the site's repository
+    /// lists. `writeUnshared` takes a string in all three apps, so they keep
+    /// one copy of this file.
     static func log(at now: Date = Date()) {
-        LogFile.write("[signing] " + describe(reading, at: now))
+        LogFile.writeUnshared("[signing] " + describe(reading, at: now))
     }
 
     static func read(_ url: URL?) -> Reading {
