@@ -117,7 +117,7 @@ struct AppAnalyticsPage: View {
                 LogFile.writeUnshared("[screen] Share with Kayden pressed on the App Analytics page")
                 answer(true)
             } label: {
-                label("Share with Kayden")
+                label("Share with Kayden").prominentWords()
             }
             .modifier(GlassStyle(isProminent: true))
             Button {
