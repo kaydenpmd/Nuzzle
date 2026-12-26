@@ -378,6 +378,7 @@ private struct StopPlacement: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .background(alignment: .top) { BlurStart() }
             .frame(maxWidth: horizontalSizeClass == .regular ? 326 : nil)
             .padding(.top)
             .padding(.bottom, max(0, 38 - bottomSafeArea))
