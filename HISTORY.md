@@ -569,3 +569,5 @@ The owner asked at 12:20 PM whether Claude had been following Apple's design gui
 In Nuzzle, number 14 changed what people see. iOS shows a plain screen while an app opens, white in light mode, and Nuzzle's page has the light gray of a grouped list, so it opened with a white flash. The plain screen has that gray now, through the color set `LaunchBackground`, which refers to the system's color. In a lab the released app flashed in all three launches and the new one in none. The icon's files also say that their colors are sRGB now, with every pixel unchanged.
 
 Number 7, Copy on the version, isn't in Nuzzle yet, because its Version row is only on the branch `app-analytics`.
+
+The owner answered "ship it all" at 12:35 AM on Dec 27, 2026, and 2026.12.27-dev (8597d8e) had it at 12:38 AM.
