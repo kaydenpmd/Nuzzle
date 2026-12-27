@@ -30,7 +30,11 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         GitCommit: $(GIT_COMMIT)
-        UILaunchScreen: {}
+        # The form's own background, so that light mode opens without a flash
+        # of white. The color set refers to the system's color, because this
+        # key takes only a color set's name.
+        UILaunchScreen:
+          UIColorName: LaunchBackground
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         # Required: without it iOS kills the app the moment it touches

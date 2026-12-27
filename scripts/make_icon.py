@@ -6,11 +6,13 @@ writes AppIcon.png, AppIcon-Dark.png and AppIcon-Tinted.png. Needs Pillow. The o
 import math
 import sys
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image, ImageCms, ImageDraw
 
 S = 1024
 SS = 4  # supersample for smooth edges
 W = S * SS
+# Says in each file that its colors are sRGB, which is how iOS reads them.
+SRGB = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
 
 # Every curve is an arc around this point, just outside the lower-left corner.
 CX, CY = -120.0, 1144.0
@@ -82,7 +84,7 @@ def icon(background, color, mask, out, grayscale=False):
     img = picture(background, color, mask).resize((S, S), Image.LANCZOS)
     if grayscale:
         img = img.convert("L").convert("RGB")
-    img.save(out)
+    img.save(out, icc_profile=SRGB)
 
 
 if __name__ == "__main__":

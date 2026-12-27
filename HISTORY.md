@@ -561,3 +561,11 @@ The owner asked for an Accessibility section on each app's page on apps.kaydenpm
 - Larger Text, Dark Interface, Differentiate Without Color Alone, Sufficient Contrast, Reduced Motion and VoiceOver passed. Voice Control doesn't run in a simulator, so nobody has tested it.
 
 The owner said yes to the release at 1:04 PM, and 2026.12.26.1-dev (3ff4da3) had it at 1:16 PM. The site's iPhone pictures are still those of ab85b6f, with the slightly darker gray.
+
+## Dec 26, 2026: the iPhone app checked against all of Apple's guidelines
+
+The owner asked at 12:20 PM whether Claude had been following Apple's design guidelines, and then why the rule for rechecks didn't have them. Until then Claude had compared the apps with Apple's own and opened only the pages for the part it was changing. So the 72 of Apple's 172 pages that can apply were read against Ammy, Albums and Nuzzle. The design library's `apple/hig/NOTES.md` names the pages, how the check was made and what was left. The owner saw what people would notice as a table of 14 changes and said at 1:17 PM: "yes to all 14, and add select to albums".
+
+In Nuzzle, number 14 changed what people see. iOS shows a plain screen while an app opens, white in light mode, and Nuzzle's page has the light gray of a grouped list, so it opened with a white flash. The plain screen has that gray now, through the color set `LaunchBackground`, which refers to the system's color. In a lab the released app flashed in all three launches and the new one in none. The icon's files also say that their colors are sRGB now, with every pixel unchanged.
+
+Number 7, Copy on the version, isn't in Nuzzle yet, because its Version row is only on the branch `app-analytics`.
