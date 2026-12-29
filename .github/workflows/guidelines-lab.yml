@@ -59,9 +59,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # A commit whose message says "focus case alone" photographs that
-        # case only, for a change to it when the others have their pictures.
-        case: ${{ fromJSON(contains(github.event.head_commit.message, 'focus case alone') && '["focus"]' || '["dark", "light", "dark-text225", "light-text150", "contrast-hcblack", "contrast-hcwhite", "contrast-hc1", "contrast-hc2", "focus"]') }}
+        # A commit whose message says "focus case alone" or "log case alone"
+        # photographs that case only, for a change to it when the others have
+        # their pictures.
+        case: ${{ fromJSON(contains(github.event.head_commit.message, 'focus case alone') && '["focus"]' || contains(github.event.head_commit.message, 'log case alone') && '["log"]' || '["dark", "light", "dark-text225", "light-text150", "contrast-hcblack", "contrast-hcwhite", "contrast-hc1", "contrast-hc2", "focus", "log"]') }}
 
     steps:
       - uses: actions/checkout@v7

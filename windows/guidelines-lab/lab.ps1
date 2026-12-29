@@ -11,13 +11,13 @@ param([string]$Case = "dark", [string]$Exe, [string]$Out = "C:\LabOut")
 # as ANSI, so everything here is ASCII.
 #
 # -Case is dark, light, dark-text225, light-text150, contrast- with a theme
-# file's name, or focus. The pictures and report.txt go to -Out.
+# file's name, focus or log. The pictures and report.txt go to -Out.
 $ErrorActionPreference = "Continue"
 New-Item -ItemType Directory -Force $Out | Out-Null
 $report = Join-Path $Out "report.txt"
 function Say($m) { Add-Content -Path $report -Value ("{0:HH:mm:ss.fff} {1}" -f (Get-Date), $m) -Encoding UTF8 }
 
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing, WindowsBase
 Add-Type @"
 using System; using System.Text; using System.Runtime.InteropServices;
 public static class Lab {
@@ -232,22 +232,50 @@ function FocusOn($w, $name) {
 # The log's box is there only while the log is open, on screen or scrolled
 # out of view.
 function LogBox($w) { return Named $w "Log" ($CT::Edit) }
-# The lines that the log's box shows, by the first and the last, and how far
-# down its own text the box is.
-function LogTop($w) {
-    $e = LogBox $w; if (-not $e) { return "no box" }
+# What the log's box holds, by its first and last line. UI Automation gives
+# the whole text as the part in view, so this doesn't say where the box is
+# scrolled to. LogInView and the pictures say that.
+function LogHolds($w) {
+    $e = LogBox $w; if (-not $e) { return "isn't there" }
     try {
-        $ranges = $e.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern).GetVisibleRanges()
-        if (-not $ranges -or $ranges.Length -eq 0) { return "nothing in view" }
-        $lines = @($ranges[0].GetText(-1) -split "[`r`n]+" | Where-Object { $_.Trim() })
-        if ($lines.Count -eq 0) { return "no text in view" }
-        $at = ""
-        try {
-            $sc = $e.FindFirst($Tree::Subtree, (Prop ($AE::IsScrollPatternAvailableProperty) $true))
-            if ($sc) { $at = ", and the box is $([int]$sc.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern).Current.VerticalScrollPercent)% of the way down its text" }
-        } catch {}
-        return "$($lines.Count) lines from '$(Flat $lines[0])' to '$(Flat $lines[-1])'$at"
-    } catch { return "unreadable ($($_.Exception.Message))" }
+        $lines = @($e.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern).DocumentRange.GetText(-1) -split "[`r`n]+" | Where-Object { $_.Trim() })
+        if ($lines.Count -eq 0) { return "holds no lines" }
+        return "holds $($lines.Count) lines, from '$(Flat $lines[0])' to '$(Flat $lines[-1])'"
+    } catch { return "can't be read ($($_.Exception.Message))" }
+}
+# The first and the last line that the log's box has in view, each read at a
+# point 13 pixels inside the box. The pictures are the check on it.
+function LogInView($w) {
+    $e = LogBox $w; if (-not $e) { return "not there" }
+    try {
+        $r = $e.Current.BoundingRectangle
+        if ($e.Current.IsOffscreen -or $r.IsEmpty) { return "out of view" }
+        $text = $e.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern)
+        $lines = @(foreach ($y in @(($r.Y + 13), ($r.Y + $r.Height - 13))) {
+            $range = $text.RangeFromPoint([System.Windows.Point]::new($r.X + 60, $y))
+            $range.ExpandToEnclosingUnit([System.Windows.Automation.Text.TextUnit]::Line)
+            "'" + (Flat $range.GetText(200)).Trim() + "'"
+        })
+        return "in view from $($lines[0]) to $($lines[1])"
+    } catch { return "in view, but its lines can't be read at a point ($($_.Exception.Message))" }
+}
+# The wheel, turned by this many notches in one piece of real mouse input.
+# Down is positive here. 0x0800 is MOUSEEVENTF_WHEEL. Its amount is a signed
+# number, which the declaration above takes as an unsigned one.
+function Wheel($notches) {
+    $d = -120 * $notches; if ($d -lt 0) { $d += 4294967296 }
+    [Lab]::mouse_event(0x0800, 0, 0, [uint32]$d, [UIntPtr]::Zero)
+}
+# Twelve notches down with the pointer on the Log row's left end. The page
+# that comes under the pointer there has no box of its own to take the wheel.
+# Leaves the pointer parked.
+function WheelDown($w) {
+    $row = Named $w "Log" ($CT::Button)
+    if (-not $row -or $row.Current.IsOffscreen) { Say "FAIL the Log row isn't in view for the wheel"; return }
+    $r = $row.Current.BoundingRectangle
+    MoveMouse ([int]($r.X + 25)) ([int]($r.Y + 35)); Start-Sleep -Milliseconds 300
+    foreach ($i in 1..4) { Wheel 3; Start-Sleep -Milliseconds 150 }
+    Start-Sleep -Milliseconds 700; Park
 }
 # Tab, as a person presses it, until the keyboard is on the control with this
 # name and kind.
@@ -394,6 +422,51 @@ Say "the window opened at $([int]$open.X),$([int]$open.Y), $([int]$open.Width)x$
 Say "the toy is ready: $ready. In front: $(Fore). The keyboard is on $(Focused)"
 foreach ($l in (@(LogLines) | Select-Object -First 2)) { Say "    log: $l" }
 
+if ($Case -eq "log") {
+    # The log while the toy runs: the wheel, a scroll that a program asks
+    # for, and the keyboard in the log's box. The first run's pictures showed
+    # the box at old lines once Tab had reached it. The second showed the
+    # keyboard on Turn toy off after UI Automation scrolled the page.
+    ChooseWave $w; SetLevels $w
+    if (-not (TabTo "Log" ($CT::Button))) { CloseApp $w $p; Finish; return }
+    Keys " " 1500
+    if (LogBox $w) { Say "ok Space opened the log. The keyboard is on $(Focused)" } else { Say "FAIL Space didn't open the log" }
+    $s = Scroller $w
+    WheelDown $w
+    Say "the wheel, 12 notches down over the page: the page is at $(PageAt $s). The keyboard is on $(Focused). The log's box is $(LogInView $w), and it $(LogHolds $w)"
+    Shot "log-after-the-wheel" $w
+    try { $s.P.Scroll([System.Windows.Automation.ScrollAmount]::NoAmount, [System.Windows.Automation.ScrollAmount]::LargeDecrement) } catch { Say "UI Automation couldn't scroll the page: $($_.Exception.Message)" }
+    Watch "after UI Automation scrolled the page up by a page" @(300, 1000)
+    Say "the page is at $(PageAt $s)"
+    # The log's box with the keyboard, while lines come in.
+    if (TabTo "Log" ($CT::Button)) {
+        Keys "{TAB}" 300; Say "Tab from the Log row: the keyboard is on $(Focused). The log's box is $(LogInView $w), and it $(LogHolds $w)"; Shot "log-box-has-the-keyboard" $w
+        Start-Sleep -Milliseconds 1500; Say "1.5 s later the log's box is $(LogInView $w)"
+        Keys "^{END}" 150; Say "Ctrl+End in the log's box, which is $(LogInView $w), and it $(LogHolds $w)"; Shot "log-box-after-ctrl-end" $w
+        Start-Sleep -Milliseconds 1200; Say "1.2 s later the log's box is $(LogInView $w)"; Shot "log-box-a-second-after-ctrl-end" $w
+        Keys "{TAB}" 400; Say "Tab from the log's box: the keyboard is on $(Focused)"
+        Start-Sleep -Milliseconds 1500; Say "1.5 s after the keyboard left it, the log's box is $(LogInView $w), and it $(LogHolds $w)"; Shot "log-box-after-the-keyboard-left" $w
+        # Closed and opened again from the keyboard, which loads the box anew.
+        Keys "+{TAB}" 300; Keys "+{TAB}" 300
+        if (TabTo "Log" ($CT::Button)) {
+            Keys " " 700; Keys " " 1500; WheelDown $w
+            Say "Space closed the log and Space opened it again. The keyboard is on $(Focused). The log's box is $(LogInView $w), and it $(LogHolds $w)"; Shot "log-closed-and-opened-again" $w
+        }
+    }
+    # The same box with the toy stopped, so that no lines come in.
+    $n = @(LogLines).Count; Keys "{ESC}" 1500; $stopped = @(LogLines).Count; Start-Sleep -Milliseconds 1500
+    Say "Esc, which is Stop. The app's log got $($stopped - $n) lines in the 1.5 s after it and $(@(LogLines).Count - $stopped) in the 1.5 s after that. The keyboard is on $(Focused)"
+    if (TabTo "Log" ($CT::Button)) {
+        Say "the toy is stopped. The log's box is $(LogInView $w), and it $(LogHolds $w)"
+        Keys "{TAB}" 700; Say "Tab from the Log row: the keyboard is on $(Focused). The log's box is $(LogInView $w)"; Shot "log-box-has-the-keyboard-toy-stopped" $w
+        Keys "^{END}" 300; Say "Ctrl+End in the log's box, which is $(LogInView $w)"
+        Start-Sleep -Milliseconds 1500; Say "1.5 s later the log's box is $(LogInView $w)"; Shot "log-box-after-ctrl-end-toy-stopped" $w
+        Keys "^{HOME}" 500; Say "Ctrl+Home in the log's box, which is $(LogInView $w)"
+        Keys "{TAB}" 400; Say "Tab from the log's box: the keyboard is on $(Focused)"
+    }
+    CloseApp $w $p; Finish; return
+}
+
 if ($Case -eq "focus") {
     # Where the keyboard is as the window opens, before anything is touched.
     Shot "focus-as-it-opens" $w
@@ -442,14 +515,15 @@ if ($Case -eq "focus") {
         $s = Scroller $w; Say "the page is at $(PageAt $s)"; $s.P.SetScrollPercent(-1, 0)
         Watch "after UI Automation scrolled the page to its top" @(300, 1000, 2000)
         Shot "focus-after-a-program-scrolls" $w
-        # Into the log's box, and what the box shows before and after.
+        # Into the log's box, with what the box holds at each step. The
+        # pictures show where it is scrolled to.
         if (TabTo "Log" ($CT::Button)) {
-            Say "on the Log row again. The log's box shows $(LogTop $w)"
-            Keys "{TAB}" 700; Say "Tab from the Log row: the keyboard is on $(Focused). The log's box shows $(LogTop $w)"; Shot "focus-log-box" $w
-            Start-Sleep 2; Say "two seconds later the log's box shows $(LogTop $w)"; Shot "focus-log-box-two-seconds-later" $w
-            Keys "^{END}" 500; Say "Ctrl+End in the log's box. It shows $(LogTop $w)"
-            Start-Sleep 2; Say "two seconds later it shows $(LogTop $w)"; Shot "focus-log-box-after-ctrl-end" $w
-            Keys "{PGUP}" 600; Say "Page Up in the log's box. It shows $(LogTop $w). The page is at $(PageAt $s)"
+            Say "on the Log row again. The log's box $(LogHolds $w)"
+            Keys "{TAB}" 700; Say "Tab from the Log row: the keyboard is on $(Focused). The log's box $(LogHolds $w)"; Shot "focus-log-box" $w
+            Start-Sleep 2; Say "two seconds later the log's box $(LogHolds $w)"; Shot "focus-log-box-two-seconds-later" $w
+            Keys "^{END}" 500; Say "Ctrl+End in the log's box. It $(LogHolds $w)"
+            Start-Sleep 2; Say "two seconds later it $(LogHolds $w)"; Shot "focus-log-box-after-ctrl-end" $w
+            Keys "{PGUP}" 600; Say "Page Up in the log's box. It $(LogHolds $w). The page is at $(PageAt $s)"
             Keys "{TAB}" 600; Say "Tab from the log's box: the keyboard is on $(Focused)"
         }
         # The same with the keyboard put on the Log row through UI Automation,
