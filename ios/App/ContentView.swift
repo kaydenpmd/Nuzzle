@@ -29,6 +29,7 @@ struct ContentView: View {
             // The last section, as Ammy's is.
             Section {
                 LabeledContent("Version", value: Bundle.main.displayVersion)
+                    .copyMenu(Bundle.main.displayVersion, for: "the version")
             }
         }
         // The large title, as Ammy's main screen has its name, since Dec 22,
@@ -757,6 +758,20 @@ extension CGFloat {
     /// Screen Time, and Ammy's. Measured, since the system exposes no value for
     /// it, in iOS 27.2 on the SE (Ammy's look audit of Dec 16, 2026).
     static let rowLineGap: CGFloat = 4
+}
+
+extension View {
+    /// Touch and hold offers Copy, which takes the row's whole text (HIG,
+    /// Labels). It's Ammy's `copyMenu`, a menu rather than `.textSelection`,
+    /// which picks only the word under the finger.
+    func copyMenu(_ text: String, for part: String) -> some View {
+        contextMenu {
+            Button("Copy", systemImage: "document.on.document") {
+                UIPasteboard.general.string = text
+                LogFile.write("[screen] Copy pressed for \(part)")
+            }
+        }
+    }
 }
 
 extension Bundle {
