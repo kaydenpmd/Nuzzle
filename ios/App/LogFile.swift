@@ -25,7 +25,9 @@ import Foundation
 /// this log alone. Ammy and Albums share every line with its private values
 /// taken out, and Nuzzle doesn't, so that a line about the toy that someone
 /// adds later isn't shared by mistake (logs/NOTES.md in the site's
-/// repository).
+/// repository). A shared line has the time since the run started in place of
+/// the clock's, as the owner said yes to on Dec 29, 2026: "Nuzzle's shared log
+/// leaves out the time of day."
 enum LogFile {
     private static let maxBytes: UInt64 = 5 * 1024 * 1024
     private static let queue = DispatchQueue(label: "com.local.nuzzle.log", qos: .utility)
@@ -83,7 +85,7 @@ enum LogFile {
         let system = ProcessInfo.processInfo.operatingSystemVersionString
         let options = ProcessInfo.processInfo.arguments.dropFirst()
         let given = options.isEmpty ? "none" : options.joined(separator: " ")
-        enqueue("==== Nuzzle \(version), commit \(commit), \(timeZone()), iOS \(system), options: \(given)", at: Date())
+        enqueue("==== Nuzzle \(version), commit \(commit), \(timeZone()), iOS \(system), options: \(given)", at: LogSharing.runStart)
     }()
 
     /// "UTC+01:00 Europe/London". The Windows app gives the offset the same way.
@@ -93,10 +95,9 @@ enum LogFile {
 
     private static func enqueue(_ text: String, shared: String? = nil, at date: Date) {
         queue.async {
-            let stamped = stamp.string(from: date) + "  "
-            append(stamped + text + "\n")
+            append(stamp.string(from: date) + "  " + text + "\n")
             if let shared {
-                LogSharing.add(stamped + shared)
+                LogSharing.add(LogSharing.sinceStart(date) + "  " + shared)
             }
         }
     }
@@ -191,12 +192,14 @@ extension DateFormatter {
 
 extension LogSharing {
     /// Nuzzle's part of log sharing. Its copy has no number, so that nobody can
-    /// put its logs together into a record of when one person used a toy.
+    /// put its logs together into a record of when one person used a toy, and
+    /// what it sends leaves out the time of day.
     static let app = App(
         name: "Nuzzle",
         promise: "What your toy was doing is never shared.",
         address: "nuzzle/ios",
         numbersItsCopy: false,
+        leavesOutTimeOfDay: true,
         folder: { .applicationSupportDirectory },
         defaultsSuite: { nil }
     )

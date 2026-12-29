@@ -51,3 +51,16 @@ jobs:
 
       - name: Tuner.Core's tests
         run: dotnet test windows/tests/Tuner.Core.Tests/Tuner.Core.Tests.csproj
+
+  # What the iPhone app keeps for log sharing, with its own LogFile.swift and
+  # LogSharing.swift, which build on Linux. Swift is on this image, as Ammy's
+  # log-sharing-tests.yml found.
+  sharedlog:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: The shared log leaves out the time of day
+        run: bash checks/sharedlog/run.sh

@@ -45,6 +45,11 @@ enum LogSharing {
         /// copies' logs apart. Nuzzle keeps none, so that nobody can put its
         /// logs together into a record of one person.
         let numbersItsCopy: Bool
+        /// Whether the outbox leaves out the time of day, which Nuzzle's does,
+        /// so that a log can't say at what time someone used a toy. Its lines
+        /// have the time since the run started instead (`sinceStart`), and
+        /// each run's first line has the run's date.
+        var leavesOutTimeOfDay = false
         /// The outbox's folder. Albums' is its App Group's, so its share
         /// extension adds to the same outbox. It's asked for when the outbox
         /// is first used, because finding Albums' App Group writes log lines.
@@ -87,6 +92,11 @@ enum LogSharing {
     static let timeout: TimeInterval = 30
     /// What starts the first line of each run, which the PC names the log by.
     static let runMark = "==== "
+
+    /// When this run started, for an app that leaves out the time of day. The
+    /// app's own log has the same time on its first line, where LogFile asks
+    /// for it.
+    static let runStart = Date()
 
     private static let queue = DispatchQueue(label: "log-sharing", qos: .utility)
     /// Where shared lines go.
@@ -215,14 +225,28 @@ enum LogSharing {
     /// 2026.12.23-dev-a1b2c3d, copy 0123456789abcdef, iOS 27.2, iPhone14,6,
     /// UTC-06:00". It names the device's model, never its name, and gives the
     /// offset from UTC without the time zone's city. An app extension's run
-    /// says "extension" after the copy's number.
+    /// says "extension" after the copy's number. In an app that leaves out the
+    /// time of day, the date the run started comes last.
     static func run() -> String {
         let system = ProcessInfo.processInfo.operatingSystemVersion
         let patch = system.patchVersion > 0 ? ".\(system.patchVersion)" : ""
         let copy = number.map { ", copy \($0)" } ?? ""
         let process = isExtension ? ", extension" : ""
         let offset = DateFormatter(fixedFormat: "'UTC'xxx").string(from: Date())
-        return runMark + "\(app.name) \(versionAndCommit)\(copy)\(process), iOS \(system.majorVersion).\(system.minorVersion)\(patch), \(model), \(offset)\n"
+        let date = app.leavesOutTimeOfDay ? DateFormatter(fixedFormat: ", yyyy-MM-dd").string(from: runStart) : ""
+        return runMark + "\(app.name) \(versionAndCommit)\(copy)\(process), iOS \(system.majorVersion).\(system.minorVersion)\(patch), \(model), \(offset)\(date)\n"
+    }
+
+    /// The stamp of a line in an outbox that leaves out the time of day, such
+    /// as "+00:12:05.250": the hours, minutes and seconds from the run's start
+    /// to `date`. The first line of a run can be a moment older than
+    /// `runStart`.
+    static func sinceStart(_ date: Date) -> String {
+        let format = Duration.TimeFormatStyle(
+            pattern: .hourMinuteSecond(padHourToLength: 2, fractionalSecondsLength: 3),
+            locale: Locale(identifier: "en_US_POSIX")
+        )
+        return "+" + Duration.milliseconds(Int(max(0, date.timeIntervalSince(runStart)) * 1000)).formatted(format)
     }
 
     /// "2026.12.23-dev-a1b2c3d", or "2026.12.23-dev-local" for a build made
