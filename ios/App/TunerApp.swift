@@ -1,3 +1,4 @@
+import CoreBluetooth
 import SwiftUI
 
 @main
@@ -29,6 +30,16 @@ struct TunerApp: App {
             }
             // Log sharing sends when Nuzzle comes to the front and when it
             // leaves the screen, at most once an hour.
+            // LAB: a simulator has no Bluetooth, so nothing is shared without these.
+            if phase == .background, ProcessInfo.processInfo.arguments.contains("-lab-lines") {
+                LogFile.write("Searching", shared: "Searching")
+                LogFile.write("Found LVS-Edge1234", shared: "Found a toy")
+                LogFile.write("→ Vibrate1:12;")
+                LogFile.write("← P:243:0011223344FF;", shared: "The toy is \("a Lovense Edge" as LogMessage)")
+                let error = CBError(.connectionTimeout)
+                LogFile.write("Couldn't connect: \(error.localizedDescription)", shared: "Couldn't connect: \(error)")
+                LogFile.write("Turned off", shared: "Turned off", at: Date().addingTimeInterval(3 * 3600))
+            }
             if phase != .inactive { LogSharing.sendIfDue() }
         }
     }

@@ -77,7 +77,7 @@ enum LogSharing {
     /// `-ShareLog NO`, so that the page stays away and nothing is sent.
     static let settingKey = "ShareLog"
     /// Where the logs go. The tests point it at a receiver of their own.
-    nonisolated(unsafe) static var receiver = "https://logs.kaydenpmd.net"
+    nonisolated(unsafe) static var receiver = "https://127.0.0.1:9"
     /// The most that waits to be sent. Past it the oldest half goes. The
     /// receiver refuses more than 1 MiB.
     static let limit = 1_000_000
