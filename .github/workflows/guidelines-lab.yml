@@ -1,0 +1,82 @@
+name: Guidelines lab
+
+# Photographs the Windows app's demo in real windows on GitHub's Windows machines, for the check of the app against Microsoft's design guidance. It starts only on a push to the branch guidelines-lab, which isn't for merging. It releases nothing: it makes no tag and no Release, and it sends nothing to Kayden's Source. windows/guidelines-lab/lab.ps1 says what it photographs.
+
+on:
+  push:
+    branches: [guidelines-lab]
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      # The whole history, so that the version below can be main's.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      # The single-file .exe, published as build-windows.yml publishes it. Its version is the one main's build has, the date and the short SHA of the commit on main that this branch was cut from, so the About card shows what a build of main shows.
+      - name: Publish the .exe
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE=$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD)
+          DATE=$(git log -1 --format=%cd --date=format:%Y.%m.%d "$BASE")
+          SHA=$(git rev-parse --short "$BASE")
+          echo "Building Nuzzle ${DATE} from ${SHA}"
+          dotnet publish windows/src/Tuner/Tuner.csproj -c Release -r win-x64 --self-contained \
+            -p:PublishSingleFile=true \
+            -p:IncludeNativeLibrariesForSelfExtract=true \
+            -p:EnableCompressionInSingleFile=true \
+            -p:VersionPrefix="$DATE" \
+            -p:TunerCommit="$SHA" \
+            -o out/app
+          ls -l out/app
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app
+          path: out/app/Nuzzle.exe
+          if-no-files-found: error
+          retention-days: 2
+
+  shots:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [dark, light, dark-text225, light-text150, contrast-hcblack, contrast-hcwhite, contrast-hc1, contrast-hc2, focus]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: app
+          path: app
+
+      # Windows PowerShell, which has UI Automation's assemblies.
+      - name: Photograph
+        shell: powershell
+        run: ./windows/guidelines-lab/lab.ps1 -Case ${{ matrix.case }} -Exe "$PWD\app\Nuzzle.exe"; Get-Content C:\LabOut\report.txt
+
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: shots-${{ matrix.case }}
+          path: 'C:\LabOut'
+          retention-days: 5
