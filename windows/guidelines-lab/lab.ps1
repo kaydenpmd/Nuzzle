@@ -232,6 +232,41 @@ function FocusOn($w, $name) {
 # The log's box is there only while the log is open, on screen or scrolled
 # out of view.
 function LogBox($w) { return Named $w "Log" ($CT::Edit) }
+# The lines that the log's box shows, by the first and the last, and how far
+# down its own text the box is.
+function LogTop($w) {
+    $e = LogBox $w; if (-not $e) { return "no box" }
+    try {
+        $ranges = $e.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern).GetVisibleRanges()
+        if (-not $ranges -or $ranges.Length -eq 0) { return "nothing in view" }
+        $lines = @($ranges[0].GetText(-1) -split "[`r`n]+" | Where-Object { $_.Trim() })
+        if ($lines.Count -eq 0) { return "no text in view" }
+        $at = ""
+        try {
+            $sc = $e.FindFirst($Tree::Subtree, (Prop ($AE::IsScrollPatternAvailableProperty) $true))
+            if ($sc) { $at = ", and the box is $([int]$sc.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern).Current.VerticalScrollPercent)% of the way down its text" }
+        } catch {}
+        return "$($lines.Count) lines from '$(Flat $lines[0])' to '$(Flat $lines[-1])'$at"
+    } catch { return "unreadable ($($_.Exception.Message))" }
+}
+# Tab, as a person presses it, until the keyboard is on the control with this
+# name and kind.
+function TabTo($name, $type, $max = 14) {
+    for ($i = 0; $i -le $max; $i++) {
+        try { $c = $AE::FocusedElement.Current; if ($c.Name -eq $name -and $c.ControlType.Id -eq $type.Id) { return $true } } catch {}
+        if ($i -lt $max) { Keys "{TAB}" 350 }
+    }
+    Say "FAIL Tab didn't reach '$name' in $max presses. The keyboard is on $(Focused)"; return $false
+}
+# Where the keyboard is at each of these times, in milliseconds from now.
+function Watch($what, $at) {
+    $from = Get-Date
+    foreach ($ms in $at) {
+        $wait = $ms - ((Get-Date) - $from).TotalMilliseconds
+        if ($wait -gt 0) { Start-Sleep -Milliseconds ([int]$wait) }
+        Say "$ms ms ${what}: the keyboard is on $(Focused)"
+    }
+}
 # Opens the log as the keyboard does, with Space on its row.
 function OpenLog($w) {
     Front $w
@@ -390,6 +425,41 @@ if ($Case -eq "focus") {
         $n = @(LogLines).Count; Keys " " 900
         Say "Space on Turn toy off. The keyboard is on $(Focused). What the app's log got:"; Shot "focus-after-turn-toy-off" $w; Since $n
         Start-Sleep 5; Say "five seconds later, the keyboard is on $(Focused)"; Dump $w "after Turn toy off"; Shot "focus-toy-back" $w
+    }
+    # The log from the keyboard alone. Wave first, so that the log gets lines
+    # all the time. In the first run the other cases put the keyboard on the
+    # Log row through UI Automation, and the keyboard was on Turn toy off in
+    # the next picture. So each thing the lab does here is followed by a watch
+    # of where the keyboard is.
+    ChooseWave $w; SetLevels $w
+    if (TabTo "Log" ($CT::Button)) {
+        Say "Tab reached the Log row: $(Focused)"; Shot "focus-log-row" $w
+        Keys " " 0; Watch "after Space on the Log row" @(300, 800, 1500, 2500, 4000)
+        if (LogBox $w) { Say "ok Space opened the log" } else { Say "FAIL Space didn't open the log" }
+        Shot "focus-log-open" $w
+        # A scroll that a program asks for, as an assistive program may. The
+        # page is at its top already, so nothing moves.
+        $s = Scroller $w; Say "the page is at $(PageAt $s)"; $s.P.SetScrollPercent(-1, 0)
+        Watch "after UI Automation scrolled the page to its top" @(300, 1000, 2000)
+        Shot "focus-after-a-program-scrolls" $w
+        # Into the log's box, and what the box shows before and after.
+        if (TabTo "Log" ($CT::Button)) {
+            Say "on the Log row again. The log's box shows $(LogTop $w)"
+            Keys "{TAB}" 700; Say "Tab from the Log row: the keyboard is on $(Focused). The log's box shows $(LogTop $w)"; Shot "focus-log-box" $w
+            Start-Sleep 2; Say "two seconds later the log's box shows $(LogTop $w)"; Shot "focus-log-box-two-seconds-later" $w
+            Keys "^{END}" 500; Say "Ctrl+End in the log's box. It shows $(LogTop $w)"
+            Start-Sleep 2; Say "two seconds later it shows $(LogTop $w)"; Shot "focus-log-box-after-ctrl-end" $w
+            Keys "{PGUP}" 600; Say "Page Up in the log's box. It shows $(LogTop $w). The page is at $(PageAt $s)"
+            Keys "{TAB}" 600; Say "Tab from the log's box: the keyboard is on $(Focused)"
+        }
+        # The same with the keyboard put on the Log row through UI Automation,
+        # as the other cases do it.
+        if (FocusOn $w "Log") {
+            Watch "after UI Automation put the keyboard on the Log row" @(300, 1500, 2500)
+            $s.P.SetScrollPercent(-1, 0)
+            Watch "after UI Automation scrolled the page to its top again" @(300, 1000, 2000)
+            Shot "focus-after-a-program-takes-the-keyboard-and-scrolls" $w
+        }
     }
     CloseApp $w $p; Finish; return
 }
