@@ -1,6 +1,6 @@
 # Nuzzle setup
 
-Nuzzle is a small remote for Lovense toys, with an iPhone app and a Windows app. Each app finds the toy over Bluetooth and sends it commands directly, in place of the Lovense app. Everything stays on the phone or the PC.
+Nuzzle is a small remote for Lovense toys, with an iPhone app and a Windows app. Each app finds the toy over Bluetooth and sends it commands directly, in place of the Lovense app. Nothing leaves the phone or the PC, except the App Analytics that you can choose to share on the iPhone ([README.md](README.md)).
 
 It has been tried with the Edge 2, which has two motors. With Linked motors off, Vibration 1 is its inner motor, and Vibration 2 its outer one. Other Lovense toys may work too, with a slider for each vibration motor.
 
@@ -76,6 +76,8 @@ The iPhone app's name is in these places:
 - `CFBundleDisplayName`, which the Home Screen shows and which can have spaces
 - `PRODUCT_BUNDLE_IDENTIFIER`
 - the log's file name and first line, in `ios/App/LogFile.swift`
+- `LogSharing.app` in the same file, for the App Analytics page and the first line of what's shared
+- the gray line under Share App Analytics, in `ios/App/Settings.bundle/Root.plist`
 
 Outside this repository, the iPhone app's name is in these places:
 
@@ -135,6 +137,8 @@ python checks/parity.py
 ```
 
 The first runs a Python model of the toy logic against the Buttplug project's own Lovense test cases and against the rules in `CLAUDE.md`. The second compares every table and timing in the Swift, the C# and the model. "Keeping the two apps in step" in `CLAUDE.md` has the rest.
+
+`bash checks/sharedlog/run.sh` needs Swift and runs on Linux. It checks what the iPhone app keeps for App Analytics, with the app's own files.
 
 ## Credit
 

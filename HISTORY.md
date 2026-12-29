@@ -599,3 +599,28 @@ In Nuzzle, number 14 changed what people see. iOS shows a plain screen while an 
 Number 7, Copy on the version, isn't in Nuzzle yet, because its Version row is only on the branch `app-analytics`.
 
 The owner answered "ship it all" at 12:35 AM on Dec 27, 2026, and 2026.12.27-dev (8597d8e) had it at 12:38 AM.
+
+## Dec 29, 2026: App Analytics on the iPhone made ready to release
+
+The owner answered a numbered list of open items that day. "9: yes" was to "The App Analytics page goes out in Albums and in Nuzzle, as Ammy has it.", and "7: yes" to "Nuzzle's shared log leaves out the time of day." The branch `app-analytics` has both.
+
+**The rebase.** The branch was 12 commits ahead of main and 2 behind. It starts from main at 0ce5fbe now, with 7 of the 12. Main already had two of them, the patterns as rows and a comment in `BlurStart.swift`, and the three merges went. The entries of Dec 26 name commits from before: 0aad3b5 is ce5f9d1 now, and df7add8 is 82b4a51.
+
+**Compared with Ammy's page** (Ammy's main at fb40f6c). The files that the apps share, `LogSharing.swift` and `AppAnalyticsPage.swift` among them, were the same, byte for byte. So the layout, the buttons, when the page comes and when a log is sent are Ammy's. The page in the Settings app differs only in the app's name. Nuzzle differs from Ammy on purpose in these places:
+
+- Its page has the sentence "What your toy was doing is never shared."
+- A line is shared only where the code gives words to share. Ammy shares its lines with the private parts taken out.
+- Its copy has no number, so that nobody can put its logs together into a record of when one person used a toy.
+- What it sends has no time of day.
+
+Ammy's page had one thing more, Copy on the version. It's in Nuzzle now, with Ammy's `copyMenu`: touch and hold the Version row, and Copy copies the whole version. That closes number 7 of the changes of Dec 26.
+
+**The time of day.** What Nuzzle keeps for the receiver had the date and the clock time on each line. Now a line starts with the time since Nuzzle was opened, such as `+00:12:05.250`, and a run's first line ends in the date it started. The count comes from the clock times of the log's own lines, and it never goes below zero when the iPhone's clock is set back. Nuzzle's own log keeps its full times.
+
+**What the receiver still has.** The receiver, `logs/worker.js` in kaydenpmd/apps, names each log by the time it came. The script that brings it to the owner's PC puts that time in the file's name too. A log's last count and the time it came give about the time Nuzzle was opened. To leave that out, the receiver would name Nuzzle's logs by their date and a random part. It would round the 30 days before it deletes a log to whole days. The script would fetch a log only after its day is over. That's proposed to the owner and isn't built. Another question for the owner is whether the first line still needs the offset from UTC, since the lines don't have clock times now.
+
+**Checks.** `checks/sharedlog` is new. It runs the app's own `LogFile.swift`, `LogMessage.swift` and `LogSharing.swift` on Linux and reads what they keep for the receiver. Its 12 checks pass, and with the clock times put back, two of them fail. GitHub's Checks workflow runs it with the others. Ammy's `tests/log-sharing` passes with the changed `LogSharing.swift`. SwiftUI Pro and Swift Concurrency Pro found nothing to fix in the branch's Swift, and it builds in the PC's Ubuntu without a warning. No text on the iPhone's screen shows an error's own message, so the rulebook's rule of Dec 27, 2026, on errors holds.
+
+**Seen in simulators** with iOS 27.2, in dark mode, on an iPhone SE, an iPhone 18 Pro and an 11-inch iPad Air (run 52619194044, on the branch `app-analytics-lab`, which never goes to main). On the iPhone SE the page is Ammy's, pixel for pixel, outside the text between the title and the buttons. On the iPad it fills Nuzzle's window. At the largest regular text size on the iPhone SE, the last line of the text rests on the edge of the buttons, where it's a little blurred until the page is scrolled, because Nuzzle's text is a sentence longer than Ammy's. After Share with Kayden the outbox had the run's first line with the date, and lines such as `+00:00:23.530  Found a toy`, where Nuzzle's own log had the clock times. The lab's build sends to an address that doesn't answer, so the log waited for the next try. Copy put the whole version on the pasteboard on all three.
+
+The test then stopped in the Settings app, whose list of apps was empty in the simulators. So the switch there was last seen on Dec 26, on the same page. Nobody has seen any of this on a real iPhone. A simulator has no Bluetooth to ask about, so whether iOS's question waits for the page isn't seen yet.

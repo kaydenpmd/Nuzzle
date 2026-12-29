@@ -10,4 +10,4 @@ The iPhone app needs iOS 17 or later. To install it with AltStore or SideStore, 
 
 ## App Analytics
 
-The iPhone app asks once, on a screen of its own, whether it can share app activity and errors with Kayden, its developer, who uses them to find and fix problems. What it sends says when Nuzzle connected and disconnected, your toy's model, and what went wrong, with the versions of Nuzzle and of iOS, the model of your iPhone, and the offset from UTC. It never says what your toy was doing. To change your answer, use **Share App Analytics** on Nuzzle's page in the Settings app.
+The iPhone app asks once, on a screen of its own, whether it can share app activity and errors with Kayden, its developer, who uses them to find and fix problems. What it sends says when Nuzzle connected and disconnected, your toy's model, and what went wrong, with the date, the versions of Nuzzle and of iOS, the model of your iPhone, and the offset from UTC. It counts time from when you opened Nuzzle and leaves out the time of day. It never says what your toy was doing. To change your answer, use **Share App Analytics** on Nuzzle's page in the Settings app.
