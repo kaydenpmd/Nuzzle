@@ -142,7 +142,7 @@ The first runs a Python model of the toy logic against the Buttplug project's ow
 
 ## Credit
 
-Everything known here about the Lovense protocol comes from the [Buttplug](https://buttplug.io) project: its [protocol notes](https://buttplug.io/stpihkal/protocols/lovense/), its device configuration and its tests. Claude wrote Nuzzle's code from these sources without copying any of Buttplug's code. For a controller that works with many brands, use Buttplug's Intiface Central.
+Everything known here about the Lovense protocol comes from the [Buttplug](https://buttplug.io) project: its [protocol notes](https://buttplug.io/stpihkal/protocols/lovense/), its device configuration and its tests. Claude wrote Nuzzle's code from these sources without copying any of Buttplug's code. The test data in `checks/buttplug_cases.py` comes from Buttplug's tests and device list, under [Buttplug's license](checks/Buttplug-LICENSE.txt). For a controller that works with many brands, use Buttplug's Intiface Central.
 
 The order of the Windows Bluetooth calls follows the Windows backend of [bleak](https://github.com/hbldh/bleak), which Claude read for it without copying its code.
 

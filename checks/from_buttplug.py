@@ -144,6 +144,8 @@ def main(root):
         '"""What the Buttplug project says a Lovense client must do.\n\n'
         "Written by checks/from_buttplug.py; don't edit it by hand.\n"
         f"From Buttplug commit {commit}.\n"
+        "Buttplug is Copyright (c) 2016-2023, Nonpolynomial Labs, LLC, and\n"
+        "checks/Buttplug-LICENSE.txt has its license.\n"
         '"""\n\n'
         f"COMMIT = {commit!r}\n\n"
         "# Each case: the writes a correct client makes while starting up, what the\n"

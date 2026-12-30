@@ -2,6 +2,8 @@
 
 Written by checks/from_buttplug.py; don't edit it by hand.
 From Buttplug commit 179b0d9, 3 Oct 2026.
+Buttplug is Copyright (c) 2016-2023, Nonpolynomial Labs, LLC, and
+checks/Buttplug-LICENSE.txt has its license.
 """
 
 COMMIT = '179b0d9, 3 Oct 2026'
