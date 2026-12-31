@@ -32,10 +32,11 @@ struct ContentView: View {
                     .copyMenu(Bundle.main.displayVersion, for: "the version")
             }
         }
-        // The large title, as Ammy's main screen has its name, since Dec 22,
-        // 2026, when the owner asked for it: "add a title to the top of
-        // nuzzle on ios btw".
-        .navigationTitle("Nuzzle")
+        // No title, since Dec 30, 2026, when the owner had the app's name
+        // taken out of all three apps. Apple's Toolbars page says not to title
+        // a window with the app's name, and that the title area can stay
+        // empty.
+        .modifier(UntitledPageTop())
         // Magic Tap, VoiceOver's two-finger double tap, stops the toy. With no
         // toy ready it changes nothing, because the pump writes nothing then.
         // Each page of the stack has its own, because each page is in a
@@ -441,9 +442,13 @@ struct LevelSlider: View {
     /// The value as the screen shows it and as VoiceOver says it.
     let shown: Text
     let spoken: String
-    /// Where a finger holds the thumb, between steps, or nil while no finger
-    /// does.
-    @State private var held: Double?
+    /// Where a finger has the thumb, between steps, and the level that came
+    /// of it, or nil while that's being set.
+    private struct Hold {
+        let position: Double
+        var level: Double?
+    }
+    @State private var held: Hold?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -458,9 +463,12 @@ struct LevelSlider: View {
             // slider would say what share of its range it is at.
             .accessibilityHidden(true)
             Slider(value: thumb, in: range, onEditingChanged: { editing in
-                // The finger has lifted, so the thumb slides to the step.
+                // The finger has lifted, so the thumb slides to the step. iOS
+                // 26 can send the finger's last value right after this, as a
+                // new drag whose end it never gives. So the hold ends after
+                // that value.
                 if !editing {
-                    withAnimation { held = nil }
+                    Task { withAnimation { held = nil } }
                 }
             })
             .accessibilityLabel(title)
@@ -484,16 +492,24 @@ struct LevelSlider: View {
     /// The thumb: where the finger holds it, or else at `level`. Moving it
     /// moves `level` to the nearest step. The body reads `held` here, so that
     /// a new hold redraws the slider.
+    ///
+    /// A hold counts only while `level` is still the one that came of it. So
+    /// Stop takes the thumb to 0 even where iOS hasn't said that the finger
+    /// has lifted, and the next drag starts from there.
     private var thumb: Binding<Double> {
-        let position = held ?? level
+        let position = if let held, held.level == nil || held.level == level { held.position } else { level }
         return Binding {
             position
         } set: { value in
-            held = value
+            // The place goes first. SwiftUI draws the slider for each of the
+            // two changes, and the new level with the old place would put the
+            // thumb on the step for a moment.
+            held = Hold(position: value)
             let nearest = range.lowerBound + ((value - range.lowerBound) / step).rounded() * step
             if nearest != level {
                 level = nearest
             }
+            held?.level = level
         }
     }
 }
@@ -655,11 +671,11 @@ private struct StopBar<Background: ShapeStyle>: ViewModifier {
 
 /// The main screen's navigation stack, with Stop over the foot of the screen
 /// while a toy is ready, so it stays on screen while the list scrolls. From
-/// iOS 26 Stop is a bar on the stack. On the list, a `safeAreaBar` makes the
-/// large title jump as it collapses: in Ammy's lab of Nov 2, 2026, the list
-/// leapt 52 pt ahead of the finger in one frame on iOS 26.5 (Ammy's
-/// HISTORY.md). The bar stays where it is while the log's page slides in
-/// over the list. The stack's bar doesn't give its room to the pages inside
+/// iOS 26 Stop is a bar on the stack, which stays where it is while the log's
+/// page slides in over the list. It went there for the large title, which a
+/// `safeAreaBar` on the list made jump as it collapsed (Ammy's HISTORY.md,
+/// Nov 2, 2026). The list has had no title since Dec 30, 2026.
+/// The stack's bar doesn't give its room to the pages inside
 /// the stack (FB23732628), so each page gets the bar's height in UIKit's own
 /// safe area, from `BarRoom`, as Ammy's main screen does. The list takes it
 /// as it takes the home indicator's, and the list's usual room below the
@@ -668,8 +684,7 @@ private struct StopBar<Background: ShapeStyle>: ViewModifier {
 /// height as `safeAreaPadding`, which changes SwiftUI's layout and not
 /// UIKit's safe area, so Picture in Picture could cover Stop, as it covered
 /// Ammy's bar (Ammy's HISTORY.md, Nov 18, 2026). Before iOS 26 the bar is the
-/// list's, from `stopBar`, because `safeAreaInset` doesn't make the title
-/// jump.
+/// list's, from `stopBar`.
 private struct StopBarStack: ViewModifier {
     let actions: BarActions?
     /// Stop's height, measured while it shows.

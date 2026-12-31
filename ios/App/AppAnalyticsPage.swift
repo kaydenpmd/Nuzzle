@@ -36,6 +36,7 @@ struct AppAnalyticsPage: View {
 
     var body: some View {
         page
+            .modifier(UntitledPageTop(coversScreen: true))
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
             .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { safeArea = $0 }
             .task {

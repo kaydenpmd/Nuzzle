@@ -626,3 +626,56 @@ Ammy's page had one thing more, Copy on the version. It's in Nuzzle now, with Am
 The test then stopped in the Settings app, whose list of apps was empty in the simulators. So the switch there was last seen on Dec 26, on the same page. Nobody has seen any of this on a real iPhone. A simulator has no Bluetooth to ask about, so whether iOS's question waits for the page isn't seen yet.
 
 **The release and the license.** That evening the Everything session read the diff and the labs' pictures and released the branch as 2026.12.29-dev. With it came GPL-3.0, which the owner chose the same day: "i want gpl-3.0 i think for everything. use kaydenpmd, and then my government name where necessary". The check before that found one gap. `checks/buttplug_cases.py` holds data from Buttplug's tests and device list, and Buttplug's BSD license asks that its notice goes with it. The notice was missing, and it's in `checks/Buttplug-LICENSE.txt` now. The Windows app's libraries are under the MIT license or Microsoft's own terms, which let an app ship them.
+
+## Dec 30, 2026: the iPhone app has no title
+
+On Dec 30, 2026, the owner had Ammy's name taken off its main screen. Apple's Toolbars page says "Don’t title windows with your app name", and that the title area can stay empty where a title isn't needed. Nuzzle's large title was the owner's own request of Dec 22, 2026, so Claude asked, and the answer was: "take it out. same for albums right now".
+
+**What changed.** The list has no `.navigationTitle`, so iOS draws no bar above it. That leaves two things to do, and `UntitledPageTop.swift`, the same file as Ammy's and Albums', does both. On iOS 26 the rows would run sharp under the clock, and in an iPad's window the window's buttons would cover the first row. The App Analytics page never had a bar and had both faults, so it has the same modifier. Behind a window's buttons the rows are blurred too, on iPadOS 27 in a strip with a line under it, as in Settings. Ammy's HISTORY.md, Dec 30, 2026, has the measurements. Before iOS 26 the modifier does nothing.
+
+**The bar with Stop stays on the stack.** It went there on Dec 22, 2026, because on the list it made the large title jump. There's no title to jump now, and on the stack Stop still stays where it is while the Log page slides in.
+
+**Seen in simulators**, on branches of kaydenpmd/Ammy that never go to main. The main screen, the Log page and the App Analytics page were right on an iPhone SE (3rd generation) and an iPhone 17 Pro with iOS 26.5, an iPhone 18 Pro with iOS 27.2 (run 52854094743), an SE with iOS 27.2 (run 52865060586) and an iPhone 16 Pro with iOS 18.6 (run 52856251263), where the modifier does nothing. They were also right on an iPad Pro 11-inch with iPadOS 26.5 (run 52854094743) and 27.2 (run 52870111115), and in a small window there (run 52874221139).
+
+## Dec 30, 2026: after Stop, a slider's thumb is at 0
+
+The labs for turning sideways showed a slider's thumb that stayed at its old level after Stop, while the number said 0 and the toy had stopped. The released app, 2026.12.29-dev, does it upright too. The toy never starts by itself then. But a drag of that thumb sends the old level at once.
+
+**Why.** Since 2026.12.23-dev `LevelSlider` keeps the place where the finger has the thumb, between steps. It let go of that place when iOS said that the drag had ended, and iOS doesn't always say so. In 46 of 129 lifts on iOS 26.5, it said that the drag had ended, then that one had begun, and then sent one last value, all within 3 ms. It never said that this second drag ended. On iOS 27.2 it said nothing at the end of about half the drags. So the app believed that a finger still had the thumb, and drew the thumb there whatever the level was. Up to 2026.12.17.2-dev the slider was SwiftUI's own stepped one, and the app gave it only the level. So the fault is in every release from 2026.12.23-dev to 2026.12.29-dev.
+
+**What a touch of that thumb sent.** Run 52871151387 in kaydenpmd/Albums, whose branch `albums-lab` never goes to main, had the release's code with log lines on an iPhone SE with iOS 26.5. The thumb stayed in 16 of 30 tries. A tap on it, 3 tries, and a long press, 5 tries, didn't send a level, and the thumb went to 0. A drag of it, 4 tries, sent the old level at once, such as 13 of 20 three seconds after Stop.
+
+**The fix** has two parts. The slider lets go of the thumb after that last value. The thumb then slides to its step after those lifts too. And the finger's place counts only while the level is still the one it gave, so Stop, Turn Off and a lost toy take the thumb to 0 whatever iOS says. The place is set before the level. SwiftUI draws the slider for each of the two changes, and in the first form of the fix the new level with the old place put the thumb up to half a step off the finger for a moment.
+
+**Tested** with the app's own pretend toy in simulators. A finger lifts in one of several ways, then comes Stop, Turn Off, or a toy that disconnects and comes back. Then one finger drags at the thumb's old place, and another drags the thumb.
+
+| iOS | iPhone | Build | Run | The thumb stayed | A drag at its old place sent a level |
+|---|---|---|---|---|---|
+| 18.6 | SE | 2026.12.29-dev | 52887269625 | 0 of 3 | 0 of 3 |
+| 18.6 | SE | the fix | 52887269625 | 0 of 17 | 0 of 17 |
+| 26.5 | SE | 2026.12.29-dev | 52880956907 | 4 of 17 | 4 of 17 |
+| 26.5 | SE | the fix | 52887269614 | 0 of 17 | 0 of 17 |
+| 26.5 | 17 Pro Max | the fix | 52887269614 | 0 of 16 | 0 of 16 |
+| 27.2 | SE | 2026.12.29-dev | 52881401065 | 8 of 16 | 8 of 16 |
+| 27.2 | SE | the fix's first form | 52881401065 | 0 of 17 | 0 of 17 |
+| 27.2 | SE | the fix | 52895072368 | 0 of 15 | 0 of 15 |
+
+The value after the end came in 16 of the fix's 33 lifts on iOS 26.5, and the thumb went to 0 after each. iOS 27.2 left the end out in 12 of the first form's 17 lifts and in 2 of the fix's 15, and the thumb went to 0 after each of those too. The last run has 15 tries, because the simulator didn't close the app after them. iOS 18.6 gave an end for every drag, so the fault is one of iOS 26 and 27.
+
+**A normal drag is as it was.** Slow, usual and fast drags there and back, and drags of the strokes' Top and Bottom, ran in the same labs. A slow drag gave every level in order, and the toy got each one. The last value of every drag gave the final level. In its final form the fix drew the thumb at the finger's place in every frame but one, where it was 1 pt off (Top, on the Pro Max). Three of its drags on the SE with iOS 26.5 can't be read, because the app's log came late on that slow Mac.
+
+**What stays as it was.** On iOS 27.2 the thumb rests where the finger lifted when iOS leaves the end out, up to half a step from its own step, until the next touch. The level is right. And a finger that's still on the slider when the toy goes and comes back takes the level along with its next move, on iOS 26.5 and 27.2 alike. A finger that rests there while another one presses Stop may do the same. That isn't tested.
+
+**The other apps.** On Android the thumb follows the finger while Material's own `isDragging` is true (`SteppedSlider` in `PageKit.kt`). By Material's code, that ends whenever a drag stops or is canceled. The Windows app leaves the thumb to WinUI's own slider and has no state like this one. All of that comes from reading the code, and no lab has tried it.
+
+## Dec 30, 2026: the iPhone app's icon in layers
+
+Ammy's, Albums' and Nuzzle's icons are made of layers now, as Apple prefers. The owner said yes to that on Dec 29, 2026, and wanted to see each one first. They saw them beside the old ones on Dec 30, 2026, and wrote the next day: "ship new icons too". Ammy's HISTORY.md, the same date, has the reasons and the runs.
+
+`ios/App/AppIcon.icon` is an Icon Composer document with one SVG for the shape in the corner and one for each ripple. The drawing is the same. The three pictures that were in the asset catalog are gone.
+
+**White in Clear and Tinted.** The shape and the ripples were gray there, because iOS makes a gray of the dark icon's pink. Apple asks for a white main part in those two looks (WWDC25, session 361), and its own apps have one. So the figure is white there now, as it is in the light icon.
+
+**iOS 17 and 18 get pictures that Xcode draws from the layers.** On an iPhone SE (3rd generation) with iOS 18.6, the dark icon has a light rim that is thicker at the corners, because Xcode draws it for the rounder icons of iOS 26 (run 52893634531). An icon set beside the layered icon doesn't change that, because Xcode uses the layered one alone.
+
+**The Windows icon is the same file.** `make_windows_icon.py` takes the corner's shape from `app_icon.py` now, and it still writes the same bytes. The site's `nuzzle-icon.png` is the same too.

@@ -55,7 +55,7 @@ targets:
         # Keep this once the app is installed. iOS treats a changed bundle ID
         # as a different app.
         PRODUCT_BUNDLE_IDENTIFIER: com.local.nuzzle
-        # App/Assets.xcassets. scripts/make_icon.py draws its three icons.
+        # App/AppIcon.icon, which scripts/make_icon.py writes.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # Placeholders for a build made outside CI. Since Dec 17, 2026, no
         # human sets a version. build-ipa.yml makes it from the date of the

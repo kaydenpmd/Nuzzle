@@ -1,18 +1,15 @@
 """App icon: a solid shape in the lower-left corner with three ripples spreading from it toward the upper right. The owner drew the idea on Dec 11, 2026, and picked this version of it. White on a pink gradient, and pink on the system's own dark background for dark mode.
 
-    python scripts/make_icon.py ios/App/Assets.xcassets/AppIcon.appiconset
+    python scripts/make_icon.py ios/App/AppIcon.icon nuzzle-icon.png
 
-writes AppIcon.png, AppIcon-Dark.png and AppIcon-Tinted.png. Needs Pillow. The other platforms' icon scripts draw with this one's functions. The other versions the owner saw, and the scripts that drew them, are in the design library, apple/ios-app-icons/nuzzle-icon-2026-12-11/."""
+writes the document that Xcode makes the iPhone app's icon from, and the light icon as a picture for Kayden's Source. app_icon.py says more about both. The other platforms' icon scripts draw with this one's functions. The other versions the owner saw, and the scripts that drew them, are in the design library, apple/ios-app-icons/nuzzle-icon-2026-12-11/."""
 import math
 import sys
-from pathlib import Path
-from PIL import Image, ImageCms, ImageDraw
+from PIL import Image, ImageDraw
+from app_icon import S, gradient, save_picture, shape, write_document
 
-S = 1024
 SS = 4  # supersample for smooth edges
 W = S * SS
-# Says in each file that its colors are sRGB, which is how iOS reads them.
-SRGB = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
 
 # Every curve is an arc around this point, just outside the lower-left corner.
 CX, CY = -120.0, 1144.0
@@ -27,12 +24,8 @@ RIPPLES, RIPPLE_WIDTH = 3, 20
 LIGHT_BACKGROUND = ((255, 128, 176), (234, 62, 128))  # top, bottom
 LIGHT_FIGURE = (255, 255, 255)
 DARK_FIGURE = (255, 112, 164)
-# Albums' tinted background: the system turns this icon's grays into the tint the person picked.
-TINTED_BACKGROUND = ((40, 40, 44), (6, 6, 8))
-
-
-def lerp(a, b, t):
-    return tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(3))
+# Ammy's and Albums' white. The dark icon's pink is a middle gray in Clear and Tinted, where Apple asks for a white main part.
+MONO_FIGURE = (250, 250, 252)
 
 
 def point(k, th, step=STEP):
@@ -68,28 +61,25 @@ def figure(w=W, ripples=RIPPLES, width=RIPPLE_WIDTH, step=STEP, ends=(-30, 120))
 
 
 def picture(background, color, mask):
-    """The figure in color on background, as big as the mask. background is a (top, bottom) gradient, or None for the dark icon, whose background Apple asks to be transparent so the system's own shows through (design library, apple/ios-app-icons/NOTES.md). No icon has a shadow, because Apple's icon guidance says not to bake one in."""
-    w = mask.width
-    # The dark icon starts transparent black, as Albums' and Ammy's do. Pillow scales an RGBA image with premultiplied alpha, so the black doesn't darken the figure's edges.
-    img = Image.new("RGB" if background else "RGBA", (w, w))
-    if background:
-        d = ImageDraw.Draw(img)
-        for y in range(w):
-            d.line([(0, y), (w, y)], fill=lerp(*background, y / (w - 1)))
+    """The figure in color on a (top, bottom) gradient, as big as the mask."""
+    img = gradient(background, mask.width)
     img.paste(color, mask=mask)
     return img
 
 
-def icon(background, color, mask, out, grayscale=False):
-    img = picture(background, color, mask).resize((S, S), Image.LANCZOS)
-    if grayscale:
-        img = img.convert("L").convert("RGB")
-    img.save(out, icc_profile=SRGB)
+def outline(k, offset=0.0):
+    """Curve k in the icon's units, moved outward by offset."""
+    points = (point(k, -30 + 150 * i / 300) for i in range(301))
+    return [(CX + x * (1 + offset / math.hypot(x, y)), CY - y * (1 + offset / math.hypot(x, y))) for x, y in points]
+
+
+def drawn(name, points):
+    # The curves run on past the icon's edge, so each picture is 200 units wider on every side.
+    return shape(name, points, LIGHT_FIGURE, DARK_FIGURE, MONO_FIGURE, side=S + 400)
 
 
 if __name__ == "__main__":
-    folder = Path(sys.argv[1])
-    mask = figure()
-    icon(LIGHT_BACKGROUND, LIGHT_FIGURE, mask, folder / "AppIcon.png")
-    icon(None, DARK_FIGURE, mask, folder / "AppIcon-Dark.png")
-    icon(TINTED_BACKGROUND, DARK_FIGURE, mask, folder / "AppIcon-Tinted.png", grayscale=True)
+    half = RIPPLE_WIDTH / 2
+    ripples = [drawn(f"ripple-{k}", outline(k, half) + outline(k, -half)[::-1]) for k in range(1, RIPPLES + 1)]
+    write_document(sys.argv[1], LIGHT_BACKGROUND, [("Shape", [drawn("shape", [(CX, CY)] + outline(0))]), ("Ripples", ripples)])
+    save_picture(picture(LIGHT_BACKGROUND, LIGHT_FIGURE, figure()), sys.argv[2])

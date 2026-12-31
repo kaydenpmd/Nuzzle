@@ -2,7 +2,7 @@
 
     python scripts/make_windows_icon.py windows/src/Tuner/Assets/nuzzle.ico
 
-Needs Pillow and numpy. The owner said yes to this drawing on Dec 22, 2026. The pictures they saw, and how the corner was fitted, are in the design library, cross-platform/app-icons-windows-android/. squircle_corner and the .ico writer are Issun's, from its tools/make_icon.py."""
+Needs Pillow and numpy. The owner said yes to this drawing on Dec 22, 2026. The pictures they saw, and how the corner was fitted, are in the design library, cross-platform/app-icons-windows-android/. The .ico writer is Issun's, from its tools/make_icon.py."""
 import io
 import math
 import struct
@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
+from app_icon import squircle_corner
 from make_icon import LIGHT_BACKGROUND, LIGHT_FIGURE, RIPPLE_WIDTH, S, STEP, figure, picture
 
 # Issun's sizes: every one in Microsoft's table of what Windows 11 shows at each display scale, 42 for the taskbar at 175%, and 128.
@@ -28,41 +29,6 @@ def plan(px):
     if px < 48:
         return 3, 1.2, STEP
     return 3, max(1.35, RIPPLE_WIDTH / S * px), STEP
-
-
-def bezier(p0, p1, p2, p3, n=48):
-    pts = []
-    for i in range(n + 1):
-        t = i / n
-        mt = 1 - t
-        pts.append(tuple(mt**3 * p0[k] + 3 * mt**2 * t * p1[k] + 3 * mt * t**2 * p2[k] + t**3 * p3[k] for k in range(2)))
-    return pts
-
-
-def squircle_corner(R, smoothing, budget):
-    """Figma's corner smoothing, as figma-squircle implements it (after Figma's "Desperately seeking squircles"): one corner, from the top edge to the right edge, in coordinates relative to the corner point (x left is negative)."""
-    p = (1 + smoothing) * R
-    if p > budget:
-        smoothing = min(smoothing, budget / R - 1)
-        p = min(p, budget)
-    arc_measure = 90 * (1 - smoothing)
-    arc_len = math.sin(math.radians(arc_measure / 2)) * R * math.sqrt(2)
-    alpha = (90 - arc_measure) / 2
-    p3p4 = R * math.tan(math.radians(alpha / 2))
-    beta = 45 * smoothing
-    c = p3p4 * math.cos(math.radians(beta))
-    d = c * math.tan(math.radians(beta))
-    b = (p - arc_len - c - d) / 3
-    a = 2 * b
-    pts = bezier((-p, 0), (-p + a, 0), (-p + a + b, 0), (-p + a + b + c, d))
-    cx, cy = -R, R
-    t0, t1 = -45 - arc_measure / 2, -45 + arc_measure / 2
-    for i in range(1, 48):
-        t = math.radians(t0 + (t1 - t0) * i / 48)
-        pts.append((cx + R * math.cos(t), cy + R * math.sin(t)))
-    q0 = (-p + a + b + c + arc_len, d + arc_len)
-    pts += bezier(q0, (q0[0] + d, q0[1] + c), (q0[0] + d, q0[1] + b + c), (q0[0] + d, q0[1] + a + b + c))
-    return pts
 
 
 def squircle(w):
