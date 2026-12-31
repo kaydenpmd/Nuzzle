@@ -679,3 +679,7 @@ Ammy's, Albums' and Nuzzle's icons are made of layers now, as Apple prefers. The
 **iOS 17 and 18 get pictures that Xcode draws from the layers.** On an iPhone SE (3rd generation) with iOS 18.6, the dark icon has a light rim that is thicker at the corners, because Xcode draws it for the rounder icons of iOS 26 (run 52893634531). An icon set beside the layered icon doesn't change that, because Xcode uses the layered one alone.
 
 **The Windows icon is the same file.** `make_windows_icon.py` takes the corner's shape from `app_icon.py` now, and it still writes the same bytes. The site's `nuzzle-icon.png` is the same too.
+
+## Dec 31, 2026: the site's iPhone pictures of 2026.12.31-dev
+
+Since 2:40 AM, the five iPhone pictures on apps.kaydenpmd.net are of 2026.12.31-dev (62bdbd9, run 52919381305), without the app's name at the top. The Windows and Android pictures stay.
