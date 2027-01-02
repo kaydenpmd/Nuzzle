@@ -680,6 +680,45 @@ Ammy's, Albums' and Nuzzle's icons are made of layers now, as Apple prefers. The
 
 **The Windows icon is the same file.** `make_windows_icon.py` takes the corner's shape from `app_icon.py` now, and it still writes the same bytes. The site's `nuzzle-icon.png` is the same too.
 
+## Dec 30, 2026: Nuzzle turns sideways on an iPhone
+
+On Dec 29, 2026, the owner said yes to "Ammy, Albums and Nuzzle turn sideways, as most of Apple's iPhone apps do", which the check of Dec 26 against Apple's guidelines had left for them. Of the 19 Apple iPhone apps in iOS 27.2's simulator, 16 turn to both sides, and none turns upside down on an iPhone with Face ID. So `ios/project.yml` gives upright and both sides. The labs ran in kaydenpmd/Albums, on its branch `albums-lab`, which never goes to main. They used the app's own pretend toys, on an iPhone SE (3rd generation) and the largest iPhone of each iOS.
+
+**What a turn does to a toy that runs.** The rule for this work was that Stop is on the screen at all times and that a turn never sends the toy a value. The first lab had the setting alone, on iOS 27.2 (run 52822229739). It turned each phone 40 times, ten of them each for a steady level, Pulse, strokes and a stopped toy. Stop was in reach after every turn. The steady level and the stopped toy didn't get a command. Pulse and the strokes sent their own commands and nothing else. Two of 42 beats of Pulse came late while the screen turned, by 0.4 and 0.1 seconds, and the ones after them were on time.
+
+**A finger on a slider.** The same lab pressed the Vibration slider while the phone turned. The turn moved the slider from under the finger, and the level went to wherever the finger then was, from 9 to 4 on the SE and to 5 and 6 on the Pro Max. From a side to upright it could have gone up in the same way. Trusting SwiftUI's `onEditingChanged` to leave that finger out failed twice in later labs. In the first form the level went from 9 to 0 as a finger lifted after a turn that began on a side (iOS 27.2, run 52847498351). In the second a value that came 46 ms after the lift did the same, and the next finger's whole drag was left out (iOS 26.5, run 52881200354). So `SliderTouches` gets the fingers from UIKit's touches, in a gesture recognizer on the window that never recognizes anything. After a turn, after Stop or Turn Off and after the toy has gone and come back, a finger that's still on a slider moves nothing until it lifts and touches the slider again. The direction comes from the window (`effectiveGeometry.interfaceOrientation`), because SwiftUI's size classes are the same on both sides.
+
+**The buttons.** On an iPhone's side Stop and Turn Off are at most 326 pt wide and in the middle, as Ammy's buttons are, because iOS's own wide button is that wide there. They were 591 pt wide on an SE with the setting alone. At the accessibility text sizes the two are side by side there and span the gaps, because a stack would take 248 of an SE's 375 pt. Ammy's HISTORY.md, that date, says where Apple's button was measured.
+
+**Where the bar starts.** With the page at its top, an SE's side has the first slider right over Stop. iOS 26 doesn't give the page a touch from the bar's top down, and the bar had iOS's own 16 pt over its buttons. So on iOS 26.5 one of six drags moved the slider there (run 52891738184). With 8 pt a drag through the thumb's middle worked, and one through its lower half didn't. With no room over the buttons all six did, and again in run 52896365604. So the bar starts at its buttons on an iPhone's side, in Ammy too. The page then ends about 20 pt over Stop, where it was 36. A drag that starts beside the buttons still doesn't scroll the page on iOS 26, for the same reason. On iOS 27.2 it does.
+
+**iOS 17 and 18.** The bar has the page's own background there. On a side it was only as wide as the buttons, so it was a box in the middle, and the rows showed on both sides of it (iOS 18.6, run 52896988558). It spans the page now, as it does upright. The pictures of an SE and an iPhone 16 Pro Max with iOS 18.6 are right since then (runs 52901828604 and 52905192033). iOS 17 isn't tested.
+
+**The finished build in the labs.** It ran on iOS 18.6 (runs 52901828604 and 52905192033), on iOS 26.5 (runs 52901828543 and 52915539407) and on iOS 27.2 (runs 52901915919 and 52934432061), on an iPhone SE and the largest iPhone of each. The slider's part on iOS 18.6 and 26.5 ran with earlier commits of the branch that have the same slider code (runs 52896988558, 52890958602, 52891738184 and 52896365604).
+
+- Stop was in reach after all 240 turns, 80 on each iOS. A steady level and a stopped toy didn't get a command, except the battery question that Nuzzle asks by itself. Pulse and strokes sent only their own.
+- A finger held a slider over a turn 44 times, and the level didn't change. iOS gave the app up to 59 values after the turn, and none of them reached the toy. The next touch moved the slider every time.
+- A finger lifted from a slider while the toy stopped or disconnected 123 times. The thumb was at 0 after each, and a touch at its old place didn't do anything.
+- The release's fix, fa5afb6, ran on an iPhone 18 Pro Max with iOS 27.2 too, which its own table lacks (run 52901915919). The thumb stayed in 0 of 17 tries, and iOS left out the end of 11 of those drags. A finger that rested on a slider while the toy was away took the level along with its next move there as well, 2 of 2 times. On this branch it doesn't.
+- A page keeps its place over a turn. Every page fits on both sides, on iOS 26.5 and 27.2 at the largest text size too. On iOS 26.5 many of the tests' drags started on the buttons and didn't scroll, so those pictures never showed the rest of a page. Run 52965145783 showed it, with five other pretend toys and at the largest text size, on an SE and an iPhone 17 Pro Max. Each page scrolls to its end there, and Stop is on the screen in every picture.
+- Upright, the pictures from before and after are the same to the pixel on iOS 26.5, 42 of 42. On iOS 18.6 43 of 47 are, and on an SE with iOS 27.2 7 of 10. Six of the others are the log's pages, whose entries have other times. In the last one, on iOS 27.2, the slider's thumb is 1 pt to the side. It settles at its level after every lift now, also where iOS leaves out the end of a drag.
+
+iPhone Duo isn't tested, because the simulators on GitHub's Macs can't make one with iOS 27.2. By Apple's Tech Talk 111461 its outer display has the size classes of other iPhones, upright and on its side, and its inner display has an iPad's.
+
 ## Dec 31, 2026: the site's iPhone pictures of 2026.12.31-dev
 
 Since 2:40 AM, the five iPhone pictures on apps.kaydenpmd.net are of 2026.12.31-dev (62bdbd9, run 52919381305), without the app's name at the top. The Windows and Android pictures stay.
+
+## Dec 31, 2026: no broken words in the first row at the accessibility text sizes
+
+A word of Ammy's Status row broke in two at the largest text size on an iPhone SE, so Claude looked at Nuzzle's first row, which also has a spinner. In a simulator of an iPhone SE with iOS 26.5 it said "Look-ing for a toy" and "Con-nect-ing to Love-nse Edge". The released versions do that too, since the spinner came on Dec 23, 2026.
+
+At the accessibility text sizes the words now come first, and the symbol and the spinner share a line below them. Apple's Typography page suggests that at large sizes, a stacked layout with the text above secondary items, such as glyphs. The first try had the symbol above the words and the spinner below, which isn't Apple's order. An iPhone on its side has the room, and keeps the row as it was.
+
+iOS's own apps do it another way. In the Settings app of iOS 26.5 at the largest text size, a row's icon stays beside its words, which break ("Gener-al", "Ac-count"), and the General page starts with its icon above the words.
+
+A simulator can't be in these states. The lab's build takes them from a launch argument (`-labLink`, never merged). The pictures are of the four states without a toy at three text sizes, upright and on both sides (runs 53002005719 and 53008078868 of kaydenpmd/Albums). At the regular size and on the sides nothing changed.
+
+On Jan 1, 2027, the same was seen on an iPhone SE with iOS 27.2 (run 53008078958). Every word is whole in the four states and with a pretend toy, and on the sides nothing changed beside the version before. With Bold Text on, every word is whole too, on iOS 26.5 and on iOS 27.2, at the first and at the largest accessibility size (runs 53199313546 and 53199313603). "Connecting" has the least room. It's 307 pt wide then, and the row has 311 on iOS 26.5 and 303 on iOS 27.2, where it just fits.
+
+The owner said yes to this and to turning sideways on Jan 1, 2027: "okay. release all 4 besides the stuff that's getting replaced". The four were Nuzzle, Ammy, Issun and the site.

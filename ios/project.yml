@@ -35,8 +35,13 @@ targets:
         # key takes only a color set's name.
         UILaunchScreen:
           UIColorName: LaunchBackground
+        # Upright and both sides, as in most of Apple's own iPhone apps (16 of
+        # the 19 in iOS 27.2's simulator). None of them turns upside down on an
+        # iPhone with Face ID. Ammy and Albums have the same three.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         # Required: without it iOS kills the app the moment it touches
         # Bluetooth. This sentence is also the permission prompt's text.
         NSBluetoothAlwaysUsageDescription: >-

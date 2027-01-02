@@ -5,6 +5,7 @@ struct ContentView: View {
     @EnvironmentObject private var toy: Toy
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var body: some View {
         // A grouped list, as Settings shows a device's controls, since
@@ -79,6 +80,8 @@ struct ContentView: View {
             "PatternIndex = \(VibePattern.allCases.firstIndex(of: toy.pattern) ?? -1)",
             "Period = \(String(format: "%g", toy.period))",
             "KeepAwake = \(keepAwake ? "True" : "False")",
+            // The iPhone's alone.
+            "Height class = \(verticalSizeClass == .compact ? "compact, an iPhone on its side" : "regular")",
         ]
         return lines
     }
@@ -90,31 +93,35 @@ struct ContentView: View {
     // MARK: Status
 
     private var statusSection: some View {
-        Section {
-            HStack(spacing: 12) {
-                // The title says the same in words.
-                Image(systemName: statusSymbol)
-                    .font(.title2)
-                    .foregroundStyle(toy.link == .ready ? Color.accentColor : Color.secondary)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: .rowLineGap) {
-                    Text(statusTitle)
-                        .font(.headline)
-                    if let detail = statusDetail {
-                        Text(detail)
-                            .font(.subheadline)
-                            // In a list's rows `.secondary` ignores Increase
-                            // Contrast, and this follows it.
-                            .foregroundStyle(Color.secondary)
+        // At the accessibility text sizes the symbol and the spinner leave too
+        // little room between them for "Looking" or "Connecting", and iOS broke
+        // the word in two. So there they share a line below the words. Apple's
+        // Typography page suggests text above secondary items, such as glyphs,
+        // at large sizes. An iPhone on its side has the room.
+        let stacked = typeSize.isAccessibilitySize && verticalSizeClass != .compact
+        return Section {
+            Group {
+                if stacked {
+                    VStack(alignment: .leading, spacing: 12) {
+                        statusWords
+                        HStack(spacing: 12) {
+                            statusIcon
+                            if looking { ProgressView() }
+                        }
                     }
-                }
-                // While the app looks for a toy, the spinner Ammy shows while
-                // it waits for an answer, in the same place, at the end of the
-                // row, and at the system's own size, since Dec 23, 2026, when
-                // the owner said yes to it.
-                if looking {
-                    Spacer()
-                    ProgressView()
+                } else {
+                    HStack(spacing: 12) {
+                        statusIcon
+                        statusWords
+                        // While the app looks for a toy, the spinner Ammy shows
+                        // while it waits for an answer, in the same place, at
+                        // the end of the row, and at the system's own size,
+                        // since Dec 23, 2026, when the owner said yes to it.
+                        if looking {
+                            Spacer()
+                            ProgressView()
+                        }
+                    }
                 }
             }
             .animation(.default, value: looking)
@@ -126,6 +133,28 @@ struct ContentView: View {
             // page in Settings, where the Bluetooth switch is.
             if toy.link == .notAllowed {
                 Button("Open Settings", action: openSettings)
+            }
+        }
+    }
+
+    /// The title says the same in words.
+    private var statusIcon: some View {
+        Image(systemName: statusSymbol)
+            .font(.title2)
+            .foregroundStyle(toy.link == .ready ? Color.accentColor : Color.secondary)
+            .accessibilityHidden(true)
+    }
+
+    private var statusWords: some View {
+        VStack(alignment: .leading, spacing: .rowLineGap) {
+            Text(statusTitle)
+                .font(.headline)
+            if let detail = statusDetail {
+                Text(detail)
+                    .font(.subheadline)
+                    // In a list's rows `.secondary` ignores Increase Contrast,
+                    // and this follows it.
+                    .foregroundStyle(Color.secondary)
             }
         }
     }
@@ -329,20 +358,24 @@ struct ContentView: View {
     // MARK: What the person did
 
     // Each is acted on first and written in the log file after, so nothing
-    // stands between Stop and the stop, as in the Windows app's MainView.
+    // stands between Stop and the stop, as in the Windows app's MainView. A
+    // finger that's still on a slider doesn't start the toy again.
 
     private func pressStop() {
         toy.stop()
+        SliderTouches.shared.letGo(because: "Stop was pressed")
         LogFile.write("[screen] Stop pressed")
     }
 
     private func magicTap() {
         toy.stop()
+        SliderTouches.shared.letGo(because: "Magic Tap stopped the toy")
         LogFile.write("[screen] Stop by Magic Tap")
     }
 
     private func pressTurnOff() {
         toy.powerOff()
+        SliderTouches.shared.letGo(because: "Turn Off was pressed")
         LogFile.write("[screen] Turn Off pressed")
     }
 
@@ -371,11 +404,14 @@ struct BarActions {
 struct BarButtons: View {
     let actions: BarActions
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var body: some View {
         // At the accessibility text sizes half the screen is too narrow for
-        // Turn Off, so the two are stacked.
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: gap)) : AnyLayout(HStackLayout(spacing: gap))
+        // Turn Off, so the two are stacked. On an iPhone's side they stay
+        // side by side, because a stack would take 248 of an SE's 375 pt.
+        let stacked = typeSize.isAccessibilitySize && verticalSizeClass != .compact
+        let layout = stacked ? AnyLayout(VStackLayout(spacing: gap)) : AnyLayout(HStackLayout(spacing: gap))
         let buttons = layout {
             button("Stop", action: actions.stop)
             if let turnOff = actions.turnOff {
@@ -411,18 +447,33 @@ struct BarButtons: View {
 /// The buttons' place over the foot of the screen, which is Ammy's buttons'
 /// place: where iOS puts its own wide bottom button, 38 pt from each side and
 /// from the bottom of the screen, and no wider than 326 pt in a regular-width
-/// window. The system exposes none of these numbers, and Ammy's AmmyApp.swift
-/// says where each was measured (`edgeGap`, `sideGap` and `regularWidth`).
+/// window and on an iPhone's side. The system exposes none of these numbers,
+/// and Ammy's AmmyApp.swift says where each was measured (`edgeGap`, `sideGap`
+/// and `continueWidth`).
 private struct StopPlacement: ViewModifier {
     /// The window's bottom safe area, which the bottom gap counts from.
     let bottomSafeArea: CGFloat
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// The buttons' widest, or nil where they span the gaps, as in Ammy
+    /// (`widest`). An iPhone on its side is the only window with the compact
+    /// height. There half of 326 pt is too narrow for Turn Off at the
+    /// accessibility text sizes.
+    private var widest: CGFloat? {
+        if verticalSizeClass == .compact { return typeSize.isAccessibilitySize ? nil : 326 }
+        return horizontalSizeClass == .regular ? 326 : nil
+    }
 
     func body(content: Content) -> some View {
         content
             .background(alignment: .top) { BlurStart() }
-            .frame(maxWidth: horizontalSizeClass == .regular ? 326 : nil)
-            .padding(.top)
+            .frame(maxWidth: widest)
+            // iOS 26 doesn't give the page a touch from the bar's top down.
+            // On an SE's side the first slider is right over Stop, so there
+            // the bar starts at its buttons.
+            .padding(.top, verticalSizeClass == .compact ? 0 : nil)
             .padding(.bottom, max(0, 38 - bottomSafeArea))
             .padding(.horizontal, 38)
     }
@@ -442,13 +493,17 @@ struct LevelSlider: View {
     /// The value as the screen shows it and as VoiceOver says it.
     let shown: Text
     let spoken: String
-    /// Where a finger has the thumb, between steps, and the level that came
-    /// of it, or nil while that's being set.
+    /// Where the thumb is, between steps while a finger has it, and the level
+    /// that came of it, or nil while that's being set.
     private struct Hold {
         let position: Double
         var level: Double?
+        /// How many times the thumb was put back in a row. Each one draws the
+        /// slider again, because iOS has moved the thumb by then.
+        var returns = 0
     }
     @State private var held: Hold?
+    private let touches = SliderTouches.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -462,45 +517,52 @@ struct LevelSlider: View {
             // Read once, as the slider's label and value. On its own the
             // slider would say what share of its range it is at.
             .accessibilityHidden(true)
-            Slider(value: thumb, in: range, onEditingChanged: { editing in
-                // The finger has lifted, so the thumb slides to the step. iOS
-                // 26 can send the finger's last value right after this, as a
-                // new drag whose end it never gives. So the hold ends after
-                // that value.
-                if !editing {
-                    Task { withAnimation { held = nil } }
+            Slider(value: thumb, in: range)
+                .accessibilityLabel(title)
+                .accessibilityValue(spoken)
+                // VoiceOver moves the slider one step at a time. A stepped
+                // slider in accessibilityRepresentation would too, but it
+                // isn't drawn, so XCUITest found no thumb in it to drag.
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: level = min(level + step, range.upperBound)
+                    case .decrement: level = max(level - step, range.lowerBound)
+                    @unknown default: break
+                    }
                 }
-            })
-            .accessibilityLabel(title)
-            .accessibilityValue(spoken)
-            // VoiceOver moves the slider one step at a time. A stepped slider
-            // in accessibilityRepresentation would too, but it isn't drawn,
-            // so XCUITest found no thumb in it to drag.
-            .accessibilityAdjustableAction { direction in
-                switch direction {
-                case .increment: level = min(level + step, range.upperBound)
-                case .decrement: level = max(level - step, range.lowerBound)
-                @unknown default: break
+                .onChange(of: touches.areDown) {
+                    // The finger has lifted, so the thumb slides to the step.
+                    if !touches.areDown { withAnimation { returnThumb() } }
                 }
-            }
-            // A slider that goes away under a finger, as when the toy
-            // disconnects, leaves no hold behind.
-            .onDisappear { held = nil }
+                .onAppear {
+                    touches.watch()
+                    // The toy can disconnect and come back while a finger
+                    // rests where its slider was.
+                    touches.letGo(because: "the slider is new")
+                }
         }
+    }
+
+    /// Puts the thumb at `level`.
+    private func returnThumb() {
+        held = Hold(position: level, level: level, returns: (held?.returns ?? 0) + 1)
     }
 
     /// The thumb: where the finger holds it, or else at `level`. Moving it
     /// moves `level` to the nearest step. The body reads `held` here, so that
-    /// a new hold redraws the slider.
+    /// each value redraws the slider.
     ///
     /// A hold counts only while `level` is still the one that came of it. So
-    /// Stop takes the thumb to 0 even where iOS hasn't said that the finger
-    /// has lifted, and the next drag starts from there.
+    /// Stop takes the thumb to 0, and the next drag starts from there.
     private var thumb: Binding<Double> {
         let position = if let held, held.level == nil || held.level == level { held.position } else { level }
         return Binding {
             position
         } set: { value in
+            guard touches.mayMove() else {
+                returnThumb()
+                return
+            }
             // The place goes first. SwiftUI draws the slider for each of the
             // two changes, and the new level with the old place would put the
             // thumb on the step for a moment.
@@ -510,6 +572,8 @@ struct LevelSlider: View {
                 level = nearest
             }
             held?.level = level
+            // iOS 26 can send the last values after the finger has lifted.
+            if !touches.areDown { withAnimation { returnThumb() } }
         }
     }
 }
@@ -662,6 +726,9 @@ private struct StopBar<Background: ShapeStyle>: ViewModifier {
                 if let actions {
                     BarButtons(actions: actions)
                         .modifier(StopPlacement(bottomSafeArea: bottomSafeArea))
+                        // On an iPhone's side the buttons are narrower than
+                        // the page, and the rows pass behind the whole bar.
+                        .frame(maxWidth: .infinity)
                         .background(background)
                 }
             }
